@@ -1,0 +1,252 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ------------------------< ch.sghaier:MyStocky >-------------------------
+[INFO] Building MyStocky 1.0.0-rc1
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ MyStocky ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 7 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ MyStocky ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ MyStocky ---
+[INFO] Copying 2 resources from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ MyStocky ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- surefire:3.1.2:test (default-test) @ MyStocky ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running ch.sghaier.mystocky.procurement.PurchaseOrderPersistenceIntegrationTest
+Standard Commons Logging discovery in action with spring-jcl: please remove commons-logging.jar from classpath in order to avoid potential conflicts
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.2)
+
+2026-08-05T01:42:04.176+01:00  INFO 11960 --- [           main] .PurchaseOrderPersistenceIntegrationTest : Starting PurchaseOrderPersistenceIntegrationTest using Java 17.0.12 with PID 11960 (started by DELL in D:\DigilutionProjects\SMP Lite\MyStocky_backend)
+2026-08-05T01:42:04.179+01:00  INFO 11960 --- [           main] .PurchaseOrderPersistenceIntegrationTest : The following 1 profile is active: "jpa"
+2026-08-05T01:42:05.297+01:00  INFO 11960 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-08-05T01:42:05.678+01:00  INFO 11960 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 366 ms. Found 51 JPA repository interfaces.
+2026-08-05T01:42:07.248+01:00  INFO 11960 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-08-05T01:42:07.413+01:00  INFO 11960 --- [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.3.1.Final
+2026-08-05T01:42:07.491+01:00  INFO 11960 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-08-05T01:42:08.092+01:00  INFO 11960 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-08-05T01:42:08.145+01:00  INFO 11960 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-08-05T01:42:08.316+01:00  INFO 11960 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.sqlite.jdbc4.JDBC4Connection@52c46334
+2026-08-05T01:42:08.323+01:00  INFO 11960 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-08-05T01:42:11.710+01:00  INFO 11960 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+Hibernate: drop table if exists agent_daily_financial_facts
+Hibernate: drop table if exists agent_daily_session_events
+Hibernate: drop table if exists agent_daily_sessions
+Hibernate: drop table if exists audit_logs
+Hibernate: drop table if exists categories
+Hibernate: drop table if exists causal_edges
+Hibernate: drop table if exists company_settings
+Hibernate: drop table if exists customer_daily_sales_facts
+Hibernate: drop table if exists customers
+Hibernate: drop table if exists daily_financial_facts
+Hibernate: drop table if exists daily_stock_facts
+Hibernate: drop table if exists dashboard_optimization_settings
+Hibernate: drop table if exists intent_logs
+Hibernate: drop table if exists inventory_reservations
+Hibernate: drop table if exists inventory_sequences
+Hibernate: drop table if exists inventory_session_lines
+Hibernate: drop table if exists inventory_sessions
+Hibernate: drop table if exists invoice_lines
+Hibernate: drop table if exists invoice_payments
+Hibernate: drop table if exists invoice_returns
+Hibernate: drop table if exists invoice_sequences
+Hibernate: drop table if exists invoices
+Hibernate: drop table if exists license_info
+Hibernate: drop table if exists license_payment_requests
+Hibernate: drop table if exists notifications
+Hibernate: drop table if exists payment_ledger
+Hibernate: drop table if exists payment_requests
+Hibernate: drop table if exists pos_cash_configuration
+Hibernate: drop table if exists pos_cash_registers
+Hibernate: drop table if exists pos_cash_session_movements
+Hibernate: drop table if exists pos_cash_sessions
+Hibernate: drop table if exists pricing_audit_logs
+Hibernate: drop table if exists procurement_suppliers
+Hibernate: drop table if exists product_daily_sales_facts
+Hibernate: drop table if exists product_images
+Hibernate: drop table if exists product_pricing
+Hibernate: drop table if exists product_unit_thresholds
+Hibernate: drop table if exists product_units
+Hibernate: drop table if exists products
+Hibernate: drop table if exists promotion_definitions
+Hibernate: drop table if exists purchase_order_lines
+Hibernate: drop table if exists purchase_orders
+Hibernate: drop table if exists service_catalog
+Hibernate: drop table if exists service_definitions
+Hibernate: drop table if exists service_executions
+Hibernate: drop table if exists setup_event_logs
+Hibernate: drop table if exists setup_state
+Hibernate: drop table if exists stock_balances
+Hibernate: drop table if exists stock_locations
+Hibernate: drop table if exists stock_movements
+Hibernate: drop table if exists system_config
+Hibernate: drop table if exists ui_config
+Hibernate: drop table if exists unit_conversion_rules
+Hibernate: drop table if exists users
+Hibernate: create table agent_daily_financial_facts (average_ticket_ttc float, cash_difference float, cost_ht float, declared_cash float, expected_cash float, fact_date date, gross_profit_ht float, invoice_count integer, margin_rate float, paid_invoice_count integer, payment_rate float, product_sold_qty float, return_count integer, revenue_ht float, revenue_ttc float, vat_amount float, created_at timestamp, id integer, updated_at timestamp, agent_id varchar(255), agent_name varchar(255), cash_status varchar(255), primary key (id))
+Hibernate: create table agent_daily_session_events (amount float, session_date date, timestamp timestamp, agent_id varchar(255), event_type varchar(255), id varchar(255) not null, session_id varchar(255) not null, primary key (id))
+Hibernate: create table agent_daily_sessions (auto_closed boolean, cash_difference float, declared_cash float, opening_cash float, payment_count integer not null, return_count integer not null, sales_invoice_count integer not null, session_date date not null, stock_transfer_count integer not null, total_return_amount float, total_revenue float, total_sales_amount float, closed_at timestamp, created_at timestamp, expected_close_at timestamp, expected_open_at timestamp, first_activity_at timestamp, last_activity_at timestamp, opened_at timestamp, prepared_at timestamp, updated_at timestamp, agent_id varchar(255) not null, agent_name varchar(255), close_note varchar(255), id varchar(255) not null, linked_cash_session_id varchar(255), presence_status varchar(255), site_id varchar(255), status varchar(255) not null check (status in ('PREPARED','OPEN','CLOSED','ABSENT')), primary key (id))
+Hibernate: create table audit_logs (timestamp timestamp not null, action varchar(255) not null, details TEXT, entity_id varchar(255), entity_type varchar(255) not null, id varchar(255) not null, status varchar(255), user_id varchar(255), primary key (id))
+Hibernate: create table categories (active boolean not null, created_at timestamp, updated_at timestamp, description varchar(255), id varchar(255) not null, name varchar(255) not null, primary key (id))
+Hibernate: create table causal_edges (recorded_at timestamp not null, from_movement_id varchar(255) not null, id varchar(255) not null, metadata TEXT, relationship_type varchar(255) not null, to_movement_id varchar(255) not null, primary key (id))
+Hibernate: create table company_settings (currency_decimals integer, vat_rate float, created_at timestamp, updated_at timestamp, address varchar(255), company_name varchar(255) not null, country varchar(255), currency varchar(255), email varchar(255), id varchar(255) not null, language varchar(255), phone varchar(255), store_name varchar(255), primary key (id))
+Hibernate: create table customer_daily_sales_facts (average_ticket_ttc float, cost_ht float, fact_date date, gross_profit_ht float, invoice_count integer, paid_invoice_count integer, payment_rate float, qty_sold float, revenue_ht float, revenue_ttc float, created_at timestamp, customer_id bigint, id integer, updated_at timestamp, primary key (id))
+Hibernate: create table customers (active boolean not null, created_at timestamp, id integer, updated_at timestamp, code varchar(255) not null unique, email varchar(255), full_name varchar(255) not null, loyalty_level varchar(255), phone varchar(255), segment varchar(255), primary key (id))
+Hibernate: create table daily_financial_facts (average_ticket_ttc float, cost_ht float, fact_date date not null, gross_profit_ht float, invoice_count integer, paid_invoice_count integer, payment_rate float, revenue_ht float, revenue_ttc float, vat_amount float, created_at timestamp, updated_at timestamp, primary key (fact_date))
+Hibernate: create table daily_stock_facts (active_product_count integer, fact_date date not null, low_stock_product_count integer, movement_in_qty integer, movement_out_qty integer, stock_value_ht float, stock_value_ttc float, created_at timestamp, updated_at timestamp, primary key (fact_date))
+Hibernate: create table dashboard_optimization_settings (category_capacity_factor float, demand_safety_factor float, demand_weightm0 float, demand_weightm1 float, demand_weightm2 float, max_optimization_iterations integer, operational_capacity_factor float, procurement_budget_factor float, settlement_amount_score_cap float, settlement_missing_document_penalty float, settlement_overdue_score_cap float, settlement_overdue_score_per_day float, settlement_status_en_attente_score float, settlement_status_other_score float, settlement_status_partially_paid_score float, settlement_status_validated_score float, settlement_threshold_critique integer, settlement_threshold_haute integer, settlement_threshold_moyenne integer, updated_at timestamp, id varchar(255) not null, updated_by varchar(255), primary key (id))
+Hibernate: create table intent_logs (success boolean not null, completed_at timestamp, duration_ms bigint, emitted_at timestamp not null, correlation_id varchar(255) not null unique, id varchar(255) not null, kind varchar(255) not null, location_scope varchar(255), payload TEXT, result TEXT, source varchar(255), user_id varchar(255), primary key (id))
+Hibernate: create table inventory_reservations (quantity float not null, created_at timestamp not null, expires_at timestamp, id varchar(36) not null, context_id varchar(255), context_type varchar(255), location_code varchar(255) not null, product_id varchar(255) not null, status varchar(255) not null, unit varchar(255) not null, primary key (id))
+Hibernate: create table inventory_sequences (last_value bigint not null, updated_at timestamp, id varchar(64) not null, primary key (id))
+Hibernate: create table inventory_session_lines (counted_quantity float, difference float, expected_quantity float, physical_quantity float, system_quantity float, variance float, counted_at timestamp, id varchar(36) not null, session_id varchar(36) not null, counted_by varchar(255), location_code varchar(255), product_id varchar(255) not null, reason varchar(255), status varchar(255) not null, unit varchar(255) not null, primary key (id))
+Hibernate: create table inventory_sessions (total_counted float, total_difference float, total_expected float, approved_at timestamp, cancelled_at timestamp, closed_at timestamp, completed_at timestamp, created_at timestamp, started_at timestamp, updated_at timestamp, version bigint, id varchar(36) not null, cancel_reason varchar(255), created_by varchar(255) not null, location_code varchar(255) not null, notes varchar(255), scope varchar(255) not null, scope_location_code varchar(255), session_number varchar(255) not null, status varchar(255) not null, primary key (id))
+Hibernate: create table invoice_lines (hors_stock boolean, line_index integer, prix_ttc_saisi boolean, prix_unitaire float, quantite float, quantite_base float, remise_valeur float, sous_total float, taux_tva float, tva_applicable boolean, id integer, conversion_label varchar(255), currency_code varchar(255), invoice_id varchar(255) not null, localisation varchar(255), nom_produit varchar(255), nouveau_produit TEXT, product_id varchar(255), remise_type varchar(255), service_code varchar(255), unite varchar(255), unite_base varchar(255), primary key (id))
+Hibernate: create table invoice_payments (cumul_paye float, montant float, montant_recu float, montant_rendu float, reste_apres float, reste_apres_paiement float, date_echeance timestamp, date_paiement timestamp, id integer, currency_code varchar(255), idempotency_key varchar(255), invoice_id varchar(255) not null, mode_paiement varchar(255), reference varchar(255), user_id varchar(255), primary key (id))
+Hibernate: create table invoice_returns (actif boolean, montant_avoir float, montant_ht_retour float, montant_ttc_retour float, montant_tva_retour float, prix_ttc_saisi boolean, prix_unitaire float, quantite float, taux_tva float, tva_applicable boolean, date_annulation timestamp, date_retour timestamp, id integer, annule_par_user_id varchar(255), avoir_numero varchar(255), currency_code varchar(255), invoice_id varchar(255) not null, localisation varchar(255), motif varchar(255), motif_annulation varchar(255), nom_produit varchar(255), product_id varchar(255), service_code varchar(255), unite varchar(255), user_id varchar(255), primary key (id))
+Hibernate: create table invoice_sequences (last_value bigint not null, updated_at timestamp, id varchar(64) not null, primary key (id))
+Hibernate: create table invoices (document_scanne blob, montant_ht float, montant_paye float, montant_ttc float, taux_tva float, tva float, tva_applicable boolean, customer_long_id bigint, date_annulation timestamp, date_creation timestamp, date_emission timestamp, date_modification timestamp, date_paiement timestamp, acheteur_id varchar(255), agent_id varchar(255), annulee_par_user_id varchar(255), currency_code varchar(255), document_nom varchar(255), document_type varchar(255), e_invoice_signature TEXT, id varchar(255) not null, idempotency_key varchar(255) unique, mode_paiement varchar(255), motif_annulation varchar(255), nature varchar(255) not null, numero_facture varchar(255), paid_by_user_id varchar(255), session_id varchar(255), statut varchar(255), type varchar(255) not null, vendeur_id varchar(255), primary key (id))
+Hibernate: create table license_info (activated boolean, license_version integer, revoked boolean, activation_date timestamp, approved_date timestamp, created_at timestamp, installation_date timestamp, issue_date timestamp, pending_payment_end_date timestamp, trial_end_date timestamp, updated_at timestamp, activation_code varchar(255), company_id varchar(255), company_name varchar(255), country varchar(255), edition varchar(255), generator_version varchar(255), id varchar(255) not null, license_id varchar(255), license_type varchar(255), machine_id varchar(255), payment_reference varchar(255), product varchar(255), state varchar(255), primary key (id))
+Hibernate: create table license_payment_requests (reviewed_at timestamp, submitted_at timestamp, attachment_path varchar(255), company_name varchar(255), id varchar(255) not null, machine_id varchar(255) not null, reviewed_by varchar(255), rib_reference varchar(255), status varchar(255) not null, transaction_reference varchar(255), whatsapp_number varchar(255), primary key (id))
+Hibernate: create table notifications (lu boolean, created_at timestamp, read_at timestamp, message varchar(2000), id varchar(255) not null, produit_id varchar(255), title varchar(255), type varchar(255), unite varchar(255), user_id varchar(255), primary key (id))
+Hibernate: create table payment_ledger (amount numeric(19,6) not null, created_at timestamp not null, id integer, external_ref varchar(255), invoice_id varchar(255) not null, method varchar(255) not null, status varchar(255) not null, primary key (id))
+Hibernate: create table payment_requests (created_at timestamp not null, processed_at timestamp, id varchar(255) not null, idempotency_key varchar(255) not null unique, invoice_id varchar(255) not null, request_payload TEXT, response_payload TEXT, status varchar(255) not null, primary key (id))
+Hibernate: create table pos_cash_configuration (allow_negative_variance boolean, auto_approve_cash_session boolean, auto_sync_enabled boolean, default_opening_amount numeric(19,4), default_opening_cash numeric(19,4), max_allowed_variance numeric(19,4), printer_enabled boolean, printer_paper_width_mm integer, printer_port integer, require_admin_approval_to_open_session boolean, require_open_session_for_cash_payment boolean, sync_interval_seconds integer, updated_at timestamp, currency varchar(255), id varchar(255) not null, printer_host varchar(255), updated_by varchar(255), primary key (id))
+Hibernate: create table pos_cash_registers (cfg_allow_negative_variance boolean, cfg_auto_sync_enabled boolean, cfg_default_opening_amount numeric(19,4), cfg_default_opening_cash numeric(19,4), cfg_max_allowed_variance numeric(19,4), cfg_printer_enabled boolean, cfg_printer_paper_width integer, cfg_printer_port integer, cfg_require_admin_approval_open_session boolean, cfg_require_admin_approval_override boolean, cfg_require_open_session_cash_payment boolean, cfg_sync_interval_seconds integer, require_admin_approval_override boolean, active_session_opened_at timestamp, created_at timestamp, updated_at timestamp, active_session_id varchar(255), active_session_status varchar(255), active_user_id varchar(255), assigned_user_id varchar(255), cfg_currency varchar(255), cfg_printer_host varchar(255), code varchar(255) not null unique, device_type varchar(255), id varchar(255) not null, name varchar(255), site_id varchar(255), status varchar(255), updated_by varchar(255), primary key (id))
+Hibernate: create table pos_cash_session_movements (movement_amount numeric(19,4), movement_order integer not null, movement_created_at timestamp, movement_facture_id varchar(255), movement_id varchar(255), movement_reference varchar(255), movement_type varchar(255), session_id varchar(255) not null, primary key (movement_order, session_id))
+Hibernate: create table pos_cash_sessions (counted_cash numeric(19,4), expected_cash numeric(19,4), opening_cash numeric(19,4), variance numeric(19,4), approved_at timestamp, closed_at timestamp, created_at timestamp, opened_at timestamp, rejected_at timestamp, updated_at timestamp, agent_id varchar(255) not null, approval_status varchar(255), approval_user_id varchar(255), cash_register_code varchar(255), cash_register_id varchar(255), cash_register_name varchar(255), close_note varchar(255), id varchar(255) not null, session_id varchar(255) not null, site_id varchar(255), status varchar(255), primary key (id))
+Hibernate: create table pricing_audit_logs (actual_total float, actual_unit_price float, computed_total float, computed_unit_price float, discount_amount float, discount_value float, divergent boolean, drift_amount float, drift_percent float, computed_at timestamp, discount_type varchar(255), divergence_reason TEXT, engine_version varchar(255), id varchar(255) not null, input_context TEXT, invoice_id varchar(255), line_id varchar(255), line_type varchar(255), pricing_source varchar(255), product_id varchar(255), rule_code varchar(255), service_code varchar(255), stage_trace TEXT, trace_id varchar(255), primary key (id))
+Hibernate: create table procurement_suppliers (active boolean not null, id varchar(36) not null, code varchar(255) not null unique, name varchar(255) not null, primary key (id))
+Hibernate: create table product_daily_sales_facts (cost_ht float, fact_date date, gross_profit_ht float, invoice_count integer, qty_sold float, revenue_ht float, revenue_ttc float, created_at timestamp, id integer, updated_at timestamp, product_category_id varchar(255), product_id varchar(255), primary key (id))
+Hibernate: create table product_images (sort_order integer not null, id integer, size_bytes bigint not null, uploaded_at timestamp, content_type varchar(255), data BYTEA, file_name varchar(255), product_id varchar(255) not null, uploaded_by_user_id varchar(255), primary key (id))
+Hibernate: create table product_pricing (prix_achat float, prix_vente float, taux_tva float, tva_applicable boolean, product_id varchar(255) not null, primary key (product_id))
+Hibernate: create table product_unit_thresholds (quantite_max numeric(38,2), quantite_min numeric(38,2), created_at timestamp not null, updated_at timestamp not null, notes varchar(255), product_id varchar(255) not null, unit varchar(255) not null, primary key (product_id, unit))
+Hibernate: create table product_units (min_quantity float, sort_order integer, created_at timestamp, id integer, updated_at timestamp, product_id varchar(255) not null, unit_name varchar(255), unit_type varchar(255), primary key (id))
+Hibernate: create table products (actif boolean, prix_achat numeric(38,2), prix_vente numeric(38,2), taux_tva numeric(38,2), version integer, date_creation timestamp, date_modification timestamp, attributs TEXT, base_unit varchar(255), categorie_id varchar(255), code_barres varchar(255), cree_par_user_id varchar(255), description varchar(255), devise varchar(255), id varchar(255) not null, modifie_par_user_id varchar(255), nom varchar(255), sku varchar(255), statut varchar(255), unit_system varchar(255), primary key (id))
+Hibernate: create table promotion_definitions (active boolean not null, priority integer, created_at timestamp, end_date timestamp, id integer, start_date timestamp, updated_at timestamp, condition_config TEXT, condition_type varchar(255), description TEXT, effect_config TEXT, effect_type varchar(255), eligible_loyalty_levels TEXT, eligible_segments TEXT, name varchar(255) not null, primary key (id))
+Hibernate: create table purchase_order_lines (discount_amount numeric(19,4), discount_value numeric(19,4), gross_ht numeric(19,4), net_ht numeric(19,4), ordered_quantity float not null, received_quantity float not null, total_ttc numeric(19,4), unit_price_ht numeric(19,4), vat_amount numeric(19,4), vat_applicable boolean not null, vat_rate numeric(19,4), id varchar(36) not null, purchase_order_id varchar(36) not null, discount_type varchar(255), product_id varchar(255) not null, status varchar(255) not null, unit varchar(255), primary key (id))
+Hibernate: create table purchase_orders (approved_at timestamp, closed_at timestamp, created_at timestamp not null, id varchar(36) not null, supplier_id varchar(36), created_by varchar(255), location_code varchar(255), status varchar(255) not null, primary key (id))
+Hibernate: create table service_catalog (active boolean, default_price float, taxable boolean, created_at timestamp, updated_at timestamp, code varchar(255) not null, company_id varchar(255), id varchar(255) not null, label varchar(255) not null, unit varchar(255), primary key (id))
+Hibernate: create table service_definitions (active boolean, billable boolean, default_cost float, default_unit_price float, estimated_duration_minutes integer, mandatory boolean, sort_order integer, taxable boolean, created_at timestamp, updated_at timestamp, code varchar(255) not null, id varchar(255) not null, label varchar(255) not null, unit varchar(255), primary key (id))
+Hibernate: create table service_executions (line_index integer, cancelled_date timestamp, completed_date timestamp, created_at timestamp, start_date timestamp, updated_at timestamp, cancellation_reason varchar(255), id varchar(255) not null, invoice_id varchar(255), service_code varchar(255) not null, service_label varchar(255), status varchar(255), primary key (id))
+Hibernate: create table setup_event_logs (created_at timestamp, timestamp timestamp not null, error_message varchar(255), id varchar(255) not null, payload_hash varchar(255), result varchar(255), source varchar(255), step varchar(255) not null, primary key (id))
+Hibernate: create table setup_state (completed_at timestamp, created_at timestamp, updated_at timestamp, admin_user_id varchar(255), company_id varchar(255), id varchar(255) not null, location_id varchar(255), step varchar(255) not null, primary key (id))
+Hibernate: create table stock_balances (current_quantity float not null, reserved_quantity float, created_at timestamp not null, id integer, last_movement_timestamp timestamp, updated_at timestamp not null, commercial_unit varchar(255) not null, location_id varchar(255) not null, product_id varchar(255) not null, primary key (id))
+Hibernate: create table stock_locations (active boolean, display_order integer, created_at timestamp, updated_at timestamp, code varchar(255) not null, description varchar(255), id varchar(255) not null, kind varchar(255) check (kind in ('ROOT','DEPARTMENT','STORAGE_AREA')), label varchar(255), parent_id varchar(255), type varchar(255) not null check (type in ('STORE','RESERVE','VEHICLE','CUSTOM','HOME')), primary key (id))
+Hibernate: create table stock_movements (quantite float not null, quantite_convertie float, quantite_saisie float, taux_tva float, tva_applicable boolean, timestamp timestamp not null, from_location_id varchar(255), id varchar(255) not null, idempotency_key varchar(255) unique, invoice_nature varchar(255), invoice_type varchar(255), notes varchar(255), origin varchar(255), origin_id varchar(255), origin_type varchar(255), product_id varchar(255) not null, reference_id varchar(255), reference_number varchar(255), sku varchar(255), to_location_id varchar(255), transfer_id varchar(255), type varchar(255) not null, unit_code varchar(255), unite varchar(255) not null, unite_saisie varchar(255), user_id varchar(255), primary key (id))
+Hibernate: create table system_config (created_at timestamp, updated_at timestamp, config_key varchar(255) not null, config_value TEXT, id varchar(255) not null, value_type varchar(255), primary key (id))
+Hibernate: create table ui_config (create_facture boolean, dark_mode_enabled boolean, digital_signature_enabled boolean, enabled boolean, invoice_upload boolean, invoice_view boolean, payment_approval boolean, product_input boolean, products_list boolean, stamp_render_width_px integer, stock_entry boolean, updated_at timestamp, stock_location_codes_json varchar(2000), stamp_image_base64 varchar(5000), digital_certificate_alias varchar(255), digital_signature_provider varchar(255), id varchar(255) not null, signer_name varchar(255), signer_role varchar(255), stamp_image_mime_type varchar(255), updated_by varchar(255), primary key (id))
+Hibernate: create table unit_conversion_rules (factor float, id integer, from_unit varchar(255), product_id varchar(255), to_unit varchar(255), primary key (id))
+Hibernate: create table users (actif boolean, date_creation timestamp, date_last_login timestamp, account_status varchar(255), email varchar(255), gender varchar(255), id varchar(255) not null, nom varchar(255), password_hash varchar(255), permissions varchar(255), preferred_language varchar(255), role varchar(255), telephone varchar(255), username varchar(255), primary key (id))
+Hibernate: create index idx_event_session_timestamp on agent_daily_session_events (session_id, timestamp)
+Hibernate: create index idx_event_agent_date on agent_daily_session_events (agent_id, session_date)
+Hibernate: create index idx_session_status on agent_daily_sessions (status)
+Hibernate: create index idx_session_date on agent_daily_sessions (session_date)
+Hibernate: create index idx_presence_status on agent_daily_sessions (presence_status)
+Hibernate: create unique index if not exists idx_agent_date on agent_daily_sessions (agent_id, session_date)
+Hibernate: create index idx_causal_from on causal_edges (from_movement_id)
+Hibernate: create index idx_causal_to on causal_edges (to_movement_id)
+Hibernate: create index idx_causal_relationship on causal_edges (relationship_type)
+Hibernate: create unique index if not exists idx_causal_from_to on causal_edges (from_movement_id, to_movement_id)
+Hibernate: create unique index if not exists UK_mkwx1x9mthieapj92cpxq5msc on customers (code)
+Hibernate: create index idx_intent_kind on intent_logs (kind)
+Hibernate: create index idx_intent_emitted on intent_logs (emitted_at)
+Hibernate: create index idx_intent_user on intent_logs (user_id)
+Hibernate: create index idx_intent_source on intent_logs (source)
+Hibernate: create unique index if not exists UK_atyo78g6mcp2s3c3pv38p8d5a on intent_logs (correlation_id)
+Hibernate: create index idx_invoices_type on invoices (type)
+Hibernate: create index idx_invoices_statut on invoices (statut)
+Hibernate: create index idx_invoices_vendeurId on invoices (vendeur_id)
+Hibernate: create index idx_invoices_acheteurId on invoices (acheteur_id)
+Hibernate: create index idx_invoices_agentId on invoices (agent_id)
+Hibernate: create index idx_invoices_numeroFacture on invoices (numero_facture)
+Hibernate: create index idx_invoices_dateEmission on invoices (date_emission)
+Hibernate: create index idx_invoices_customerLongId on invoices (customer_long_id)
+Hibernate: create unique index if not exists UK_pp052dtwl3yoppqoplc6o8y05 on invoices (idempotency_key)
+Hibernate: create unique index if not exists UK_gosdl4antcwlc7eloqhembxcm on payment_requests (idempotency_key)
+Hibernate: create index idx_register_status on pos_cash_registers (status)
+Hibernate: create index idx_register_site on pos_cash_registers (site_id)
+Hibernate: create unique index if not exists UK_ot5339ijxwivv3tvotmf2iju5 on pos_cash_registers (code)
+Hibernate: create index idx_cash_session_session_id on pos_cash_sessions (session_id)
+Hibernate: create index idx_cash_session_agent_id on pos_cash_sessions (agent_id)
+Hibernate: create index idx_cash_session_register on pos_cash_sessions (cash_register_id)
+Hibernate: create index idx_cash_session_status on pos_cash_sessions (status)
+Hibernate: create index idx_cash_session_opened_at on pos_cash_sessions (opened_at)
+Hibernate: create unique index if not exists idx_cash_session_agent_session on pos_cash_sessions (agent_id, session_id)
+Hibernate: create unique index if not exists UK_bk5xurmlcybx628o69biikwsn on procurement_suppliers (code)
+Hibernate: create index idx_prodimg_product on product_images (product_id)
+Hibernate: create index idx_prodimg_product_order on product_images (product_id, sort_order)
+Hibernate: create unique index if not exists UKlk1e8txhayrwhxofmbhwxqjli on product_units (product_id, unit_name)
+Hibernate: create unique index if not exists uk_products_sku on products (sku)
+Hibernate: create index idx_balances_product on stock_balances (product_id)
+Hibernate: create index idx_balances_location on stock_balances (location_id)
+Hibernate: create index idx_balances_product_location_unit on stock_balances (product_id, location_id, commercial_unit)
+Hibernate: create unique index if not exists UK1rb2b6yp3jnjdfwk5n0ywnc0x on stock_balances (product_id, location_id, commercial_unit)
+Hibernate: create index idx_movements_product on stock_movements (product_id)
+Hibernate: create index idx_movements_timestamp on stock_movements (timestamp)
+Hibernate: create index idx_movements_from_location on stock_movements (from_location_id)
+Hibernate: create index idx_movements_to_location on stock_movements (to_location_id)
+Hibernate: create index idx_movements_reference_id on stock_movements (reference_id)
+Hibernate: create index idx_movements_type on stock_movements (type)
+Hibernate: create index idx_movements_product_timestamp on stock_movements (product_id, timestamp)
+Hibernate: create unique index if not exists UK_r7qg2oodfc4p57t9j18tai9d1 on stock_movements (idempotency_key)
+Hibernate: create unique index if not exists UKb8salk3uv567a4otldhnl9l6m on unit_conversion_rules (product_id, from_unit, to_unit)
+2026-08-05T01:42:11.823+01:00  INFO 11960 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-08-05T01:42:12.436+01:00  INFO 11960 --- [           main] o.s.d.j.r.query.QueryEnhancerFactory     : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-08-05T01:42:17.898+01:00  WARN 11960 --- [           main] .s.s.UserDetailsServiceAutoConfiguration : 
+
+Using generated security password: a830e68a-9fe7-46ef-abee-39b05b06e8e0
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2026-08-05T01:42:18.173+01:00  INFO 11960 --- [           main] o.s.s.web.DefaultSecurityFilterChain     : Will secure any request with [org.springframework.security.web.session.DisableEncodeUrlFilter@be8098f, org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter@52916723, org.springframework.security.web.context.SecurityContextHolderFilter@cc8eb9b, org.springframework.security.web.header.HeaderWriterFilter@68118674, org.springframework.web.filter.CorsFilter@cecf41b, org.springframework.security.web.csrf.CsrfFilter@10397fc5, org.springframework.security.web.authentication.logout.LogoutFilter@4e1acc34, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter@103a8966, org.springframework.security.web.authentication.ui.DefaultLoginPageGeneratingFilter@7499f436, org.springframework.security.web.authentication.ui.DefaultLogoutPageGeneratingFilter@685083ce, org.springframework.security.web.authentication.www.BasicAuthenticationFilter@5371ba50, org.springframework.security.web.savedrequest.RequestCacheAwareFilter@1bc19b2a, org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter@1ff6248, org.springframework.security.web.authentication.AnonymousAuthenticationFilter@233f4b3a, org.springframework.security.web.access.ExceptionTranslationFilter@b138169, org.springframework.security.web.access.intercept.AuthorizationFilter@67568a87]
+2026-08-05T01:42:18.273+01:00  INFO 11960 --- [           main] .PurchaseOrderPersistenceIntegrationTest : Started PurchaseOrderPersistenceIntegrationTest in 14.665 seconds (process running for 16.533)
+Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+Hibernate: select sj1_0.id,sj1_0.active,sj1_0.code,sj1_0.name from procurement_suppliers sj1_0 where sj1_0.id=?
+Hibernate: select sj1_0.id,sj1_0.active,sj1_0.code,sj1_0.name from procurement_suppliers sj1_0 where sj1_0.id=?
+Hibernate: insert into procurement_suppliers (active,code,name,id) values (?,?,?,?)
+Hibernate: select pj1_0.id,pj1_0.actif,pj1_0.attributs,pj1_0.base_unit,pj1_0.categorie_id,pj1_0.code_barres,pj1_0.cree_par_user_id,pj1_0.date_creation,pj1_0.date_modification,pj1_0.description,pj1_0.devise,pj1_0.modifie_par_user_id,pj1_0.nom,pj1_0.prix_achat,pj1_0.prix_vente,pj1_0.sku,pj1_0.statut,pj1_0.taux_tva,pj1_0.unit_system,pj1_0.version from products pj1_0 where pj1_0.id=?
+Hibernate: insert into products (actif,attributs,base_unit,categorie_id,code_barres,cree_par_user_id,date_creation,date_modification,description,devise,modifie_par_user_id,nom,prix_achat,prix_vente,sku,statut,taux_tva,unit_system,version,id) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+Hibernate: insert into product_pricing (prix_achat,prix_vente,taux_tva,tva_applicable,product_id) values (?,?,?,?,?)
+Hibernate: select sj1_0.id,sj1_0.active,sj1_0.code,sj1_0.name from procurement_suppliers sj1_0 where sj1_0.id=?
+Hibernate: select poj1_0.id,poj1_0.approved_at,poj1_0.closed_at,poj1_0.created_at,poj1_0.created_by,poj1_0.location_code,poj1_0.status,poj1_0.supplier_id from purchase_orders poj1_0 where poj1_0.id=?
+Hibernate: select poj1_0.id,poj1_0.approved_at,poj1_0.closed_at,poj1_0.created_at,poj1_0.created_by,poj1_0.location_code,poj1_0.status,poj1_0.supplier_id,l1_0.purchase_order_id,l1_0.id,l1_0.discount_amount,l1_0.discount_type,l1_0.discount_value,l1_0.gross_ht,l1_0.net_ht,l1_0.ordered_quantity,l1_0.product_id,l1_0.received_quantity,l1_0.status,l1_0.total_ttc,l1_0.unit,l1_0.unit_price_ht,l1_0.vat_amount,l1_0.vat_applicable,l1_0.vat_rate from purchase_orders poj1_0 left join purchase_order_lines l1_0 on poj1_0.id=l1_0.purchase_order_id where poj1_0.id=?
+Hibernate: select polj1_0.id,polj1_0.discount_amount,polj1_0.discount_type,polj1_0.discount_value,polj1_0.gross_ht,polj1_0.net_ht,polj1_0.ordered_quantity,polj1_0.product_id,polj1_0.purchase_order_id,polj1_0.received_quantity,polj1_0.status,polj1_0.total_ttc,polj1_0.unit,polj1_0.unit_price_ht,polj1_0.vat_amount,polj1_0.vat_applicable,polj1_0.vat_rate from purchase_order_lines polj1_0 where polj1_0.id=?
+Hibernate: insert into purchase_orders (approved_at,closed_at,created_at,created_by,location_code,status,supplier_id,id) values (?,?,?,?,?,?,?,?)
+Hibernate: insert into purchase_order_lines (discount_amount,discount_type,discount_value,gross_ht,net_ht,ordered_quantity,product_id,purchase_order_id,received_quantity,status,total_ttc,unit,unit_price_ht,vat_amount,vat_applicable,vat_rate,id) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+2026-08-05T01:42:19.573+01:00  INFO 11960 --- [           main] c.s.m.p.internal.PurchaseOrderService    : [PO] Created id=2b0945f8-69f8-4954-8fe5-ab945dbd6f8b supplier=14583bbb-ed17-4114-b61b-25b1f6cef6f8 location=WH-01 lines=1 by=user-1
+Hibernate: select poj1_0.id,poj1_0.approved_at,poj1_0.closed_at,poj1_0.created_at,poj1_0.created_by,poj1_0.location_code,poj1_0.status,poj1_0.supplier_id from purchase_orders poj1_0 where poj1_0.id=?
+Hibernate: select l1_0.purchase_order_id,l1_0.id,l1_0.discount_amount,l1_0.discount_type,l1_0.discount_value,l1_0.gross_ht,l1_0.net_ht,l1_0.ordered_quantity,l1_0.product_id,l1_0.received_quantity,l1_0.status,l1_0.total_ttc,l1_0.unit,l1_0.unit_price_ht,l1_0.vat_amount,l1_0.vat_applicable,l1_0.vat_rate from purchase_order_lines l1_0 where l1_0.purchase_order_id=?
+Hibernate: select ppj1_0.product_id,ppj1_0.prix_achat,ppj1_0.prix_vente,ppj1_0.taux_tva,ppj1_0.tva_applicable from product_pricing ppj1_0 where ppj1_0.product_id=?
+Hibernate: update product_pricing set prix_achat=?,prix_vente=?,taux_tva=?,tva_applicable=? where product_id=?
+Hibernate: select poj1_0.id,poj1_0.approved_at,poj1_0.closed_at,poj1_0.created_at,poj1_0.created_by,poj1_0.location_code,poj1_0.status,poj1_0.supplier_id from purchase_orders poj1_0 where poj1_0.id=?
+Hibernate: select l1_0.purchase_order_id,l1_0.id,l1_0.discount_amount,l1_0.discount_type,l1_0.discount_value,l1_0.gross_ht,l1_0.net_ht,l1_0.ordered_quantity,l1_0.product_id,l1_0.received_quantity,l1_0.status,l1_0.total_ttc,l1_0.unit,l1_0.unit_price_ht,l1_0.vat_amount,l1_0.vat_applicable,l1_0.vat_rate from purchase_order_lines l1_0 where l1_0.purchase_order_id=?
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.01 s -- in ch.sghaier.mystocky.procurement.PurchaseOrderPersistenceIntegrationTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  21.770 s
+[INFO] Finished at: 2026-08-05T01:42:19+01:00
+[INFO] ------------------------------------------------------------------------

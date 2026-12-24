@@ -1,0 +1,81 @@
+# Ignore private keys (never commit!)
+tools/smp-license-manager/private.pem
+
+# Ignore compiled classes
+tools/smp-license-manager/*.class
+
+# Log files
+*.log
+**/logs/
+
+# Ignore stale keystore (no SSL in SMP Lite)
+*.p12
+*.jks
+
+# IDE settings (except shared config)
+.vscode/settings.json
+.vscode/launch.json
+.idea/
+*.iml
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Development databases
+*.db
+*.mv.db
+*.trace.db
+
+# IDE / tooling metadata
+.claude/
+.opencode/
+
+# Build outputs
+**/target/
+**/dist/
+**/node_modules/
+**/out/
+**/build/
+
+# Environment
+.env
+.env.local
+*.log.*
+
+# Translation audit scratch files
+all_keys.txt
+extracted_keys.txt
+
+# Local databases and backups
+*.db
+*.db.bak
+*.db-*
+*.sqlite
+*.sqlite3
+*.backup*
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Build outputs and dependencies
+**/node_modules/
+**/target/
+**/dist/
+**/.angular/
+**/build/
+**/out/
+**/coverage/
+
+# Logs
+*.log
+
+# Historical release backups: keep locally, never publish
+/release-preservation/
+/release-preservation-20261025-0150/

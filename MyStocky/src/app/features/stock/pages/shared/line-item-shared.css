@@ -1,0 +1,26 @@
+/* Shared styles for line-item form pages (Transfer Order / Receiving)
+   Column layout is controlled via --smp-line-row-columns. */
+
+.create-form { padding:var(--smp-space-5); max-width:800px; display:grid; gap:var(--smp-space-4); }
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:var(--smp-space-3); }
+.lines-section { margin-bottom:0; }
+.lines-section h4 { margin:0 0 var(--smp-space-3); font-size:.9rem; color:var(--smp-text); font-weight:800; }
+.line-row {
+  display:grid;
+  grid-template-columns:var(--smp-line-row-columns, 1fr 90px 100px 30px);
+  gap:var(--smp-space-2); align-items:center; padding:var(--smp-space-2) 0;
+}
+.line-row.head { font-size:.78rem; color:var(--smp-muted); font-weight:800; padding:4px 0; }
+.line-row input {
+  padding:8px 10px; border:1px solid var(--smp-border);
+  border-radius:var(--smp-radius-sm, 10px); background:var(--smp-surface);
+  color:var(--smp-text); font-weight:600;
+}
+.line-row app-product-selector { min-width:0; }
+.remove-btn { background:none; border:none; color:var(--smp-danger); font-size:1.3rem; cursor:pointer; line-height:1; }
+.sm { font-size:.8rem; padding:6px 12px; }
+@media(max-width:700px) {
+  .form-grid { grid-template-columns:1fr; }
+  .line-row { grid-template-columns:1fr 1fr; }
+  .line-row.head { display:none; }
+}

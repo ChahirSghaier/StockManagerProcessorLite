@@ -1,0 +1,17 @@
+<section class="ih-grid">
+  <app-invoice-card [label]="'invoices.sale_page.meta_customer' | translate">
+    <app-customer-search-selector
+      [selected]="selectedCustomer"
+      [displayLabel]="customerLabel"
+      (select)="customerSelect.emit($event)"
+    />
+  </app-invoice-card>
+
+  <app-invoice-card [label]="'invoices.sale_page.meta_date' | translate">
+    <input type="date" [ngModel]="invoiceDate" (ngModelChange)="dateChange.emit($event)" name="invoiceDate" />
+  </app-invoice-card>
+
+  <app-invoice-card [label]="'invoices.sale_page.pay_pill' | translate">
+    <app-payment-mode-badge [label]="paymentModeLabel" [mode]="paymentMode" />
+  </app-invoice-card>
+</section>

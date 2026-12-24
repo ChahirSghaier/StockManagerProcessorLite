@@ -1,0 +1,52 @@
+<div class="causal-shell">
+  <!-- SHELL HEADER -->
+  <header class="shell-header">
+    <div class="shell-context">
+      <span class="shell-eyebrow">Causal OS</span>
+      <h1 class="shell-title">Workbench</h1>
+    </div>
+    <nav class="shell-nav">
+      <a class="nav-btn" [class.active]="workspace.activePanel() === 'timeline'" (click)="navigateTo('timeline')">Timeline</a>
+      <a class="nav-btn" [class.active]="workspace.activePanel() === 'trace'" (click)="navigateTo('trace')">Trace</a>
+      <a class="nav-btn" [class.active]="workspace.activePanel() === 'explain'" (click)="navigateTo('explain')">Explain</a>
+    </nav>
+    <div class="shell-loading" *ngIf="workspace.loading()">
+      <span class="loading-spinner"></span>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="shell-body">
+    <aside class="shell-sidebar">
+      <!-- REPLAY TIMELINE — hidden until replay entries are produced by a real flow -->
+    </aside>
+
+    <main class="shell-main">
+      <!-- INSPECTOR OVERLAY -->
+      <div class="inspector-overlay" *ngIf="workspace.selectedNode() && workspace.inspectorModel() as inspector">
+        <app-causal-inspector
+          [model]="inspector"
+          [closable]="true"
+          (close)="onInspectorClose()"
+        />
+      </div>
+
+      <!-- DIFF COMPARE — hidden until diff snapshots are produced by a real flow -->
+
+      <router-outlet />
+    </main>
+  </div>
+
+  <!-- INSPECTOR FOOTER -->
+  <footer class="shell-inspector" *ngIf="workspace.lastIntentId() as id">
+    <div class="inspector-bar">
+      <span class="inspector-label">Selected Intent</span>
+      <code class="inspector-id">{{ id }}</code>
+      <button class="inspector-close" (click)="workspace.setLastIntentId(null)">&times;</button>
+    </div>
+    <div class="inspector-actions">
+      <button class="smp-action-secondary btn-sm" (click)="openExplain(id)">Explain</button>
+      <button class="smp-action-secondary btn-sm" (click)="openTrace(id)">Trace</button>
+    </div>
+  </footer>
+</div>

@@ -1,0 +1,31 @@
+﻿        throw new NotFoundException("Emplacement inconnu : " + normalized + " Ã¢â‚¬â€ crÃƒÂ©ez-le via l'interface admin avant d'y affecter du stock");
+    }
+
+    private String tryResolveExistingByType(String normalized) {
+        if (normalized.startsWith("MAGASIN") || normalized.startsWith("STORE")) {
+            return stockLocationRepo.findFirstByActiveTrueAndType("STORE")
+                    .map(loc -> {
+                        log.warn("Redirection {} -> emplacement STORE existant: {}", normalized, loc.getCode());
+                        return loc.getCode();
+                    })
+                    .orElse(null);
+        }
+        if (normalized.startsWith("RAYON")) {
+            return stockLocationRepo.findFirstByActiveTrueAndType("RAYON")
+                    .map(loc -> {
+                        log.warn("Redirection {} -> emplacement RAYON existant: {}", normalized, loc.getCode());
+                        return loc.getCode();
+                    })
+                    .orElse(null);
+        }
+        if ("DOMICILE".equals(normalized) || normalized.startsWith("HOME")) {
+            return stockLocationRepo.findFirstByActiveTrueAndType("HOME")
+                    .map(loc -> {
+                        log.warn("Redirection {} -> emplacement HOME existant: {}", normalized, loc.getCode());
+                        return loc.getCode();
+                    })
+                    .orElse(null);
+        }
+        return null;
+    }
+}

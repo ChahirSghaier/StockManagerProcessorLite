@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+  <title>Disponible — stock en stock 3D</title>
+  <!-- Boîte 3D isométrique bleue SMP -->
+  <!-- Face avant (bas-gauche) -->
+  <polygon points="10,52 40,68 40,42 10,26" fill="#1d60c2"/>
+  <!-- Face droite (bas-droite) -->
+  <polygon points="40,68 70,52 70,26 40,42" fill="#013a93"/>
+  <!-- Face dessus -->
+  <polygon points="10,26 40,10 70,26 40,42" fill="#4d87e4"/>
+  <!-- Lignes de contour boîte -->
+  <polygon points="10,52 40,68 40,42 10,26" fill="none" stroke="#fff" stroke-width="0.6" stroke-opacity="0.25"/>
+  <polygon points="40,68 70,52 70,26 40,42" fill="none" stroke="#fff" stroke-width="0.6" stroke-opacity="0.15"/>
+  <polygon points="10,26 40,10 70,26 40,42" fill="none" stroke="#fff" stroke-width="0.6" stroke-opacity="0.3"/>
+  <!-- Ruban vertical face avant -->
+  <polygon points="36,42 44,42 44,68 36,68" fill="#fff" fill-opacity="0.07"/>
+  <!-- Ruban horizontal face avant -->
+  <polygon points="10,37 40,53 40,47 10,31" fill="#fff" fill-opacity="0.07"/>
+  <!-- Ruban face dessus -->
+  <polygon points="10,26 40,10 44,12 14,28" fill="#fff" fill-opacity="0.08"/>
+  <!-- Badge coche vert -->
+  <circle cx="57" cy="20" r="12" fill="#6bb321"/>
+  <circle cx="57" cy="20" r="12" fill="#4a8a10" fill-opacity="0.3"/>
+  <path d="M51,20 L55.5,24.5 L64,15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

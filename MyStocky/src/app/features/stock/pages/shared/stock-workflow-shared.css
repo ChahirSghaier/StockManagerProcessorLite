@@ -1,0 +1,58 @@
+/* Shared styles for stock workflow pages (Entry / Exit / Transfer)
+   Accent color is controlled via --smp-step-accent and --smp-step-accent-soft.
+   Each page sets these variables in its own styles block. */
+
+.workflow-layout { display:grid; gap:var(--smp-space-4); max-width:720px; margin-bottom:var(--smp-space-4) }
+.workflow-layout form { display:grid; gap:var(--smp-space-4) }
+.picker-card { padding:0; max-width:720px; margin-bottom:var(--smp-space-4) }
+.wizard-progress { display:grid; gap:var(--smp-space-3); padding:var(--smp-space-4); border:1px solid var(--smp-border); border-radius:var(--smp-radius-sm, 8px); background:var(--smp-surface); }
+.wizard-progress > p { margin:0; color:var(--smp-muted); font-size:var(--smp-text-sm); font-weight:750 }
+.wizard-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--smp-space-2); list-style:none; margin:0; padding:0 }
+.wizard-steps li { display:flex; align-items:center; gap:8px; min-width:0; padding-top:8px; border-top:3px solid var(--smp-border); color:var(--smp-muted); font-size:.78rem; line-height:1.3; overflow-wrap:anywhere }
+.wizard-steps li.active,.wizard-steps li.completed { border-color:var(--smp-step-accent,var(--smp-primary)); color:var(--smp-text); }
+.wizard-marker { display:grid; place-items:center; width:24px; height:24px; flex:0 0 24px; border:1px solid currentColor; border-radius:50%; font-size:.72rem; font-weight:800 }
+.wizard-steps li.active .wizard-marker { border-color:var(--smp-step-accent,var(--smp-primary)); background:var(--smp-step-accent,var(--smp-primary)); color:#fff }
+.wizard-meter { height:4px; overflow:hidden; border-radius:2px; background:var(--smp-surface-soft); direction:inherit }
+.wizard-meter span { display:block; height:100%; border-radius:inherit; background:var(--smp-step-accent,var(--smp-primary)); transition:width 160ms ease }
+.wizard-error { margin:0; padding:var(--smp-space-3); border-inline-start:3px solid var(--smp-danger); border-radius:var(--smp-radius-xs, 4px); background:var(--smp-danger-soft); color:var(--smp-danger); font-weight:700 }
+.wizard-navigation { display:flex; align-items:center; gap:var(--smp-space-3); min-height:44px }
+.wizard-navigation-spacer { flex:1 }
+.wizard-review-back { justify-self:start }
+.workflow-step { display:grid; gap:var(--smp-space-4); padding:var(--smp-space-5) }
+.step-heading { display:flex; gap:var(--smp-space-3); align-items:flex-start }
+.step-index {
+  width:32px; height:32px; display:grid; place-items:center; border-radius:var(--smp-radius-sm, 8px);
+  background:var(--smp-step-accent-soft, var(--smp-primary-soft));
+  color:var(--smp-step-accent, var(--smp-primary));
+  font-weight:900;
+}
+.step-heading h2 { margin:0; font-size:1rem; letter-spacing:0 }
+.step-heading p { margin:4px 0 0; color:var(--smp-muted); font-size:.86rem; line-height:1.45 }
+.product-context { display:grid; gap:4px; border-bottom:1px solid var(--smp-border-soft); padding-bottom:var(--smp-space-3) }
+.product-context strong { font-size:1.15rem }
+.product-context span { color:var(--smp-muted); font-size:.85rem }
+.stock-current {
+  display:grid; gap:4px; text-align:center; padding:var(--smp-space-4);
+  border:1px solid var(--smp-border); border-radius:var(--smp-radius-sm, 8px);
+  background:var(--smp-surface-soft)
+}
+.stock-current.stock-zero {
+  border-color:var(--smp-step-accent, var(--smp-primary));
+  background:var(--smp-step-accent-soft, var(--smp-primary-soft));
+}
+.stock-big { font-size:2.5rem; font-weight:900; letter-spacing:0; line-height:1 }
+.form-row { display:flex; gap:var(--smp-space-3); flex-wrap:wrap }
+.form-group { display:flex; flex-direction:column; gap:var(--smp-space-2); flex:1; min-width:180px }
+.smp-hint { color:var(--smp-muted); font-size:.78rem; margin-top:2px }
+.summary-grid { margin:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:var(--smp-space-3) }
+.summary-grid div { border:1px solid var(--smp-border-soft); border-radius:var(--smp-radius-sm, 8px); padding:var(--smp-space-3); background:var(--smp-surface-soft) }
+.summary-grid dt { color:var(--smp-muted); font-size:.78rem; font-weight:700 }
+.summary-grid dd { margin:4px 0 0; font-weight:800 }
+.confirm-sentence { margin:0; color:var(--smp-text); font-weight:600; font-size:.86rem }
+@media (max-width: 640px) {
+  .workflow-layout { max-width:none }
+  .stock-big { font-size:2rem }
+  .wizard-progress { padding:var(--smp-space-3) }
+  .wizard-steps { gap:6px }
+  .wizard-steps li { align-items:flex-start; flex-direction:column; gap:4px; font-size:.72rem }
+}

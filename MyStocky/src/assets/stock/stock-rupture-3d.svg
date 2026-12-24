@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+  <title>En rupture — stock épuisé 3D</title>
+  <!-- Boîte 3D ouverte vide -->
+  <!-- Face avant -->
+  <polygon points="10,52 40,68 40,44 10,28" fill="#1d60c2" fill-opacity="0.55"/>
+  <!-- Face droite -->
+  <polygon points="40,68 70,52 70,28 40,44" fill="#013a93" fill-opacity="0.55"/>
+  <!-- Face dessus (ouverte — paroi basse) -->
+  <polygon points="10,28 40,12 70,28 40,44" fill="#4d87e4" fill-opacity="0.3"/>
+  <!-- Contours -->
+  <polygon points="10,52 40,68 40,44 10,28" fill="none" stroke="#013a93" stroke-width="0.8" stroke-opacity="0.4"/>
+  <polygon points="40,68 70,52 70,28 40,44" fill="none" stroke="#013a93" stroke-width="0.8" stroke-opacity="0.3"/>
+  <!-- Couvercle ouvert basculé vers l'arrière (perspectif) -->
+  <polygon points="10,28 40,12 70,28 40,20" fill="#4d87e4" fill-opacity="0.5"/>
+  <polygon points="40,12 70,20 70,28 40,20" fill="#1d60c2" fill-opacity="0.4"/>
+  <polygon points="10,28 40,20 40,12 10,20" fill="#4d87e4" fill-opacity="0.6"/>
+  <!-- Contour couvercle -->
+  <polygon points="10,20 40,12 70,20 40,28" fill="none" stroke="#fff" stroke-width="0.7" stroke-opacity="0.3"/>
+  <!-- Badge croix rouge -->
+  <circle cx="57" cy="20" r="12" fill="#e53935"/>
+  <circle cx="57" cy="20" r="12" fill="#b71c1c" fill-opacity="0.3"/>
+  <path d="M51,14 L63,26 M63,14 L51,26" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,146 @@
+{
+  "name": "stock-manager-processor-lite",
+  "version": "1.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "backend:build": "cd ../MyStocky_backend && .\\mvnw.cmd clean package -DskipTests -q",
+    "bundle:jre": "powershell -ExecutionPolicy Bypass -File scripts/bundle-jre.ps1",
+    "bundle:backend": "node scripts/prepare-backend.cjs",
+    "bundle:prepare": "npm run backend:build && npm run bundle:backend",
+    "arch:check": "npx tsx tools/architecture-check/validate-layers.ts",
+    "endpoint:audit": "npx tsx tools/endpoint-audit/audit.ts",
+    "store:audit": "npx tsx tools/store-audit/audit.ts",
+    "enums:generate": "npx tsx tools/openapi-sync/generate-enums.ts",
+    "enums:verify": "npx tsx tools/openapi-sync/verify-enums.ts",
+    "dto:audit": "npx tsx tools/dto-audit/audit.ts",
+    "ux:audit": "npx tsx tools/ux-consistency-audit/audit.ts",
+    "ci:audit": "npm run enums:generate && npm run enums:verify && npm run dto:audit && npm run endpoint:audit && npm run store:audit && npm run arch:check && npm run ux:audit",
+    "desktop:start": "ng build --configuration development && electron .",
+    "obfuscate": "node scripts/obfuscate.cjs",
+    "pack:preflight": "node scripts/pack-preflight.cjs",
+    "pack:init-db": "powershell -ExecutionPolicy Bypass -File scripts/init-db.ps1",
+    "pack:assets": "node scripts/sync-version.js && node scripts/generate-sidebar.js && node scripts/verify-nsh.js",
+    "pack:frontend": "ng build --configuration production && npm run obfuscate",
+    "pack:postcheck": "node scripts/pack-postcheck.cjs",
+    "desktop:pack": "npm run pack:preflight && npm run pack:assets && npm run bundle:prepare && npm run bundle:jre && npm run pack:frontend && electron-builder --win nsis && npm run pack:postcheck"
+  },
+  "description": "Stock Manager Processor Lite — Gestion commerciale et stock pour PME",
+  "author": {
+    "name": "Digilution Solutions",
+    "email": "contact@digilution.com",
+    "url": "https://digilution.com"
+  },
+  "private": true,
+  "dependencies": {
+    "@angular/animations": "^17.3.0",
+    "@angular/cdk": "^17.3.10",
+    "@angular/common": "^17.3.0",
+    "@angular/compiler": "^17.3.0",
+    "@angular/core": "^17.3.0",
+    "@angular/forms": "^17.3.0",
+    "@angular/platform-browser": "^17.3.0",
+    "@angular/platform-browser-dynamic": "^17.3.0",
+    "@angular/router": "^17.3.0",
+    "@ionic/angular": "^8.8.8",
+    "@ionic/core": "^8.8.8",
+    "@ngx-translate/core": "^17.0.0",
+    "electron-updater": "^6.8.9",
+    "ionicons": "^7.4.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "zone.js": "~0.14.3"
+  },
+  "devDependencies": {
+    "@angular-devkit/build-angular": "^17.3.17",
+    "@angular/cli": "^17.3.17",
+    "@angular/compiler-cli": "^17.3.0",
+    "@types/jasmine": "~5.1.0",
+    "electron": "29.4.6",
+    "electron-builder": "24.13.3",
+    "jasmine-core": "~5.1.0",
+    "javascript-obfuscator": "^5.4.3",
+    "karma": "~6.4.0",
+    "karma-chrome-launcher": "~3.2.0",
+    "karma-coverage": "~2.2.0",
+    "karma-jasmine": "~5.1.0",
+    "karma-jasmine-html-reporter": "~2.1.0",
+    "typescript": "~5.4.2"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.digilution.smpl",
+    "productName": "Stock Manager Processor Lite",
+    "icon": "build/icon.ico",
+    "asar": true,
+    "compression": "maximum",
+    "npmRebuild": false,
+    "buildDependenciesFromSource": false,
+    "removePackageScripts": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/my-stocky/browser/**/*",
+      "electron/**/*",
+      "!electron/**/*.spec.cjs",
+      "!electron/**/*.test.cjs",
+      "!electron/fixtures/**/*",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "asarUnpack": [
+      "dist/my-stocky/browser/assets/**"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/backend.jar",
+        "to": "backend.jar"
+      },
+      {
+        "from": "resources/smplite.db",
+        "to": "smplite.db"
+      },
+      {
+        "from": "build/privacy-policy.txt",
+        "to": "privacy-policy.txt"
+      },
+      {
+        "from": "resources/jre",
+        "to": "jre",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "artifactName": "SMPL-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": false,
+      "shortcutName": "SMP Lite",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "fr_FR",
+        "en_US",
+        "ar_SA"
+      ],
+      "language": "1036",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/uninstaller-icon.ico",
+      "uninstallDisplayName": "SMP Lite ${version}",
+      "installerSidebar": "build/installer-sidebar.bmp",
+      "include": "build/installer.nsh"
+    }
+  }
+}

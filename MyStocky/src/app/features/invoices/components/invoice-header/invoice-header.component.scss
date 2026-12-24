@@ -1,0 +1,6 @@
+.ih-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0;min-width:0}
+.ih-mode{font-weight:800;font-size:1rem;letter-spacing:-.02em}
+:host-context(html[dir="rtl"]) .ih-grid{direction:ltr;text-align:start}
+@media(max-width:1180px){.ih-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:820px){.ih-grid{grid-template-columns:1fr}}
+:host-context(.shell.collapsed) .ih-grid{gap:10px}
