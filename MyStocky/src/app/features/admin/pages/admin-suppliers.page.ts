@@ -14,6 +14,7 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/ui/error-state.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 import { InvoiceRepository } from '../../invoices/data/invoice.repository';
 import { InvoiceSummary } from '../../invoices/models/invoice.model';
 import { PurchaseOrderResponse, PurchaseOrderStatus, SupplierResponse } from '../../stock/models/receiving.model';
@@ -30,6 +31,20 @@ interface SupplierEdit {
   active: boolean;
 }
 
+type SupplierTab = 'identity' | 'orders' | 'products' | 'documents';
+
+interface SupplierProductRef {
+  productId: string;
+  productSku: string;
+  productName: string;
+  unit: string;
+  lastUnitPriceHT: number;
+  currency: string;
+  ordersCount: number;
+  lastOrderDate: string;
+  totalOrdered: number;
+}
+
 @Component({
   selector: 'app-admin-suppliers-page',
   standalone: true,
@@ -44,22 +59,28 @@ interface SupplierEdit {
     ErrorStateComponent,
     ConfirmModalComponent,
     SmpDetailPanelComponent,
+    SmpButtonComponent,
     TranslatePipe,
   ],
   template: `
-    <div class="supplier-page">
+    <div class="partner-page">
       <app-page-header
         [eyebrow]="'admin.suppliers.eyebrow' | translate"
         [title]="'admin.suppliers.title' | translate"
         [description]="'admin.suppliers.description' | translate"
       >
-        <a class="smp-action-secondary" routerLink="/app/stock/receiving">
-          {{ 'commercial.nav.purchases' | translate }}
-        </a>
-        <button class="smp-action-primary new-supplier-cta" type="button" (click)="startNew()" [disabled]="editing()">
-          <svg class="action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
-          {{ 'admin.suppliers.add_btn' | translate }}
-        </button>
+        <div class="header-actions">
+          <a smpButton variant="secondary" routerLink="/app/stock/receiving">
+            {{ 'commercial.nav.purchases' | translate }}
+          </a>
+          <a smpButton variant="secondary" routerLink="/app/stock/audit">
+            {{ 'commercial.suppliers.stock_movements_btn' | translate }}
+          </a>
+          <button smpButton variant="primary" type="button" (click)="startNew()" [disabled]="editing()">
+            <svg class="action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+            {{ 'admin.suppliers.add_btn' | translate }}
+          </button>
+        </div>
       </app-page-header>
 
       <app-error-state
@@ -71,59 +92,174 @@ interface SupplierEdit {
       />
 
       <ng-container *ngIf="!error()">
-        <!-- TOOLBAR: COUNT, SEARCH & STATUS FILTER -->
-        <section class="supplier-toolbar smp-card" *ngIf="!editing()">
-          <div class="toolbar-intro">
-            <h2><img src="assets/files/fournisseur.svg" class="domain-icon domain-icon-sm" alt="" aria-hidden="true" />{{ 'admin.suppliers.title' | translate }}</h2>
-            <strong class="filter-count">{{ totalElements() }} <span>{{ 'admin.suppliers.total' | translate }}</span></strong>
-          </div>
-          <div class="filter-bar">
-            <label class="search-field">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15" aria-hidden="true">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-              </svg>
-              <input
-                type="search"
-                [ngModel]="searchTerm()"
-                (ngModelChange)="onSearchInput($event)"
-                [placeholder]="'commercial.suppliers.search_placeholder' | translate"
-                [attr.aria-label]="'commercial.suppliers.search_placeholder' | translate"
-              />
-            </label>
-            <div class="filter-group">
-              <button type="button" class="filter-chip" [class.active]="activeFilter() === null" [attr.aria-pressed]="activeFilter() === null" (click)="setActiveFilter(null)">
-                {{ 'admin.suppliers.filter_all' | translate }}
-              </button>
-              <button type="button" class="filter-chip" [class.active]="activeFilter() === true" [attr.aria-pressed]="activeFilter() === true" (click)="setActiveFilter(true)">
-                {{ 'admin.suppliers.filter_active' | translate }}
-              </button>
-              <button type="button" class="filter-chip" [class.active]="activeFilter() === false" [attr.aria-pressed]="activeFilter() === false" (click)="setActiveFilter(false)">
-                {{ 'admin.suppliers.filter_inactive' | translate }}
+        <!-- LIST VIEW (KPIs + UNIFIED FILTER BAR + MASTER-DETAIL TABLE) -->
+        <ng-container *ngIf="!editing()">
+          <section class="kpi-strip" [attr.aria-label]="'admin.suppliers.title' | translate">
+            <article class="kpi-tile tone-primary">
+              <span class="kpi-label">{{ 'commercial.suppliers.kpi_total' | translate }}</span>
+              <strong class="kpi-value">{{ totalElements() }}</strong>
+            </article>
+            <article class="kpi-tile tone-success">
+              <span class="kpi-label">{{ 'commercial.suppliers.kpi_active_page' | translate }}</span>
+              <strong class="kpi-value">{{ activeCount() }}</strong>
+            </article>
+            <article class="kpi-tile tone-warning">
+              <span class="kpi-label">{{ 'commercial.suppliers.kpi_inactive_page' | translate }}</span>
+              <strong class="kpi-value">{{ inactiveCount() }}</strong>
+            </article>
+            <article class="kpi-tile tone-violet">
+              <span class="kpi-label">{{ 'commercial.suppliers.kpi_contact_page' | translate }}</span>
+              <strong class="kpi-value">{{ withContactCount() }}</strong>
+            </article>
+          </section>
+
+          <section class="toolbar-card smp-card">
+            <div class="toolbar-intro">
+              <strong class="filter-count">{{ totalElements() }} <span>{{ 'commercial.suppliers.results_label' | translate }}</span></strong>
+              <button
+                *ngIf="hasActiveFilters()"
+                type="button"
+                class="reset-link"
+                (click)="resetFilters()"
+              >
+                {{ 'commercial.common.reset_filters' | translate }}
               </button>
             </div>
-          </div>
-        </section>
+            <div class="filter-bar">
+              <label class="search-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input
+                  type="search"
+                  [ngModel]="searchTerm()"
+                  (ngModelChange)="onSearchInput($event)"
+                  [placeholder]="'commercial.suppliers.search_placeholder' | translate"
+                  [attr.aria-label]="'commercial.suppliers.search_placeholder' | translate"
+                />
+              </label>
 
-        <!-- FORM -->
-        <section class="supplier-form smp-card" *ngIf="editing() as edit">
+              <div class="filter-group" role="group" [attr.aria-label]="'commercial.common.status_filter' | translate">
+                <button type="button" class="filter-chip" [class.active]="activeFilter() === null" [attr.aria-pressed]="activeFilter() === null" (click)="setActiveFilter(null)">
+                  {{ 'commercial.common.filter_all' | translate }}
+                </button>
+                <button type="button" class="filter-chip" [class.active]="activeFilter() === true" [attr.aria-pressed]="activeFilter() === true" (click)="setActiveFilter(true)">
+                  {{ 'commercial.common.filter_active' | translate }}
+                </button>
+                <button type="button" class="filter-chip" [class.active]="activeFilter() === false" [attr.aria-pressed]="activeFilter() === false" (click)="setActiveFilter(false)">
+                  {{ 'commercial.common.filter_inactive' | translate }}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="table-card smp-card">
+            <app-skeleton-list *ngIf="loading()" variant="table-row" [rows]="6" />
+            <app-empty-state
+              *ngIf="!loading() && suppliers().length === 0"
+              icon="box"
+              [title]="'admin.suppliers.empty_title' | translate"
+              [description]="'admin.suppliers.empty_desc' | translate"
+            >
+              <button *ngIf="hasActiveFilters()" smpButton variant="secondary" type="button" (click)="resetFilters()">
+                {{ 'commercial.common.reset_filters' | translate }}
+              </button>
+              <button *ngIf="!hasActiveFilters()" smpButton variant="primary" type="button" (click)="startNew()">
+                {{ 'admin.suppliers.add_btn' | translate }}
+              </button>
+            </app-empty-state>
+
+            <div class="data-table" *ngIf="!loading() && suppliers().length > 0">
+              <div class="table-row head">
+                <span>{{ 'admin.suppliers.col_name' | translate }}</span>
+                <span>{{ 'admin.suppliers.col_code' | translate }}</span>
+                <span>{{ 'admin.suppliers.col_tax_id' | translate }}</span>
+                <span>{{ 'admin.suppliers.col_phone' | translate }}</span>
+                <span>{{ 'commercial.common.col_status' | translate }}</span>
+                <span></span>
+              </div>
+
+              <div
+                *ngFor="let s of suppliers(); trackBy: trackById"
+                class="table-row clickable"
+                role="button"
+                tabindex="0"
+                [class.inactive]="!s.active"
+                [class.selected]="selectedSupplier()?.id === s.id"
+                [attr.aria-selected]="selectedSupplier()?.id === s.id"
+                (click)="openPanel(s)"
+                (keydown.enter)="openPanel(s)"
+                (keydown.space)="$event.preventDefault(); openPanel(s)"
+              >
+                <span class="cell-primary">
+                  <strong>{{ s.name }}</strong>
+                  <small>{{ s.contactEmail || s.code }}</small>
+                </span>
+                <span class="cell-mono"><small class="mobile-label">{{ 'admin.suppliers.col_code' | translate }}</small>{{ s.code || '—' }}</span>
+                <span class="cell-mono"><small class="mobile-label">{{ 'admin.suppliers.col_tax_id' | translate }}</small>{{ s.matriculeFiscal || '—' }}</span>
+                <span class="cell-mono"><small class="mobile-label">{{ 'admin.suppliers.col_phone' | translate }}</small>{{ s.phone || '—' }}</span>
+                <span class="cell-status">
+                  <span class="status-pill" [class.active]="s.active" [class.inactive]="!s.active">
+                    {{ s.active ? ('admin.suppliers.status_active' | translate) : ('admin.suppliers.status_inactive' | translate) }}
+                  </span>
+                </span>
+                <div class="row-actions" (click)="$event.stopPropagation()">
+                  <button smpButton variant="ghost" size="sm" type="button" (click)="openPanel(s)">{{ 'commercial.suppliers.open_panel' | translate }}</button>
+                  <a smpButton variant="link" size="sm" routerLink="/app/stock/receiving/new" [queryParams]="{ supplierId: s.id }">{{ 'commercial.suppliers.quick_order_short' | translate }}</a>
+                  <button smpButton variant="ghost" size="sm" type="button" (click)="editSupplier(s)">{{ 'admin.suppliers.edit' | translate }}</button>
+                  <button
+                    smpButton
+                    size="sm"
+                    type="button"
+                    [variant]="s.active ? 'warning' : 'success'"
+                    (click)="confirmToggleActivation(s)"
+                  >
+                    {{ s.active ? ('admin.suppliers.deactivate' | translate) : ('admin.suppliers.activate' | translate) }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <footer class="pagination" *ngIf="totalPages() > 1">
+              <button type="button" smpButton variant="ghost" size="sm" (click)="changePage(page() - 1)" [disabled]="page() === 0">
+                {{ 'admin.suppliers.prev' | translate }}
+              </button>
+              <span class="page-info">{{ page() + 1 }} / {{ totalPages() }} · {{ totalElements() }} {{ 'commercial.suppliers.results_label' | translate }}</span>
+              <button type="button" smpButton variant="ghost" size="sm" (click)="changePage(page() + 1)" [disabled]="!hasNext()">
+                {{ 'admin.suppliers.next' | translate }}
+              </button>
+            </footer>
+          </section>
+        </ng-container>
+
+        <!-- DEDICATED STRUCTURED FORM VIEW -->
+        <section class="form-card smp-card" *ngIf="editing() as edit">
           <div class="form-heading">
             <span class="form-heading-mark" aria-hidden="true">{{ edit.id ? '↗' : '+' }}</span>
             <div>
               <span class="form-kicker">{{ 'admin.suppliers.eyebrow' | translate }}</span>
-              <h3><img src="assets/files/fournisseur.svg" class="domain-icon domain-icon-sm" alt="" aria-hidden="true" />{{ edit.id ? ('admin.suppliers.edit_title' | translate) : ('admin.suppliers.new_title' | translate) }}</h3>
+              <h3>{{ edit.id ? ('admin.suppliers.edit_title' | translate) : ('admin.suppliers.new_title' | translate) }}</h3>
             </div>
+            <button type="button" smpButton variant="ghost" size="sm" class="form-back-btn" (click)="promptCancelEdit()">
+              ← {{ 'commercial.common.back_to_list' | translate }}
+            </button>
           </div>
 
           <div class="form-section">
             <span class="form-section-label">{{ 'admin.suppliers.section_required' | translate }}</span>
-            <div class="form-grid">
-              <label class="field-required"><span>{{ 'admin.suppliers.name' | translate }} *</span>
+            <div class="form-grid form-grid-2">
+              <label class="field-required">
+                <span>{{ 'admin.suppliers.name' | translate }} *</span>
                 <input type="text" [(ngModel)]="edit.name" name="name" required
-                  [attr.aria-invalid]="!edit.name.trim()" autocomplete="organization" /></label>
-              <label class="field-required"><span>{{ 'admin.suppliers.code' | translate }} *</span>
+                  [attr.aria-invalid]="!edit.name.trim()" autocomplete="organization" />
+              </label>
+              <label class="field-required">
+                <span>{{ 'admin.suppliers.code' | translate }} *</span>
                 <input type="text" [(ngModel)]="edit.code" name="code" required
-                  [attr.aria-invalid]="!edit.code.trim()" autocomplete="off" /></label>
-              <label class="tax-id-field field-required"><span>{{ 'admin.suppliers.tax_id' | translate }} *</span>
+                  [attr.aria-invalid]="!edit.code.trim()" autocomplete="off" />
+              </label>
+              <label class="tax-id-field field-required">
+                <span>{{ 'admin.suppliers.tax_id' | translate }} *</span>
                 <input type="text" [(ngModel)]="edit.matriculeFiscal" name="matriculeFiscal" [attr.maxlength]="32"
                   [class.input-valid]="taxIdValid(edit.matriculeFiscal)"
                   [class.input-invalid]="edit.matriculeFiscal !== undefined && edit.matriculeFiscal !== '' && !taxIdValid(edit.matriculeFiscal)"
@@ -147,10 +283,14 @@ interface SupplierEdit {
           <div class="form-section">
             <span class="form-section-label">{{ 'admin.suppliers.section_contact' | translate }}</span>
             <div class="form-grid form-grid-2">
-              <label><span>{{ 'admin.suppliers.email' | translate }}</span>
-                <input type="email" [(ngModel)]="edit.contactEmail" name="contactEmail" autocomplete="email" /></label>
-              <label><span>{{ 'admin.suppliers.phone' | translate }}</span>
-                <input type="tel" [(ngModel)]="edit.phone" name="phone" autocomplete="tel" /></label>
+              <label>
+                <span>{{ 'admin.suppliers.email' | translate }}</span>
+                <input type="email" [(ngModel)]="edit.contactEmail" name="contactEmail" autocomplete="email" />
+              </label>
+              <label>
+                <span>{{ 'admin.suppliers.phone' | translate }}</span>
+                <input type="tel" [(ngModel)]="edit.phone" name="phone" autocomplete="tel" />
+              </label>
             </div>
           </div>
 
@@ -163,98 +303,48 @@ interface SupplierEdit {
           </div>
 
           <div class="form-actions">
-            <button class="smp-action-secondary" type="button" (click)="promptCancelEdit()">{{ 'admin.suppliers.cancel' | translate }}</button>
-            <button class="smp-action-primary" type="button" (click)="save()" [disabled]="saving() || !canSave(edit)">
+            <button smpButton variant="secondary" type="button" (click)="promptCancelEdit()">{{ 'admin.suppliers.cancel' | translate }}</button>
+            <button smpButton variant="primary" type="button" (click)="save()" [loading]="saving()" [disabled]="!canSave(edit)">
               <span *ngIf="!saving() && canSave(edit)">✓ </span>{{ saving() ? ('admin.suppliers.saving' | translate) : ('admin.suppliers.save_btn' | translate) }}
             </button>
           </div>
         </section>
-
-        <!-- LIST -->
-        <section class="supplier-list smp-card" *ngIf="!editing()">
-          <app-skeleton-list *ngIf="loading()" variant="table-row" [rows]="6" />
-          <app-empty-state *ngIf="!loading() && suppliers().length === 0"
-            icon="box" [title]="'admin.suppliers.empty_title' | translate"
-            [description]="'admin.suppliers.empty_desc' | translate">
-            <button class="smp-action-primary new-supplier-cta" type="button" (click)="startNew()">
-              <svg class="action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
-              {{ 'admin.suppliers.add_btn' | translate }}
-            </button>
-          </app-empty-state>
-
-          <div class="supplier-table" *ngIf="!loading() && suppliers().length > 0">
-            <div class="supplier-row head">
-              <span>{{ 'admin.suppliers.col_name' | translate }}</span>
-              <span>{{ 'admin.suppliers.col_code' | translate }}</span>
-              <span>{{ 'admin.suppliers.col_tax_id' | translate }}</span>
-              <span>{{ 'admin.suppliers.col_phone' | translate }}</span>
-              <span>{{ 'admin.suppliers.col_status' | translate }}</span>
-              <span></span>
-            </div>
-
-            <div
-              *ngFor="let s of suppliers(); trackBy: trackById"
-              class="supplier-row clickable"
-              role="button"
-              tabindex="0"
-              [class.inactive]="!s.active"
-              [class.selected]="selectedSupplier()?.id === s.id"
-              [attr.aria-selected]="selectedSupplier()?.id === s.id"
-              (click)="openPanel(s)"
-              (keydown.enter)="openPanel(s)"
-              (keydown.space)="$event.preventDefault(); openPanel(s)"
-            >
-              <span class="supplier-name">
-                <strong>{{ s.name }}</strong>
-                <small>{{ s.contactEmail || s.code }}</small>
-              </span>
-              <span class="supplier-code"><small class="mobile-field-label">{{ 'admin.suppliers.col_code' | translate }}</small>{{ s.code }}</span>
-              <span class="supplier-tax"><small class="mobile-field-label">{{ 'admin.suppliers.col_tax_id' | translate }}</small>{{ s.matriculeFiscal || '—' }}</span>
-              <span class="supplier-phone"><small class="mobile-field-label">{{ 'admin.suppliers.col_phone' | translate }}</small>{{ s.phone || '—' }}</span>
-              <span class="supplier-status">
-                <small class="mobile-field-label">{{ 'admin.suppliers.col_status' | translate }}</small>
-                <span *ngIf="s.active" class="status-badge active">{{ 'admin.suppliers.status_active' | translate }}</span>
-                <span *ngIf="!s.active" class="status-badge inactive">{{ 'admin.suppliers.status_inactive' | translate }}</span>
-              </span>
-              <div class="supplier-actions" (click)="$event.stopPropagation()">
-                <button class="smp-action-ghost sm" type="button" (click)="openPanel(s)">{{ 'commercial.suppliers.open_panel' | translate }}</button>
-                <button class="smp-action-ghost sm" type="button" (click)="editSupplier(s)" [disabled]="editing()">{{ 'admin.suppliers.edit' | translate }}</button>
-                <button class="smp-action-ghost sm" type="button" [class.deactivate]="s.active" [class.activate]="!s.active"
-                  (click)="confirmToggleActivation(s)" [disabled]="editing()">
-                  {{ s.active ? ('admin.suppliers.deactivate' | translate) : ('admin.suppliers.activate' | translate) }}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="pagination" *ngIf="totalPages() > 1">
-            <button type="button" class="smp-action-ghost sm" (click)="changePage(page() - 1)" [disabled]="page() === 0">
-              {{ 'admin.suppliers.prev' | translate }}
-            </button>
-            <span class="page-info">{{ page() + 1 }} / {{ totalPages() }}</span>
-            <button type="button" class="smp-action-ghost sm" (click)="changePage(page() + 1)" [disabled]="!hasNext()">
-              {{ 'admin.suppliers.next' | translate }}
-            </button>
-          </div>
-        </section>
       </ng-container>
+    </div>
 
-      <!-- CONTEXTUAL DETAIL PANEL -->
-      <app-smp-detail-panel
-        [open]="!!selectedSupplier()"
-        [eyebrow]="'commercial.suppliers.panel_eyebrow' | translate"
-        [title]="selectedSupplier()?.name ?? ''"
-        [subtitle]="selectedSupplier() ? selectedSupplier()!.code + (selectedSupplier()!.matriculeFiscal ? ' · ' + selectedSupplier()!.matriculeFiscal : '') : ''"
-        [closeLabel]="'workspaces.shell.close_panel' | translate"
-        width="580px"
-        (close)="closePanel()"
-      >
-        <ng-container *ngIf="selectedSupplier() as s">
-          <span panelHeaderActions class="status-badge" [class.active]="s.active" [class.inactive]="!s.active">
-            {{ s.active ? ('admin.suppliers.status_active' | translate) : ('admin.suppliers.status_inactive' | translate) }}
-          </span>
+    <!-- CONTEXTUAL TABBED SUPPLIER FICHE -->
+    <app-smp-detail-panel
+      [open]="!!selectedSupplier()"
+      [eyebrow]="'commercial.suppliers.panel_eyebrow' | translate"
+      [title]="selectedSupplier()?.name ?? ''"
+      [subtitle]="selectedSupplier() ? selectedSupplier()!.code + (selectedSupplier()!.matriculeFiscal ? ' · ' + selectedSupplier()!.matriculeFiscal : '') : ''"
+      [closeLabel]="'workspaces.shell.close_panel' | translate"
+      width="620px"
+      (close)="closePanel()"
+    >
+      <ng-container *ngIf="selectedSupplier() as s">
+        <span panelHeaderActions class="status-pill" [class.active]="s.active" [class.inactive]="!s.active">
+          {{ s.active ? ('admin.suppliers.status_active' | translate) : ('admin.suppliers.status_inactive' | translate) }}
+        </span>
 
-          <!-- Contact & tax identity -->
+        <!-- Tabs -->
+        <nav class="panel-tabs" role="tablist">
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'identity'" [attr.aria-selected]="activeTab() === 'identity'" (click)="activeTab.set('identity')">
+            {{ 'commercial.suppliers.tab_identity' | translate }}
+          </button>
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'orders'" [attr.aria-selected]="activeTab() === 'orders'" (click)="activeTab.set('orders')">
+            {{ 'commercial.suppliers.tab_orders' | translate }} ({{ linkedOrders().length }})
+          </button>
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'products'" [attr.aria-selected]="activeTab() === 'products'" (click)="activeTab.set('products')">
+            {{ 'commercial.suppliers.tab_products' | translate }} ({{ productReferences().length }})
+          </button>
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'documents'" [attr.aria-selected]="activeTab() === 'documents'" (click)="activeTab.set('documents')">
+            {{ 'commercial.suppliers.tab_documents' | translate }} ({{ documentsCount() }})
+          </button>
+        </nav>
+
+        <!-- TAB 1: IDENTITY & PROCUREMENT FLOW -->
+        <ng-container *ngIf="activeTab() === 'identity'">
           <section class="panel-card">
             <header class="panel-card-head">
               <h3>{{ 'commercial.suppliers.identity_title' | translate }}</h3>
@@ -279,8 +369,32 @@ interface SupplierEdit {
             </dl>
           </section>
 
-          <!-- Real linked activity KPIs (only computed from fetched API data) -->
-          <section class="panel-kpi-grid" *ngIf="!panelLoading()">
+          <section class="panel-card">
+            <header class="panel-card-head">
+              <h3>{{ 'commercial.suppliers.flow_title' | translate }}</h3>
+            </header>
+            <div class="flow-stepper">
+              <a class="flow-step" routerLink="/app/stock/receiving/new" [queryParams]="{ supplierId: s.id }">
+                <span class="step-num">1</span>
+                <strong>{{ 'commercial.suppliers.flow_order' | translate }}</strong>
+                <small>{{ 'commercial.suppliers.flow_order_hint' | translate }}</small>
+              </a>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <a class="flow-step" routerLink="/app/stock/receiving" [queryParams]="{ supplierId: s.id }">
+                <span class="step-num">2</span>
+                <strong>{{ 'commercial.suppliers.flow_receive' | translate }}</strong>
+                <small>{{ 'commercial.suppliers.flow_receive_hint' | translate }}</small>
+              </a>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <a class="flow-step" routerLink="/app/stock/audit">
+                <span class="step-num">3</span>
+                <strong>{{ 'commercial.suppliers.flow_stock' | translate }}</strong>
+                <small>{{ 'commercial.suppliers.flow_stock_hint' | translate }}</small>
+              </a>
+            </div>
+          </section>
+
+          <section class="panel-kpi-grid-3" *ngIf="!panelLoading() && linkedOrders().length > 0">
             <article class="panel-kpi">
               <span>{{ 'commercial.suppliers.kpi_orders' | translate }}</span>
               <strong>{{ linkedOrders().length }}</strong>
@@ -291,14 +405,31 @@ interface SupplierEdit {
             </article>
             <article class="panel-kpi primary">
               <span>{{ 'commercial.suppliers.kpi_orders_total' | translate }}</span>
-              <strong>{{ linkedOrders().length > 0 ? currencySvc.formatInCurrency(linkedOrdersTotalTtc(), linkedOrdersCurrency()) : '—' }}</strong>
+              <strong>{{ currencySvc.formatInCurrency(linkedOrdersTotalTtc(), linkedOrdersCurrency()) }}</strong>
+            </article>
+          </section>
+        </ng-container>
+
+        <!-- TAB 2: PURCHASE ORDERS & RECEIVINGS -->
+        <ng-container *ngIf="activeTab() === 'orders'">
+          <section class="panel-kpi-grid-3" *ngIf="!panelLoading() && linkedOrders().length > 0">
+            <article class="panel-kpi">
+              <span>{{ 'commercial.suppliers.kpi_orders' | translate }}</span>
+              <strong>{{ linkedOrders().length }}</strong>
+            </article>
+            <article class="panel-kpi" [class.warning]="openOrdersCount() > 0">
+              <span>{{ 'commercial.suppliers.kpi_open_orders' | translate }}</span>
+              <strong>{{ openOrdersCount() }}</strong>
+            </article>
+            <article class="panel-kpi primary">
+              <span>{{ 'commercial.suppliers.kpi_orders_total' | translate }}</span>
+              <strong>{{ currencySvc.formatInCurrency(linkedOrdersTotalTtc(), linkedOrdersCurrency()) }}</strong>
             </article>
           </section>
 
-          <!-- Linked purchase orders & receivings -->
           <section class="panel-card">
             <header class="panel-card-head">
-              <h3>{{ 'commercial.suppliers.linked_orders_title' | translate }} ({{ linkedOrders().length }})</h3>
+              <h3>{{ 'commercial.suppliers.linked_orders_title' | translate }}</h3>
               <a class="panel-inline-link" routerLink="/app/stock/receiving" [queryParams]="{ supplierId: s.id }">
                 {{ 'commercial.suppliers.view_all_orders' | translate }} ↗
               </a>
@@ -330,11 +461,45 @@ interface SupplierEdit {
               </a>
             </div>
           </section>
+        </ng-container>
 
-          <!-- Linked purchase invoices -->
+        <!-- TAB 3: PRODUCT REFERENCES DERIVED FROM REAL PO LINES -->
+        <ng-container *ngIf="activeTab() === 'products'">
           <section class="panel-card">
             <header class="panel-card-head">
-              <h3>{{ 'commercial.suppliers.linked_invoices_title' | translate }} ({{ linkedInvoices().length }})</h3>
+              <h3>{{ 'commercial.suppliers.products_title' | translate }}</h3>
+              <span class="panel-hint">{{ 'commercial.suppliers.products_source_hint' | translate }}</span>
+            </header>
+
+            <app-skeleton-list *ngIf="panelLoading()" variant="table-row" [rows]="3" />
+
+            <p class="panel-empty" *ngIf="!panelLoading() && productReferences().length === 0">
+              {{ 'commercial.suppliers.no_products' | translate }}
+            </p>
+
+            <div class="linked-list" *ngIf="!panelLoading() && productReferences().length > 0">
+              <div *ngFor="let ref of productReferences()" class="linked-row static">
+                <div class="linked-main">
+                  <strong>{{ ref.productName }}</strong>
+                  <small class="mono">
+                    {{ ref.productSku }} · {{ ref.ordersCount }} {{ 'commercial.suppliers.po_count_short' | translate }}
+                    · {{ ref.totalOrdered }} {{ ref.unit }}
+                  </small>
+                </div>
+                <div class="linked-side">
+                  <span class="po-badge neutral">{{ 'commercial.suppliers.last_price_ht' | translate }}</span>
+                  <strong class="mono">{{ currencySvc.formatInCurrency(ref.lastUnitPriceHT, ref.currency) }}</strong>
+                </div>
+              </div>
+            </div>
+          </section>
+        </ng-container>
+
+        <!-- TAB 4: PURCHASE INVOICES & SUPPLIER DOCUMENT REFS -->
+        <ng-container *ngIf="activeTab() === 'documents'">
+          <section class="panel-card">
+            <header class="panel-card-head">
+              <h3>{{ 'commercial.suppliers.linked_invoices_title' | translate }}</h3>
             </header>
 
             <app-skeleton-list *ngIf="invoicesLoading()" variant="table-row" [rows]="2" />
@@ -361,182 +526,228 @@ interface SupplierEdit {
             </div>
           </section>
 
-          <ng-container panelFooter>
-            <button type="button" class="smp-action-secondary" (click)="editSupplier(s)">
-              {{ 'admin.suppliers.edit' | translate }}
-            </button>
-            <button
-              type="button"
-              class="smp-action-ghost"
-              [class.deactivate]="s.active"
-              [class.activate]="!s.active"
-              (click)="confirmToggleActivation(s)"
-            >
-              {{ s.active ? ('admin.suppliers.deactivate' | translate) : ('admin.suppliers.activate' | translate) }}
-            </button>
-            <a class="smp-action-primary" routerLink="/app/stock/receiving/new" [queryParams]="{ supplierId: s.id }">
-              {{ 'commercial.suppliers.new_order_btn' | translate }}
-            </a>
-          </ng-container>
+          <section class="panel-card">
+            <header class="panel-card-head">
+              <h3>{{ 'commercial.suppliers.order_refs_title' | translate }}</h3>
+            </header>
+
+            <p class="panel-empty" *ngIf="!panelLoading() && poInvoiceRefs().length === 0">
+              {{ 'commercial.suppliers.no_order_refs' | translate }}
+            </p>
+
+            <div class="linked-list" *ngIf="!panelLoading() && poInvoiceRefs().length > 0">
+              <a
+                *ngFor="let po of poInvoiceRefs()"
+                class="linked-row"
+                [routerLink]="['/app/stock/receiving', po.id]"
+              >
+                <div class="linked-main">
+                  <strong class="mono">{{ po.supplierInvoiceRef }}</strong>
+                  <small>{{ po.id }} · {{ po.createdAt | date:'dd/MM/yyyy' }}</small>
+                </div>
+                <div class="linked-side">
+                  <span class="po-badge neutral">{{ 'commercial.suppliers.open_po' | translate }} ↗</span>
+                </div>
+              </a>
+            </div>
+          </section>
         </ng-container>
-      </app-smp-detail-panel>
 
-      <!-- DISCARD MODAL -->
-      <app-confirm-modal
-        [isOpen]="showDiscardModal()"
-        [title]="'admin.suppliers.discard_title' | translate"
-        [message]="'admin.suppliers.discard_desc' | translate"
-        tone="warning"
-        [confirmLabel]="'admin.suppliers.discard_yes' | translate"
-        [cancelLabel]="'admin.suppliers.discard_no' | translate"
-        (confirm)="confirmDiscardEdit()"
-        (cancel)="showDiscardModal.set(false)"
-      />
+        <ng-container panelFooter>
+          <button type="button" smpButton variant="secondary" (click)="editSupplier(s)">
+            {{ 'admin.suppliers.edit' | translate }}
+          </button>
+          <button
+            type="button"
+            smpButton
+            [variant]="s.active ? 'warning' : 'success'"
+            (click)="confirmToggleActivation(s)"
+          >
+            {{ s.active ? ('admin.suppliers.deactivate' | translate) : ('admin.suppliers.activate' | translate) }}
+          </button>
+          <a smpButton variant="primary" routerLink="/app/stock/receiving/new" [queryParams]="{ supplierId: s.id }">
+            {{ 'commercial.suppliers.new_order_btn' | translate }}
+          </a>
+        </ng-container>
+      </ng-container>
+    </app-smp-detail-panel>
 
-      <!-- ACTIVATION MODAL -->
-      <app-confirm-modal
-        [isOpen]="!!togglingActivation()"
-        [title]="togglingActivation()?.active ? ('admin.suppliers.deactivate_title' | translate) : ('admin.suppliers.activate_title' | translate)"
-        [message]="activationMessage()"
-        [tone]="togglingActivation()?.active ? 'warning' : 'success'"
-        [confirmLabel]="togglingActivation()?.active ? ('admin.suppliers.deactivate_confirm' | translate) : ('admin.suppliers.activate_confirm' | translate)"
-        [cancelLabel]="'admin.suppliers.cancel' | translate"
-        [processing]="saving()"
-        (confirm)="doToggleActivation()"
-        (cancel)="togglingActivation.set(null)"
-      />
-    </div>
+    <!-- DISCARD MODAL -->
+    <app-confirm-modal
+      [isOpen]="showDiscardModal()"
+      [title]="'admin.suppliers.discard_title' | translate"
+      [message]="'admin.suppliers.discard_desc' | translate"
+      tone="warning"
+      [confirmLabel]="'admin.suppliers.discard_yes' | translate"
+      [cancelLabel]="'admin.suppliers.discard_no' | translate"
+      (confirm)="confirmDiscardEdit()"
+      (cancel)="showDiscardModal.set(false)"
+    />
+
+    <!-- ACTIVATION MODAL -->
+    <app-confirm-modal
+      [isOpen]="!!togglingActivation()"
+      [title]="togglingActivation()?.active ? ('admin.suppliers.deactivate_title' | translate) : ('admin.suppliers.activate_title' | translate)"
+      [message]="activationMessage()"
+      [tone]="togglingActivation()?.active ? 'warning' : 'success'"
+      [confirmLabel]="togglingActivation()?.active ? ('admin.suppliers.deactivate_confirm' | translate) : ('admin.suppliers.activate_confirm' | translate)"
+      [cancelLabel]="'admin.suppliers.cancel' | translate"
+      [processing]="saving()"
+      (confirm)="doToggleActivation()"
+      (cancel)="togglingActivation.set(null)"
+    />
   `,
   styles: [`
-    .supplier-page{display:grid;gap:16px;min-width:0}
-    .action-icon{width:17px;height:17px;flex:0 0 17px}
-    .new-supplier-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px}
-    .supplier-toolbar{display:grid;grid-template-columns:minmax(180px,.55fr) minmax(0,1.45fr);align-items:center;gap:16px;padding:18px 22px;border-radius:var(--smp-radius-md)}
-    .toolbar-intro{display:grid;gap:4px}
-    .toolbar-intro h2{display:flex;align-items:center;gap:8px;margin:0;color:var(--smp-text);font-size:.86rem;font-weight:700}
-    .filter-count{display:flex;align-items:baseline;gap:7px;color:var(--smp-text);font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums}
-    .filter-count span{color:var(--smp-muted);font-size:.8rem;font-weight:600}
-    .filter-bar{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;margin:0}
-    .search-field{display:flex;align-items:center;gap:8px;min-width:220px;flex:1 1 240px;max-width:340px;padding:0 12px;min-height:40px;border:1px solid var(--smp-border-strong);border-radius:var(--smp-radius-sm);background:var(--smp-surface);color:var(--smp-muted)}
+    .partner-page{display:grid;gap:14px;min-width:0}
+    .header-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .action-icon{width:16px;height:16px;flex:0 0 16px}
+
+    /* Compact KPI strip */
+    .kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+    .kpi-tile{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:var(--smp-radius-sm);background:var(--smp-surface);border:1px solid var(--smp-border);border-inline-start:3px solid var(--smp-primary)}
+    .kpi-tile.tone-success{border-inline-start-color:var(--smp-success)}
+    .kpi-tile.tone-warning{border-inline-start-color:var(--smp-warning)}
+    .kpi-tile.tone-violet{border-inline-start-color:var(--smp-violet)}
+    .kpi-label{font-size:.75rem;font-weight:600;color:var(--smp-muted)}
+    .kpi-value{font-size:1.25rem;font-weight:800;color:var(--smp-text);font-variant-numeric:tabular-nums}
+
+    /* Unified Toolbar */
+    .toolbar-card{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 16px;border-radius:var(--smp-radius-md)}
+    .toolbar-intro{display:flex;align-items:baseline;gap:12px}
+    .filter-count{font-size:1.05rem;font-weight:800;color:var(--smp-text);font-variant-numeric:tabular-nums}
+    .filter-count span{font-size:.8rem;font-weight:600;color:var(--smp-muted)}
+    .reset-link{border:0;background:transparent;padding:0;color:var(--smp-primary);font-size:.76rem;font-weight:700;cursor:pointer}
+    .reset-link:hover{text-decoration:underline}
+    .filter-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;justify-content:flex-end}
+    .search-field{display:flex;align-items:center;gap:8px;min-width:220px;flex:1 1 240px;max-width:360px;padding:0 11px;min-height:36px;border:1px solid var(--smp-border-strong);border-radius:var(--smp-radius-sm);background:var(--smp-surface);color:var(--smp-muted)}
     .search-field:focus-within{border-color:var(--smp-primary);box-shadow:0 0 0 3px var(--smp-primary-soft)}
-    .search-field input{width:100%;border:0;background:transparent;color:var(--smp-text);font:inherit;font-size:.86rem;outline:none}
-    .filter-group{display:flex;gap:4px;padding:4px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface-soft)}
-    .filter-chip{min-height:32px;padding:5px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--smp-muted);font-size:.8rem;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+    .search-field input{width:100%;border:0;background:transparent;color:var(--smp-text);font:inherit;font-size:.84rem;outline:none}
+    .filter-group{display:flex;gap:3px;padding:3px;border:1px solid var(--smp-border);border-radius:10px;background:var(--smp-surface-soft)}
+    .filter-chip{min-height:28px;padding:4px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--smp-muted);font-size:.78rem;font-weight:600;cursor:pointer;transition:all .14s}
     .filter-chip.active{border-color:var(--smp-border);background:var(--smp-surface);color:var(--smp-primary)}
-    .filter-chip:focus-visible,.supplier-actions button:focus-visible,.pagination button:focus-visible,.supplier-row.clickable:focus-visible{outline:2px solid var(--smp-primary);outline-offset:2px}
-    .supplier-form{display:grid;gap:12px;padding:0;margin-bottom:24px;overflow:hidden;border-radius:var(--smp-radius-md)}
-    .form-heading{display:flex;align-items:center;gap:14px;padding:20px 24px;border-bottom:1px solid var(--smp-border-soft);background:var(--smp-surface-soft)}
-    .form-heading-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--smp-primary-soft);color:var(--smp-primary);font-size:1.3rem;font-weight:700}
-    .form-kicker{color:var(--smp-muted);font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-    .form-heading h3{display:flex;align-items:center;gap:8px;margin:3px 0 0;color:var(--smp-text);font-size:1.15rem;font-weight:700}
-    .form-section{display:grid;gap:14px;margin:0 24px;padding:16px 0;border-bottom:1px solid var(--smp-border-soft)}
+
+    /* Compact Table */
+    .table-card{display:grid;gap:0;padding:0;overflow:hidden;border-radius:var(--smp-radius-md)}
+    .data-table{display:grid;gap:0}
+    .table-row{display:grid;grid-template-columns:minmax(180px,1.5fr) minmax(90px,.65fr) minmax(125px,.9fr) minmax(115px,.8fr) minmax(85px,.6fr) auto;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--smp-border-soft);transition:background .12s}
+    .table-row.head{background:var(--smp-surface-soft);border-bottom:1px solid var(--smp-border);font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--smp-muted);padding-block:10px}
+    .table-row.clickable{cursor:pointer}
+    .table-row.clickable:hover{background:var(--smp-surface-soft)}
+    .table-row.selected{background:var(--smp-primary-soft);border-inline-start:3px solid var(--smp-primary)}
+    .table-row.inactive{opacity:.68}
+    .table-row:last-child{border-bottom:0}
+    .cell-primary{display:grid;gap:1px;min-width:0}
+    .cell-primary strong{font-size:.9rem;font-weight:700;color:var(--smp-text)}
+    .cell-primary small{font-size:.74rem;color:var(--smp-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cell-mono{font-size:.81rem;color:var(--smp-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .mobile-label{display:none}
+    .status-pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:.68rem;font-weight:700}
+    .status-pill.active{background:var(--smp-success-soft);color:var(--smp-success-deep,var(--smp-success))}
+    .status-pill.inactive{background:var(--smp-warning-soft);color:var(--smp-warning-deep,var(--smp-warning))}
+    .row-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+
+    .pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:11px 16px;border-top:1px solid var(--smp-border-soft);background:var(--smp-surface-soft)}
+    .page-info{font-size:.8rem;color:var(--smp-muted);font-variant-numeric:tabular-nums}
+
+    /* Dedicated structured form */
+    .form-card{display:grid;gap:0;padding:0;overflow:hidden;border-radius:var(--smp-radius-md)}
+    .form-heading{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--smp-border-soft);background:var(--smp-surface-soft)}
+    .form-heading-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--smp-primary-soft);color:var(--smp-primary);font-size:1.2rem;font-weight:700}
+    .form-kicker{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--smp-muted)}
+    .form-heading h3{margin:2px 0 0;font-size:1.1rem;font-weight:800;color:var(--smp-text)}
+    .form-back-btn{margin-inline-start:auto}
+    .form-section{display:grid;gap:12px;margin:0 22px;padding:16px 0;border-bottom:1px solid var(--smp-border-soft)}
     .form-section:last-of-type{border-bottom:none}
-    .form-section-label{display:flex;align-items:center;gap:9px;color:var(--smp-text);font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-    .form-section-label::before{content:'';width:3px;height:14px;border-radius:999px;background:var(--smp-primary)}
-    .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .form-section-label{display:flex;align-items:center;gap:8px;font-size:.74rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--smp-text)}
+    .form-section-label::before{content:'';width:3px;height:13px;border-radius:999px;background:var(--smp-primary)}
+    .form-grid{display:grid;gap:14px}
     .form-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .form-grid label{display:grid;gap:7px;min-width:0}
-    .form-grid label span{color:var(--smp-muted);font-size:.82rem;font-weight:600}
-    .form-grid input,.form-grid select{width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--smp-border-strong);border-radius:var(--smp-radius-sm);background:var(--smp-surface);color:var(--smp-text);font:inherit}
-    .form-grid input:focus-visible,.form-grid select:focus-visible{outline:3px solid var(--smp-primary-soft);border-color:var(--smp-primary)}
+    .form-grid label{display:grid;gap:5px}
+    .form-grid label span{font-size:.8rem;font-weight:600;color:var(--smp-muted)}
+    .form-grid input{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--smp-border-strong);border-radius:var(--smp-radius-sm);background:var(--smp-surface);color:var(--smp-text);font:inherit}
     .tax-id-field{grid-column:1/-1}
-    .field-hint{font-size:.75rem;color:var(--smp-muted)}
-    .field-format{font-size:.72rem;color:var(--smp-muted);opacity:.85}
-    .field-error{font-size:.75rem;color:var(--smp-danger);font-weight:600}
-    .field-success{font-size:.75rem;color:var(--smp-success);font-weight:600}
+    .checkbox-label{display:flex;align-items:center;gap:10px;width:max-content;padding:8px 12px;border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft)}
+    .checkbox-label input{width:16px;height:16px;accent-color:var(--smp-primary)}
+    .form-actions{display:flex;justify-content:flex-end;gap:10px;padding:12px 22px;border-top:1px solid var(--smp-border);background:var(--smp-surface-soft)}
+    .field-hint,.field-format{font-size:.72rem;color:var(--smp-muted)}
+    .field-error{font-size:.74rem;color:var(--smp-danger);font-weight:600}
+    .field-success{font-size:.74rem;color:var(--smp-success);font-weight:600}
     .field-normalized{font-size:.72rem;color:var(--smp-primary);font-style:italic}
-    .field-warning{font-size:.75rem;color:var(--smp-warning);font-weight:600}
+    .field-warning{font-size:.74rem;color:var(--smp-warning);font-weight:600}
     .input-valid{border-color:var(--smp-success)!important}
     .input-invalid{border-color:var(--smp-danger)!important}
-    .checkbox-label{display:flex;flex-direction:row;align-items:center;gap:10px;width:max-content;padding:9px 13px;border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft)}
-    .checkbox-label input{width:18px;height:18px;accent-color:var(--smp-primary)}
-    .form-actions{position:sticky;bottom:0;z-index:1;display:flex;gap:12px;justify-content:flex-end;padding:14px 24px;border-top:1px solid var(--smp-border);background:var(--smp-surface)}
-    .supplier-list{display:grid;gap:0;padding:0;overflow:hidden;border-radius:var(--smp-radius-md)}
-    .supplier-table{display:grid;gap:0;padding:0 12px}
-    .supplier-row{display:grid;grid-template-columns:minmax(160px,1.4fr) minmax(85px,.65fr) minmax(125px,.95fr) minmax(110px,.8fr) minmax(90px,.6fr) auto;align-items:center;gap:12px;padding:14px 12px;border-bottom:1px solid var(--smp-border-soft);transition:background .15s}
-    .supplier-row.head{padding-block:12px;border-bottom:1px solid var(--smp-border);background:var(--smp-surface-soft);font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--smp-muted)}
-    .supplier-row.clickable{cursor:pointer}
-    .supplier-row:not(.head):hover{background:var(--smp-surface-soft)}
-    .supplier-row.selected{background:var(--smp-primary-soft);border-inline-start:3px solid var(--smp-primary)}
-    .supplier-row.inactive{opacity:.65;background:color-mix(in srgb,var(--smp-warning-soft) 14%,transparent)}
-    .supplier-row:last-child{border-bottom:0}
-    .supplier-name{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
-    .supplier-name strong{color:var(--smp-text);font-size:.92rem;font-weight:700}
-    .supplier-name>small{color:var(--smp-muted);font-size:.74rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .supplier-code,.supplier-tax,.supplier-phone{color:var(--smp-text);font-size:.81rem;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-    .mobile-field-label{display:none}
-    .status-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid transparent;font-size:.69rem;font-weight:700}
-    .status-badge.active{background:var(--smp-success-soft);border-color:color-mix(in srgb,var(--smp-success) 25%,transparent);color:var(--smp-success-deep,var(--smp-success))}
-    .status-badge.inactive{background:var(--smp-warning-soft);border-color:color-mix(in srgb,var(--smp-warning) 25%,transparent);color:var(--smp-warning-deep,var(--smp-warning))}
-    .supplier-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
-    button.deactivate{color:var(--smp-warning)}button.deactivate:hover{background:var(--smp-warning-soft)}
-    button.activate{color:var(--smp-success)}button.activate:hover{background:var(--smp-success-soft)}
-    .pagination{display:flex;align-items:center;justify-content:center;gap:16px;padding:14px 0;border-top:1px solid var(--smp-border-soft);background:var(--smp-surface-soft)}
-    .page-info{font-size:.84rem;color:var(--smp-muted);font-variant-numeric:tabular-nums}
+
+    /* Tabbed Detail Panel */
+    .panel-tabs{display:flex;gap:3px;padding:3px;border:1px solid var(--smp-border);border-radius:10px;background:var(--smp-surface-soft);overflow-x:auto}
+    .tab-btn{flex:1 0 auto;min-height:32px;padding:5px 9px;border:0;border-radius:7px;background:transparent;color:var(--smp-muted);font-size:.74rem;font-weight:700;cursor:pointer;transition:all .14s;white-space:nowrap}
+    .tab-btn.active{background:var(--smp-surface);color:var(--smp-primary);box-shadow:var(--smp-shadow-sm)}
     .panel-card{background:var(--smp-surface);border:1px solid var(--smp-border);border-radius:var(--smp-radius-md);padding:14px 16px;display:grid;gap:10px}
     .panel-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-    .panel-card-head h3{margin:0;font-size:.88rem;font-weight:700;color:var(--smp-text)}
-    .panel-inline-link{font-size:.78rem;font-weight:600;color:var(--smp-primary);text-decoration:none}
+    .panel-card-head h3{margin:0;font-size:.86rem;font-weight:700;color:var(--smp-text)}
+    .panel-hint{font-size:.72rem;color:var(--smp-muted)}
+    .panel-inline-link{font-size:.76rem;font-weight:700;color:var(--smp-primary);text-decoration:none}
     .panel-inline-link:hover{text-decoration:underline}
     .panel-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:0}
-    .panel-meta dt{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--smp-muted)}
+    .panel-meta dt{font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--smp-muted)}
     .panel-meta dd{margin:2px 0 0;font-size:.85rem;color:var(--smp-text);overflow-wrap:anywhere}
-    .panel-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-    .panel-kpi{background:var(--smp-surface);border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);padding:12px;display:grid;gap:4px}
-    .panel-kpi.primary{border-color:color-mix(in srgb,var(--smp-primary) 30%,transparent);background:var(--smp-primary-soft)}
-    .panel-kpi span{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--smp-muted)}
-    .panel-kpi strong{font-size:1.05rem;font-weight:700;color:var(--smp-text);font-variant-numeric:tabular-nums}
-    .linked-list{display:grid;gap:8px}
-    .linked-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--smp-border-soft);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft);text-decoration:none;color:inherit;transition:border-color .15s,background .15s}
-    .linked-row:hover{border-color:var(--smp-primary);background:var(--smp-surface)}
+
+    /* Procurement flow stepper */
+    .flow-stepper{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:6px}
+    .flow-step{display:grid;gap:2px;padding:9px 10px;border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft);text-decoration:none;color:inherit;transition:border-color .12s,background .12s}
+    .flow-step:hover{border-color:var(--smp-primary);background:var(--smp-surface)}
+    .step-num{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:999px;background:var(--smp-primary-soft);color:var(--smp-primary);font-size:.68rem;font-weight:800}
+    .flow-step strong{font-size:.78rem;color:var(--smp-text)}
+    .flow-step small{font-size:.68rem;color:var(--smp-muted)}
+    .flow-arrow{color:var(--smp-muted);font-weight:700;font-size:.9rem}
+
+    .panel-kpi-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .panel-kpi{background:var(--smp-surface);border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);padding:11px 12px;display:grid;gap:2px}
+    .panel-kpi.primary{background:var(--smp-primary-soft);border-color:color-mix(in srgb,var(--smp-primary) 28%,transparent)}
+    .panel-kpi.warning{background:var(--smp-warning-soft);border-color:color-mix(in srgb,var(--smp-warning) 30%,transparent)}
+    .panel-kpi span{font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--smp-muted)}
+    .panel-kpi strong{font-size:.98rem;font-weight:800;color:var(--smp-text);font-variant-numeric:tabular-nums}
+
+    .linked-list{display:grid;gap:7px}
+    .linked-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid var(--smp-border-soft);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft);text-decoration:none;color:inherit;transition:border-color .12s,background .12s}
+    .linked-row:not(.static):hover{border-color:var(--smp-primary);background:var(--smp-surface)}
     .linked-main{display:grid;gap:2px;min-width:0}
-    .linked-main strong{font-size:.84rem;font-weight:700;color:var(--smp-text)}
-    .linked-main small{font-size:.74rem;color:var(--smp-muted);overflow-wrap:anywhere}
-    .linked-side{display:grid;justify-items:end;gap:4px;flex:0 0 auto}
-    .linked-side strong{font-size:.84rem;font-weight:700;color:var(--smp-text);font-variant-numeric:tabular-nums}
-    .po-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:.68rem;font-weight:700}
+    .linked-main strong{font-size:.83rem;font-weight:700;color:var(--smp-text)}
+    .linked-main small{font-size:.72rem;color:var(--smp-muted);overflow-wrap:anywhere}
+    .linked-side{display:grid;justify-items:end;gap:3px;flex:0 0 auto}
+    .linked-side strong{font-size:.83rem;font-weight:700;color:var(--smp-text);font-variant-numeric:tabular-nums}
+    .po-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:.66rem;font-weight:700}
     .po-badge.success{background:var(--smp-success-soft);color:var(--smp-success-deep,var(--smp-success))}
     .po-badge.warning{background:var(--smp-warning-soft);color:var(--smp-warning-deep,var(--smp-warning))}
     .po-badge.primary{background:var(--smp-primary-soft);color:var(--smp-primary)}
     .po-badge.danger{background:var(--smp-danger-soft);color:var(--smp-danger)}
     .po-badge.neutral{background:var(--smp-surface);border:1px solid var(--smp-border);color:var(--smp-muted)}
-    .panel-empty{margin:0;font-size:.82rem;color:var(--smp-muted)}
-    .mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-    :host-context(html[dir="rtl"]) .supplier-row,:host-context(html[dir="rtl"]) .supplier-form{direction:rtl}
-    :host-context(html[dir="rtl"]) .form-actions,:host-context(html[dir="rtl"]) .supplier-actions{justify-content:flex-start}
+    .panel-empty{margin:0;font-size:.8rem;color:var(--smp-muted)}
+    .mono{font-variant-numeric:tabular-nums}
+
+    :host-context(html[dir="rtl"]) .table-row,:host-context(html[dir="rtl"]) .form-card{direction:rtl}
+    :host-context(html[dir="rtl"]) .row-actions,:host-context(html[dir="rtl"]) .form-actions{justify-content:flex-start}
     :host-context(html[dir="rtl"]) .linked-side{justify-items:start}
-    @media(max-width:1050px){
-      .supplier-row{grid-template-columns:minmax(140px,1.2fr) minmax(110px,.9fr) minmax(95px,.75fr) auto}
-      .supplier-row.head>span:nth-child(2),.supplier-row:not(.head)>.supplier-code{display:none}
+    :host-context(html[dir="rtl"]) .flow-arrow{transform:scaleX(-1)}
+
+    @media(max-width:1080px){
+      .kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .table-row{grid-template-columns:minmax(160px,1.4fr) minmax(110px,.85fr) minmax(90px,.65fr) auto}
+      .table-row.head>span:nth-child(2),.table-row:not(.head)>.cell-mono:nth-child(2),
+      .table-row.head>span:nth-child(3),.table-row:not(.head)>.cell-mono:nth-child(3){display:none}
     }
     @media(max-width:768px){
-      .supplier-toolbar{grid-template-columns:1fr;gap:12px;padding:16px}
-      .filter-bar{justify-content:flex-start;flex-direction:column;align-items:stretch}
+      .kpi-strip{grid-template-columns:1fr 1fr}
+      .toolbar-card{flex-direction:column;align-items:stretch}
+      .filter-bar{justify-content:flex-start}
       .search-field{max-width:none}
-      .filter-group{width:100%;overflow-x:auto}
-      .filter-chip{flex:1 0 auto}
-      .supplier-row.head{display:none}
-      .supplier-table{display:grid;gap:10px;padding:12px}
-      .supplier-row:not(.head){grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;padding:14px;border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);background:var(--smp-surface)}
-      .supplier-name{grid-column:1/-1;padding-bottom:9px;border-bottom:1px solid var(--smp-border-soft)}
-      .supplier-name strong{font-size:.98rem}
-      .supplier-row:not(.head)>span:not(.supplier-name){display:grid;grid-template-columns:minmax(0,1fr);gap:3px;align-content:start}
-      .supplier-row:not(.head)>.supplier-code{display:grid}
-      .mobile-field-label{display:block;color:var(--smp-muted);font-size:.67rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-      .supplier-status{justify-self:end}
-      .supplier-actions{grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--smp-border-soft)}
-      .supplier-actions button{flex:1 1 110px}
-      .panel-kpi-grid{grid-template-columns:1fr}
-      .panel-meta{grid-template-columns:1fr}
-      .form-heading{padding:16px}
-      .form-section{margin-inline:16px}
-      .form-actions{padding:12px 16px}
-    }
-    @media(max-width:560px){
-      .form-grid,.form-grid-2{grid-template-columns:1fr}
+      .table-row.head{display:none}
+      .table-row{grid-template-columns:1fr;gap:8px;padding:13px 14px}
+      .mobile-label{display:inline;margin-inline-end:6px;font-size:.7rem;font-weight:700;color:var(--smp-muted);text-transform:uppercase}
+      .row-actions{justify-content:flex-start;flex-wrap:wrap}
+      .form-grid-2,.panel-meta,.panel-kpi-grid-3{grid-template-columns:1fr}
       .tax-id-field{grid-column:auto}
-      .form-actions{display:grid;grid-template-columns:1fr 1fr}
-      .form-actions button{width:100%}
+      .flow-stepper{grid-template-columns:1fr}
+      .flow-arrow{display:none}
     }
   `],
 })
@@ -566,6 +777,7 @@ export class AdminSuppliersPage implements OnInit {
   readonly PAGE_SIZE = 20;
 
   readonly selectedSupplier = signal<SupplierResponse | null>(null);
+  readonly activeTab = signal<SupplierTab>('identity');
   readonly linkedOrders = signal<PurchaseOrderResponse[]>([]);
   readonly linkedInvoices = signal<InvoiceSummary[]>([]);
   readonly panelLoading = signal(false);
@@ -573,6 +785,14 @@ export class AdminSuppliersPage implements OnInit {
 
   private pendingSupplierId: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | null = null;
+
+  readonly activeCount = computed(() => this.suppliers().filter((s) => s.active).length);
+  readonly inactiveCount = computed(() => this.suppliers().filter((s) => !s.active).length);
+  readonly withContactCount = computed(() => this.suppliers().filter((s) => Boolean(s.phone || s.contactEmail)).length);
+
+  readonly hasActiveFilters = computed(() =>
+    Boolean(this.searchTerm().trim() || this.activeFilter() !== null),
+  );
 
   readonly openOrdersCount = computed(() =>
     this.linkedOrders().filter((po) => po.status !== 'CLOSED' && po.status !== 'CANCELLED').length,
@@ -584,6 +804,47 @@ export class AdminSuppliersPage implements OnInit {
 
   readonly linkedOrdersCurrency = computed(() =>
     this.linkedOrders().find((po) => !!po.currency)?.currency || this.currencySvc.currency || 'TND',
+  );
+
+  readonly productReferences = computed<SupplierProductRef[]>(() => {
+    const map = new Map<string, SupplierProductRef>();
+    for (const po of this.linkedOrders()) {
+      for (const line of po.lines ?? []) {
+        const key = `${line.productId}::${line.unit}`;
+        const existing = map.get(key);
+        const unitPriceHT = Number(line.unitPriceHT ?? line.unitPrice ?? 0);
+        const poDate = po.createdAt || '';
+        if (!existing) {
+          map.set(key, {
+            productId: line.productId,
+            productSku: line.productSku || line.productId,
+            productName: line.productName || line.productSku || line.productId,
+            unit: line.unit || 'piece',
+            lastUnitPriceHT: unitPriceHT,
+            currency: po.currency || this.currencySvc.currency || 'TND',
+            ordersCount: 1,
+            lastOrderDate: poDate,
+            totalOrdered: Number(line.orderedQuantity ?? 0),
+          });
+        } else {
+          existing.ordersCount += 1;
+          existing.totalOrdered += Number(line.orderedQuantity ?? 0);
+          if (poDate && (!existing.lastOrderDate || poDate >= existing.lastOrderDate)) {
+            existing.lastOrderDate = poDate;
+            existing.lastUnitPriceHT = unitPriceHT;
+          }
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.productName.localeCompare(b.productName));
+  });
+
+  readonly poInvoiceRefs = computed(() =>
+    this.linkedOrders().filter((po) => Boolean(po.supplierInvoiceRef)),
+  );
+
+  readonly documentsCount = computed(() =>
+    this.linkedInvoices().length + this.poInvoiceRefs().length,
   );
 
   readonly activationMessage = computed(() => {
@@ -658,6 +919,13 @@ export class AdminSuppliersPage implements OnInit {
     this.load();
   }
 
+  resetFilters(): void {
+    this.searchTerm.set('');
+    this.activeFilter.set(null);
+    this.page.set(0);
+    this.load();
+  }
+
   changePage(p: number): void {
     this.page.set(p);
     this.load();
@@ -665,6 +933,7 @@ export class AdminSuppliersPage implements OnInit {
 
   openPanel(s: SupplierResponse): void {
     this.selectedSupplier.set(s);
+    this.activeTab.set('identity');
     this.linkedOrders.set([]);
     this.linkedInvoices.set([]);
     this.panelLoading.set(true);

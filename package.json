@@ -2,16 +2,13 @@
   "name": "stock-manager-processor-lite-workspace",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "workspaces": [
     "MyStocky"
   ],
   "scripts": {
-    "build": "npm --prefix MyStocky run build",
-    "start": "node server.cjs",
-    "dev": "node -e \"if(!require('fs').existsSync('MyStocky/dist/my-stocky/browser/index.html')) require('child_process').execSync('npm run build',{stdio:'inherit'})\" && node server.cjs",
-    "lint": "./MyStocky/node_modules/.bin/tsc --noEmit -p MyStocky/tsconfig.app.json"
-  },
-  "dependencies": {
-    "express": "^4.21.2"
+    "build": "node build.mjs",
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
   }
 }

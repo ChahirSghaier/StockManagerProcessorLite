@@ -10,11 +10,13 @@ import { KpiCardComponent } from '../../../shared/ui/kpi-card.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.component';
 import { AgentDailySessionRepository } from '../data/agent-daily-session.repository';
-import { SessionIntentFactory } from '../services/session-intent.factory';
-import { AgentDailySessionDetail, CashReconciliationDTO } from '../models/agent-daily-session.model';
+import { AgentDailySessionDetail, AgentDailySessionEvent } from '../models/agent-daily-session.model';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthSessionService } from '../../../core/services/auth-session.service';
 import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
+import { SmpDocumentActionBarComponent } from '../../../shared/ui/smp-document-action-bar.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 
 interface SessionDocHistoryItem {
   id: string;
@@ -24,19 +26,34 @@ interface SessionDocHistoryItem {
   summary: string;
 }
 
+type DetailTab = 'summary' | 'invoices' | 'payments' | 'returns' | 'activity' | 'report';
+
 @Component({
   selector: 'app-agent-session-detail-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, TranslatePipe, PageHeaderComponent, KpiCardComponent, EmptyStateComponent, ErrorStateComponent, SkeletonListComponent, SmpEnumPipe],
+  imports: [
+    CommonModule,
+    RouterLink,
+    TranslatePipe,
+    PageHeaderComponent,
+    KpiCardComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    SkeletonListComponent,
+    SmpEnumPipe,
+    SmpButtonComponent,
+    SmpDocumentActionBarComponent,
+    StatusBadgeComponent,
+  ],
   template: `
     <app-page-header class="no-print"
       [eyebrow]="'pos_management.session_detail.eyebrow' | translate"
       [title]="title()"
       [description]="'pos_management.session_detail.description' | translate"
     >
-      <a class="smp-action-secondary smp-action-sm" [routerLink]="backRoute()">{{ 'pos_management.session_detail.back_btn' | translate }}</a>
-      <button class="smp-action-secondary smp-action-sm" type="button" (click)="load()">{{ 'pos_management.session_detail.refresh_btn' | translate }}</button>
+      <a smpButton variant="secondary" size="sm" [routerLink]="backRoute()">{{ 'pos_management.session_detail.back_btn' | translate }}</a>
+      <button smpButton variant="secondary" size="sm" type="button" [loading]="loading()" (click)="load()">{{ 'pos_management.session_detail.refresh_btn' | translate }}</button>
     </app-page-header>
 
     <app-skeleton-list *ngIf="loading()" [rows]="6" />
@@ -45,34 +62,45 @@ interface SessionDocHistoryItem {
     </div>
 
     <ng-container *ngIf="!loading() && detail() as data">
-      <!-- Legacy partial data disclosure -->
+      <!-- Provenance & Legacy Disclosure -->
       <section class="legacy-banner" *ngIf="data.session?.legacySnapshot" role="note">
         <strong>{{ 'pos_management.session_detail.legacy_title' | translate }}</strong>
         <p>{{ 'pos_management.session_detail.legacy_desc' | translate }}</p>
       </section>
 
-      <!-- Closing Report Documents Bar -->
-      <section class="smp-card docs-bar no-print">
-        <div>
-          <span class="smp-pill">{{ 'pos_management.session_detail.docs_pill' | translate }}</span>
-          <h3>{{ 'pos_management.session_detail.docs_title' | translate }}</h3>
-          <small>{{ 'pos_management.session_detail.docs_desc' | translate:{ id: data.session?.id || '' } }}</small>
-        </div>
-        <div class="docs-actions">
-          <button class="smp-action-primary smp-action-sm" type="button" [disabled]="exporting()" (click)="exportReport('PDF')">
-            {{ 'pos_management.session_detail.export_pdf' | translate }}
-          </button>
-          <button class="smp-action-secondary smp-action-sm" type="button" [disabled]="exporting()" (click)="exportReport('CSV')">
-            {{ 'pos_management.session_detail.export_csv' | translate }}
-          </button>
-          <button class="smp-action-secondary smp-action-sm" type="button" (click)="printSession()">
-            {{ 'pos_management.session_detail.print_btn' | translate }}
-          </button>
-        </div>
+      <!-- Cash variance or auto-close review alert -->
+      <section class="review-banner" *ngIf="data.session?.autoClosed || data.session?.cashStatus === 'SHORTAGE' || data.session?.cashStatus === 'SURPLUS'" role="alert">
+        <strong>{{ 'pos_management.session_detail.review.alert_title' | translate }}</strong>
+        <p>
+          <span *ngIf="data.session?.autoClosed">{{ 'pos_management.session_detail.review.auto_closed_msg' | translate }} </span>
+          <span *ngIf="data.session?.cashStatus === 'SHORTAGE'">{{ 'pos_management.session_detail.review.shortage_msg' | translate:{ amount: money(data.session?.cashDifference) } }} </span>
+          <span *ngIf="data.session?.cashStatus === 'SURPLUS'">{{ 'pos_management.session_detail.review.surplus_msg' | translate:{ amount: money(data.session?.cashDifference) } }} </span>
+        </p>
       </section>
+
+      <!-- Closing Report Documents Bar -->
+      <app-smp-document-action-bar
+        class="no-print docs-bar-wrap"
+        [label]="'pos_management.session_detail.docs_pill' | translate"
+        [reference]="data.session?.id || ''"
+        [statusLabel]="statusLabel(data.session?.status)"
+        [statusTone]="data.session?.status === 'OPEN' ? 'success' : data.session?.cashStatus === 'SHORTAGE' ? 'danger' : 'secondary'"
+        [hint]="'pos_management.session_detail.docs_desc' | translate:{ id: data.session?.id || '' }"
+      >
+        <button smpButton variant="primary" size="sm" type="button" [disabled]="exporting()" [loading]="exporting()" (click)="exportReport('PDF')">
+          {{ 'pos_management.session_detail.export_pdf' | translate }}
+        </button>
+        <button smpButton variant="secondary" size="sm" type="button" [disabled]="exporting()" (click)="exportReport('CSV')">
+          {{ 'pos_management.session_detail.export_csv' | translate }}
+        </button>
+        <button smpButton variant="secondary" size="sm" type="button" (click)="printSession()">
+          {{ 'pos_management.session_detail.print_btn' | translate }}
+        </button>
+      </app-smp-document-action-bar>
 
       <p class="export-error no-print" *ngIf="exportError()" role="alert">{{ exportError() }}</p>
 
+      <!-- KPI Summary -->
       <section class="kpi-row">
         <app-kpi-card
           [label]="'pos_management.session_detail.kpi_invoices' | translate"
@@ -96,274 +124,298 @@ interface SessionDocHistoryItem {
           trend="audit" tone="violet" />
       </section>
 
-      <section class="summary-grid">
+      <!-- Tab Navigation -->
+      <nav class="detail-tabs no-print" role="tablist">
+        <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'summary'" (click)="activeTab.set('summary')">
+          {{ 'pos_management.session_detail.tabs.summary' | translate }}
+        </button>
+        <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'invoices'" (click)="activeTab.set('invoices')">
+          {{ 'pos_management.session_detail.tabs.invoices' | translate }} <span class="tab-count tabular">{{ data.invoices?.totalElements || 0 }}</span>
+        </button>
+        <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
+          {{ 'pos_management.session_detail.tabs.payments' | translate }} <span class="tab-count tabular">{{ data.payments?.totalElements || 0 }}</span>
+        </button>
+        <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'returns'" (click)="activeTab.set('returns')">
+          {{ 'pos_management.session_detail.tabs.returns' | translate }} <span class="tab-count tabular">{{ data.returns?.totalElements || 0 }}</span>
+        </button>
+        <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'activity'" (click)="activeTab.set('activity')">
+          {{ 'pos_management.session_detail.tabs.activity' | translate }} <span class="tab-count tabular">{{ (data.activity?.totalElements || 0) }}</span>
+        </button>
+        <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'report'" (click)="activeTab.set('report')">
+          {{ 'pos_management.session_detail.tabs.report' | translate }}
+        </button>
+      </nav>
+
+      <!-- SUMMARY TAB -->
+      <section class="summary-grid" *ngIf="activeTab() === 'summary'">
         <article class="smp-card">
-          <span class="smp-pill">{{ 'pos_management.session_detail.pill_general' | translate }}</span>
-          <h3>{{ data.session?.agentName || data.session?.agentId || 'Agent' }}</h3>
+          <div class="card-head-row">
+            <h3>{{ data.session?.agentName || data.session?.agentId || 'Agent' }}</h3>
+            <app-status-badge
+              [label]="statusLabel(data.session?.status)"
+              [tone]="data.session?.status === 'OPEN' ? 'success' : data.session?.status === 'CANCELLED' ? 'danger' : 'secondary'"
+            />
+          </div>
           <div class="info-grid">
-            <div><span>{{ 'pos_management.session_detail.label_date' | translate }}</span><strong>{{ data.session?.sessionDate || '-' }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.review.agent_id_label' | translate }}</span><strong class="tabular">{{ data.session?.agentId || '-' }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_date' | translate }}</span><strong class="tabular">{{ data.session?.sessionDate || '-' }}</strong></div>
             <div><span>{{ 'pos_management.session_detail.label_presence' | translate }}</span><strong>{{ presenceLabel(data.session) }}</strong></div>
-            <div><span>{{ 'pos_management.session_detail.label_start' | translate }}</span><strong>{{ dateTime(data.session?.openedAt) }}</strong></div>
-            <div><span>{{ 'pos_management.session_detail.label_end' | translate }}</span><strong>{{ dateTime(data.session?.closedAt) }}</strong></div>
             <div><span>{{ 'pos_management.session_detail.label_cycle' | translate }}</span><strong>{{ statusLabel(data.session?.status) }}</strong></div>
-            <div><span>{{ 'pos_management.session_detail.label_transfers' | translate }}</span><strong>{{ number(data.session?.stockTransferCount) }}</strong></div>
-            <div><span>{{ 'pos_management.session_detail.label_returns' | translate }}</span><strong>{{ number(data.session?.returnCount) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_start' | translate }}</span><strong class="tabular">{{ dateTime(data.session?.openedAt) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_end' | translate }}</span><strong class="tabular">{{ dateTime(data.session?.closedAt) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.review.duration_label' | translate }}</span><strong class="tabular">{{ durationLabel(data.durationMinutes || data.session?.durationMinutes) }}</strong></div>
             <div><span>{{ 'pos_management.session_detail.label_auto_close' | translate }}</span><strong>{{ data.session?.autoClosed ? ('pos_management.session_detail.yes' | translate) : ('pos_management.session_detail.no' | translate) }}</strong></div>
           </div>
-          <p class="close-note" *ngIf="data.session?.closeNote">{{ 'pos_management.session_detail.note_prefix' | translate }} {{ data.session?.closeNote }}</p>
+          <p class="close-note" *ngIf="data.session?.closeNote">
+            <strong>{{ 'pos_management.session_detail.note_prefix' | translate }}</strong> {{ data.session?.closeNote }}
+          </p>
         </article>
 
         <article class="smp-card">
-          <span class="smp-pill">{{ 'pos_management.session_detail.pill_activity' | translate }}</span>
           <h3>{{ 'pos_management.session_detail.activity_title' | translate }}</h3>
           <div class="info-grid">
-            <div><span>{{ 'pos_management.session_detail.label_first_activity' | translate }}</span><strong>{{ dateTime(data.firstActivityAt) }}</strong></div>
-            <div><span>{{ 'pos_management.session_detail.label_last_activity' | translate }}</span><strong>{{ dateTime(data.lastActivityAt) }}</strong></div>
-            <div><span>{{ 'pos_management.session_detail.label_expected_open' | translate }}</span><strong>{{ dateTime(data.session?.expectedOpenAt) }}</strong></div>
-            <div><span>{{ 'pos_management.session_detail.label_expected_close' | translate }}</span><strong>{{ dateTime(data.session?.expectedCloseAt) }}</strong></div>
-            <div><span>{{ 'pos_management.session_detail.label_total_sold' | translate }}</span><strong>{{ moneyOrNd(data.session?.totalSalesAmount ?? data.totalSold, data.session?.legacySnapshot) }}</strong></div>
-            <div><span>{{ 'pos_management.session_detail.label_total_collected' | translate }}</span><strong>{{ moneyOrNd(data.session?.totalRevenue ?? data.totalCollected, data.session?.legacySnapshot) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_first_activity' | translate }}</span><strong class="tabular">{{ dateTime(data.firstActivityAt) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_last_activity' | translate }}</span><strong class="tabular">{{ dateTime(data.lastActivityAt) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_total_sold' | translate }}</span><strong class="tabular">{{ moneyOrNd(data.session?.totalSalesAmount ?? data.totalSold, data.session?.legacySnapshot) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_total_collected' | translate }}</span><strong class="tabular">{{ moneyOrNd(data.session?.totalRevenue ?? data.totalCollected, data.session?.legacySnapshot) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_transfers' | translate }}</span><strong class="tabular">{{ number(data.session?.stockTransferCount) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_returns' | translate }}</span><strong class="tabular">{{ number(data.session?.returnCount) }}</strong></div>
+            <div *ngIf="data.session?.declaredCash !== undefined">
+              <span>{{ 'pos_management.session_detail.review.declared_cash_label' | translate }}</span>
+              <strong class="tabular">{{ money(data.session?.declaredCash) }}</strong>
+            </div>
+            <div>
+              <span>{{ 'pos_management.session_detail.review.provenance_label' | translate }}</span>
+              <strong>{{ (data.session?.legacySnapshot ? 'pos_management.session_detail.review.provenance_legacy' : 'pos_management.session_detail.review.provenance_memory') | translate }}</strong>
+            </div>
           </div>
+          <p class="deferred-note" role="note">{{ 'pos_management.session_detail.review.reconciliation_deferred' | translate }}</p>
         </article>
       </section>
 
-      <section class="smp-card reconciliation-card" *ngIf="recon() as r">
+      <!-- INVOICES TAB -->
+      <section class="smp-card list-card" *ngIf="activeTab() === 'invoices'">
         <div class="section-head">
-          <div>
-            <span class="smp-pill">{{ 'pos_management.session_detail.pill_cash' | translate }}</span>
-            <h3>{{ 'pos_management.session_detail.section_cash' | translate }}</h3>
-          </div>
-          <span class="cash-badge" [class.balanced]="r.cashStatus === 'BALANCED'" [class.surplus]="r.cashStatus === 'SURPLUS'" [class.shortage]="r.cashStatus === 'SHORTAGE'" [class.unverified]="r.cashStatus === 'UNVERIFIED'">{{ cashStatusLabel(r.cashStatus) }}</span>
+          <h3>{{ 'pos_management.session_detail.section_invoices' | translate }}</h3>
+          <small class="tabular">{{ data.invoices?.totalElements || 0 }} {{ 'pos_management.session_detail.elements_suffix' | translate }}</small>
         </div>
-        <div class="recon-grid">
-          <div class="recon-block expected">
-            <strong>{{ 'pos_management.session_detail.cash_expected' | translate }}</strong>
-            <span class="amount">{{ money(r.expectedCash) }}</span>
-            <small>{{ 'pos_management.session_detail.cash_expected_hint' | translate }}</small>
-          </div>
-          <div class="recon-block declared">
-            <strong>{{ 'pos_management.session_detail.cash_declared' | translate }}</strong>
-            <span class="amount">{{ money(r.declaredCash) }}</span>
-            <small>{{ 'pos_management.session_detail.cash_declared_hint' | translate }}</small>
-          </div>
-          <div class="recon-block actual">
-            <strong>{{ 'pos_management.session_detail.cash_actual' | translate }}</strong>
-            <span class="amount">{{ money(r.actualCash) }}</span>
-            <small>{{ r.adminVerified ? ('pos_management.session_detail.cash_verified' | translate) : ('pos_management.session_detail.cash_unverified' | translate) }}</small>
-          </div>
-          <div class="recon-block diff" [class.positive]="r.difference > 0" [class.negative]="r.difference < 0">
-            <strong>{{ 'pos_management.session_detail.cash_diff' | translate }}</strong>
-            <span class="amount">{{ money(r.difference) }}</span>
-            <small>{{ cashStatusLabel(r.cashStatus) }}</small>
-          </div>
-        </div>
-        <div class="recon-breakdown" *ngIf="r.breakdown">
-          <details>
-            <summary>{{ 'pos_management.session_detail.cash_breakdown' | translate }}</summary>
-            <div class="breakdown-grid">
-              <div><span>{{ 'pos_management.session_detail.cash_opening' | translate }}</span><b>{{ money(r.breakdown.openingCash) }}</b></div>
-              <div><span>{{ 'pos_management.session_detail.cash_sales' | translate }}</span><b>{{ money(r.breakdown.salesCash) }}</b></div>
-              <div><span>{{ 'pos_management.session_detail.cash_refunds' | translate }}</span><b>{{ money(r.breakdown.refunds) }}</b></div>
-              <div><span>{{ 'pos_management.session_detail.cash_withdrawals' | translate }}</span><b>{{ money(r.breakdown.withdrawals) }}</b></div>
-              <div><span>{{ 'pos_management.session_detail.cash_deposits' | translate }}</span><b>{{ money(r.breakdown.deposits) }}</b></div>
+        <div class="mini-table" *ngIf="data.invoices?.content?.length; else noInvoices">
+          <div class="mini-row" *ngFor="let invoice of data.invoices?.content; trackBy: trackByIndex">
+            <div>
+              <a class="row-link" *ngIf="invoice.id; else rawInv" [routerLink]="['/app/invoices/sale', invoice.id]">
+                <strong>{{ invoice.numeroFacture || invoice.id }}</strong>
+              </a>
+              <ng-template #rawInv><strong>{{ invoice.numeroFacture || invoice.id }}</strong></ng-template>
+              <small>
+                {{ invoice.type | smpEnum:'invoice_type' }} · {{ invoice.statut | smpEnum:'invoice_status' }}
+                <ng-container *ngIf="invoice.origin"> · {{ invoice.origin }}</ng-container>
+                <ng-container *ngIf="invoice.statut === 'PAYEE' && invoice.id">
+                  · <a class="inline-doc-link no-print" routerLink="/app/invoices/receipts">{{ 'pos_management.session_detail.open_receipt' | translate }}</a>
+                </ng-container>
+              </small>
             </div>
-          </details>
+            <b class="tabular">{{ money(invoice.montantTTC) }}</b>
+          </div>
         </div>
-        <div class="recon-actions" *ngIf="!r.adminVerified && r.cashStatus !== 'UNVERIFIED'">
-          <button class="smp-action-primary" type="button" (click)="verifyCash(r)">{{ 'pos_management.session_detail.cash_verify_btn' | translate }}</button>
-        </div>
+        <ng-template #noInvoices><app-empty-state icon="FA" [title]="'pos_management.session_detail.empty_invoices' | translate" [description]="'pos_management.session_detail.empty_invoices_desc' | translate" /></ng-template>
       </section>
 
-      <section class="columns">
-        <article class="smp-card list-card">
-          <div class="section-head">
-            <div>
-              <span class="smp-pill">{{ 'pos_management.session_detail.pill_invoices' | translate }}</span>
-              <h3>{{ 'pos_management.session_detail.section_invoices' | translate }}</h3>
-            </div>
-            <small>{{ data.invoices?.totalElements || 0 }} {{ 'pos_management.session_detail.elements_suffix' | translate }}</small>
-          </div>
-          <div class="mini-table" *ngIf="data.invoices?.content?.length; else noInvoices">
-            <div class="mini-row" *ngFor="let invoice of data.invoices?.content; trackBy: trackByIndex">
-              <div>
-                <a class="row-link" *ngIf="invoice.id; else rawInv" [routerLink]="['/app/invoices/sale', invoice.id]">
-                  <strong>{{ invoice.numeroFacture || invoice.id }}</strong>
-                </a>
-                <ng-template #rawInv><strong>{{ invoice.numeroFacture || invoice.id }}</strong></ng-template>
-                <small>
-                  {{ invoice.type | smpEnum:'invoice_type' }} - {{ invoice.statut | smpEnum:'invoice_status' }}
-                  <ng-container *ngIf="invoice.statut === 'PAYEE' && invoice.id">
-                    · <a class="inline-doc-link no-print" routerLink="/app/invoices/receipts">{{ 'pos_management.session_detail.open_receipt' | translate }}</a>
-                  </ng-container>
-                </small>
-              </div>
-              <b>{{ money(invoice.montantTTC) }}</b>
-            </div>
-          </div>
-          <ng-template #noInvoices><app-empty-state icon="FA" [title]="'pos_management.session_detail.empty_invoices' | translate" [description]="'pos_management.session_detail.empty_invoices_desc' | translate" /></ng-template>
-        </article>
-
-        <article class="smp-card list-card">
-          <div class="section-head">
-            <div>
-              <span class="smp-pill">{{ 'pos_management.session_detail.pill_payments' | translate }}</span>
-              <h3>{{ 'pos_management.session_detail.section_payments' | translate }}</h3>
-            </div>
-            <small>{{ data.payments?.totalElements || 0 }} {{ 'pos_management.session_detail.elements_suffix' | translate }}</small>
-          </div>
-          <div class="mini-table" *ngIf="data.payments?.content?.length; else noPayments">
-            <div class="mini-row" *ngFor="let payment of data.payments?.content; trackBy: trackByIndex">
-              <div>
-                <strong>{{ payment.numeroFacture || payment.invoiceId }}</strong>
-                <small>{{ payment.modePaiement }} - {{ dateTime(payment.datePaiement) }}</small>
-              </div>
-              <b>{{ money(payment.montant) }}</b>
-            </div>
-          </div>
-          <ng-template #noPayments><app-empty-state icon="PAY" [title]="'pos_management.session_detail.empty_payments' | translate" [description]="'pos_management.session_detail.empty_payments_desc' | translate" /></ng-template>
-        </article>
-      </section>
-
-      <section class="columns">
-        <article class="smp-card list-card">
-          <div class="section-head">
-            <div>
-              <span class="smp-pill">{{ 'pos_management.session_detail.pill_returns' | translate }}</span>
-              <h3>{{ 'pos_management.session_detail.section_returns' | translate }}</h3>
-            </div>
-            <small>{{ data.returns?.totalElements || 0 }} {{ 'pos_management.session_detail.elements_suffix' | translate }}</small>
-          </div>
-          <div class="mini-table" *ngIf="data.returns?.content?.length; else noReturns">
-            <div class="mini-row" *ngFor="let item of data.returns?.content; trackBy: trackByIndex">
-              <div>
-                <strong>{{ item.nomProduit || item.produitId }}</strong>
-                <small>{{ item.numeroFacture }} - {{ number(item.quantite) }} {{ item.unite }}</small>
-              </div>
-              <b>{{ item.actif === false ? ('pos_management.session_detail.cancelled_label' | translate) : ('pos_management.session_detail.active_label' | translate) }}</b>
-            </div>
-          </div>
-          <ng-template #noReturns><app-empty-state icon="RET" [title]="'pos_management.session_detail.empty_returns' | translate" [description]="'pos_management.session_detail.empty_returns_desc' | translate" /></ng-template>
-        </article>
-
-        <article class="smp-card list-card">
-          <div class="section-head">
-            <div>
-              <span class="smp-pill">{{ 'pos_management.session_detail.pill_journal' | translate }}</span>
-              <h3>{{ 'pos_management.session_detail.section_journal' | translate }}</h3>
-            </div>
-            <small>{{ data.activity?.totalElements || 0 }} {{ 'pos_management.session_detail.events_suffix' | translate }}</small>
-          </div>
-          <div class="timeline" *ngIf="data.activity?.content?.length; else noActivity">
-            <div class="event" *ngFor="let event of data.activity?.content; trackBy: trackByIndex">
-              <b>{{ time(event.timestamp) }}</b>
-              <div>
-                <strong>{{ event.label || event.eventType }}</strong>
-                <small>{{ event.details || event.entityType || '-' }}</small>
-              </div>
-              <span *ngIf="event.amount">{{ money(event.amount) }}</span>
-            </div>
-          </div>
-          <ng-template #noActivity><app-empty-state icon="LOG" [title]="'pos_management.session_detail.empty_journal' | translate" [description]="'pos_management.session_detail.empty_journal_desc' | translate" /></ng-template>
-        </article>
-      </section>
-
-      <!-- Document Generation History for this Session -->
-      <section class="smp-card doc-history-card no-print" *ngIf="docHistory().length">
+      <!-- PAYMENTS TAB -->
+      <section class="smp-card list-card" *ngIf="activeTab() === 'payments'">
         <div class="section-head">
-          <div>
-            <span class="smp-pill">{{ 'pos_management.session_detail.docs_history_pill' | translate }}</span>
-            <h3>{{ 'pos_management.session_detail.docs_history_title' | translate }}</h3>
-          </div>
-          <small>{{ docHistory().length }} {{ 'pos_management.session_detail.elements_suffix' | translate }}</small>
+          <h3>{{ 'pos_management.session_detail.section_payments' | translate }}</h3>
+          <small class="tabular">{{ data.payments?.totalElements || 0 }} {{ 'pos_management.session_detail.elements_suffix' | translate }}</small>
         </div>
-        <div class="mini-table">
-          <div class="mini-row" *ngFor="let item of docHistory(); trackBy: trackByIndex">
+        <div class="mini-table" *ngIf="data.payments?.content?.length; else noPayments">
+          <div class="mini-row" *ngFor="let payment of data.payments?.content; trackBy: trackByIndex">
             <div>
-              <strong>{{ 'pos_management.session_detail.docs_title' | translate }} ({{ item.format }})</strong>
-              <small>{{ item.createdAt | date:'short' }} · {{ item.summary }}</small>
+              <strong>{{ payment.numeroFacture || payment.invoiceId }}</strong>
+              <small>{{ payment.modePaiement }} · {{ dateTime(payment.datePaiement) }}</small>
             </div>
-            <button class="smp-action-secondary smp-action-sm" type="button" [disabled]="exporting()" (click)="exportReport(item.format)">
-              {{ item.format }}
+            <b class="tabular">{{ money(payment.montant) }}</b>
+          </div>
+        </div>
+        <ng-template #noPayments><app-empty-state icon="PAY" [title]="'pos_management.session_detail.empty_payments' | translate" [description]="'pos_management.session_detail.empty_payments_desc' | translate" /></ng-template>
+      </section>
+
+      <!-- RETURNS TAB -->
+      <section class="smp-card list-card" *ngIf="activeTab() === 'returns'">
+        <div class="section-head">
+          <h3>{{ 'pos_management.session_detail.section_returns' | translate }}</h3>
+          <small class="tabular">{{ data.returns?.totalElements || 0 }} {{ 'pos_management.session_detail.elements_suffix' | translate }}</small>
+        </div>
+        <div class="mini-table" *ngIf="data.returns?.content?.length; else noReturns">
+          <div class="mini-row" *ngFor="let item of data.returns?.content; trackBy: trackByIndex">
+            <div>
+              <strong>{{ item.nomProduit || item.produitId }}</strong>
+              <small>{{ item.numeroFacture }} · {{ number(item.quantite) }} {{ item.unite }}</small>
+            </div>
+            <b>{{ item.actif === false ? ('pos_management.session_detail.cancelled_label' | translate) : ('pos_management.session_detail.active_label' | translate) }}</b>
+          </div>
+        </div>
+        <ng-template #noReturns><app-empty-state icon="RET" [title]="'pos_management.session_detail.empty_returns' | translate" [description]="'pos_management.session_detail.empty_returns_desc' | translate" /></ng-template>
+      </section>
+
+      <!-- ACTIVITY & AUDIT TAB -->
+      <section class="smp-card list-card" *ngIf="activeTab() === 'activity'">
+        <div class="section-head">
+          <h3>{{ 'pos_management.session_detail.review.audit_section_title' | translate }}</h3>
+          <small class="tabular">{{ auditEvents(data).length }} {{ 'pos_management.session_detail.events_suffix' | translate }}</small>
+        </div>
+        <div class="timeline" *ngIf="auditEvents(data).length; else noActivity">
+          <div class="event" *ngFor="let event of auditEvents(data); trackBy: trackByIndex">
+            <b class="tabular">{{ time(event.timestamp) }}</b>
+            <div>
+              <strong>{{ event.label || event.eventType }}</strong>
+              <small>{{ event.details || event.entityType || '-' }}</small>
+            </div>
+            <span class="tabular" *ngIf="event.amount">{{ money(event.amount) }}</span>
+          </div>
+        </div>
+        <ng-template #noActivity><app-empty-state icon="LOG" [title]="'pos_management.session_detail.empty_journal' | translate" [description]="'pos_management.session_detail.review.audit_empty' | translate" /></ng-template>
+      </section>
+
+      <!-- REPORT & DOCUMENTS TAB (print-ready preview matching invoice/receipt conventions) -->
+      <section class="report-sheet-grid" *ngIf="activeTab() === 'report'">
+        <article class="smp-card report-preview">
+          <header class="report-head">
+            <div>
+              <h2>{{ 'pos_management.session_detail.review.report_preview_title' | translate }}</h2>
+              <p>{{ 'pos_management.session_detail.review.report_preview_subtitle' | translate }}</p>
+            </div>
+            <div class="report-meta tabular">
+              <strong>{{ data.session?.id }}</strong>
+              <span>{{ data.session?.sessionDate || '-' }}</span>
+            </div>
+          </header>
+
+          <div class="report-kpis">
+            <div><span>{{ 'pos_management.session_detail.kpi_invoices' | translate }}</span><strong class="tabular">{{ data.session?.legacySnapshot && data.session?.salesInvoiceCount == null ? 'N/D' : number(data.session?.salesInvoiceCount) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_total_sold' | translate }}</span><strong class="tabular">{{ moneyOrNd(data.session?.totalSalesAmount ?? data.totalSold, data.session?.legacySnapshot) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_total_collected' | translate }}</span><strong class="tabular">{{ moneyOrNd(data.session?.totalRevenue ?? data.totalCollected, data.session?.legacySnapshot) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.kpi_remaining' | translate }}</span><strong class="tabular">{{ moneyOrNd(data.session?.remainingToCollect, data.session?.legacySnapshot) }}</strong></div>
+          </div>
+
+          <div class="report-meta-lines">
+            <div><span>{{ 'pos_management.session_detail.review.agent_id_label' | translate }}</span><strong>{{ data.session?.agentName }} ({{ data.session?.agentId }})</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_start' | translate }}</span><strong class="tabular">{{ dateTime(data.session?.openedAt) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.label_end' | translate }}</span><strong class="tabular">{{ dateTime(data.session?.closedAt) }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.review.declared_cash_label' | translate }}</span><strong class="tabular">{{ data.session?.declaredCash !== undefined ? money(data.session?.declaredCash) : 'N/D' }}</strong></div>
+            <div *ngIf="data.session?.closeNote"><span>{{ 'pos_management.session_detail.note_prefix' | translate }}</span><strong>{{ data.session?.closeNote }}</strong></div>
+            <div><span>{{ 'pos_management.session_detail.review.provenance_label' | translate }}</span><strong>{{ (data.session?.legacySnapshot ? 'pos_management.session_detail.review.provenance_legacy' : 'pos_management.session_detail.review.provenance_memory') | translate }}</strong></div>
+          </div>
+
+          <div class="report-actions no-print">
+            <button smpButton variant="primary" size="sm" type="button" [disabled]="exporting()" [loading]="exporting()" (click)="exportReport('PDF')">
+              {{ 'pos_management.session_detail.export_pdf' | translate }}
+            </button>
+            <button smpButton variant="secondary" size="sm" type="button" [disabled]="exporting()" (click)="exportReport('CSV')">
+              {{ 'pos_management.session_detail.export_csv' | translate }}
+            </button>
+            <button smpButton variant="secondary" size="sm" type="button" (click)="printSession()">
+              {{ 'pos_management.session_detail.print_btn' | translate }}
             </button>
           </div>
-        </div>
+        </article>
+
+        <article class="smp-card doc-history-card no-print" *ngIf="docHistory().length">
+          <div class="section-head">
+            <h3>{{ 'pos_management.session_detail.docs_history_title' | translate }}</h3>
+            <small class="tabular">{{ docHistory().length }} {{ 'pos_management.session_detail.elements_suffix' | translate }}</small>
+          </div>
+          <div class="mini-table">
+            <div class="mini-row" *ngFor="let item of docHistory(); trackBy: trackByIndex">
+              <div>
+                <strong>{{ 'pos_management.session_detail.docs_title' | translate }} ({{ item.format }})</strong>
+                <small>{{ item.createdAt | date:'short' }} · {{ item.summary }}</small>
+              </div>
+              <button smpButton variant="secondary" size="sm" type="button" [disabled]="exporting()" (click)="exportReport(item.format)">
+                {{ item.format }}
+              </button>
+            </div>
+          </div>
+        </article>
       </section>
     </ng-container>
   `,
   styles: [`
-    .legacy-banner{margin-bottom:16px;padding:12px 16px;border:1px solid var(--smp-warning);border-radius:10px;background:var(--smp-warning-soft);color:var(--smp-text);display:grid;gap:4px}
+    .legacy-banner{margin-bottom:14px;padding:12px 16px;border:1px solid var(--smp-warning);border-radius:10px;background:var(--smp-warning-soft);color:var(--smp-text);display:grid;gap:4px}
     .legacy-banner strong{color:var(--smp-warning);font-weight:700}
     .legacy-banner p{margin:0;color:var(--smp-text);font-size:var(--smp-text-sm)}
-    .docs-bar{margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-    .docs-bar h3{margin:6px 0 2px}
-    .docs-actions{display:flex;gap:8px;flex-wrap:wrap}
-    .export-error{margin:0 0 16px;padding:10px 14px;border-radius:8px;background:var(--smp-danger-soft);color:var(--smp-danger);font-weight:600}
-    .kpi-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
-    .summary-grid,.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--smp-space-4);margin-bottom:16px}
+    .review-banner{margin-bottom:14px;padding:12px 16px;border:1px solid var(--smp-danger);border-radius:10px;background:var(--smp-danger-soft);color:var(--smp-text);display:grid;gap:4px}
+    .review-banner strong{color:var(--smp-danger);font-weight:700}
+    .review-banner p{margin:0;color:var(--smp-text);font-size:var(--smp-text-sm)}
+    .docs-bar-wrap{margin-bottom:14px}
+    .export-error{margin:0 0 14px;padding:10px 14px;border-radius:8px;background:var(--smp-danger-soft);color:var(--smp-danger);font-weight:600}
+    .kpi-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
+    .detail-tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--smp-border);margin-bottom:14px}
+    .tab-btn{display:inline-flex;align-items:center;gap:6px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--smp-muted);padding:10px 12px;font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;margin-bottom:-1px}
+    .tab-btn:hover{color:var(--smp-text)}
+    .tab-btn.active{color:var(--smp-primary);border-bottom-color:var(--smp-primary)}
+    .tab-count{font-size:.75rem;color:var(--smp-text-secondary);background:var(--smp-muted-soft);padding:1px 6px;border-radius:6px}
+    .tab-btn.active .tab-count{background:var(--smp-primary-soft);color:var(--smp-primary)}
+    .summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--smp-space-4);margin-bottom:16px}
+    .card-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .card-head-row h3{margin:0}
     .smp-card{padding:16px}
-    h3{margin:7px 0 12px;letter-spacing:-.02em;font-weight:700}
+    h3{margin:0 0 12px;letter-spacing:-.02em;font-weight:700}
     p,small{color:var(--smp-muted);margin:0;line-height:1.5}
-    .close-note{margin-top:10px}
+    .close-note{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--smp-surface-soft);border:1px solid var(--smp-border);color:var(--smp-text);font-size:.84rem}
+    .deferred-note{margin-top:10px;padding:9px 12px;border-radius:8px;border:1px dashed var(--smp-border-strong);color:var(--smp-text-secondary);font-size:.78rem}
     .info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .info-grid div{border:1px solid var(--smp-border);border-radius:10px;background:var(--smp-surface-soft);padding:10px;display:grid;gap:4px}
     .info-grid span{color:var(--smp-muted);font-size:var(--smp-text-xs);font-weight:600}
-    .info-grid strong{font-weight:600;font-variant-numeric:tabular-nums}
-    .section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+    .info-grid strong{font-weight:600;font-size:.86rem}
+    .section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+    .section-head h3{margin:0}
     .mini-table,.timeline{display:grid;gap:8px}
-    .mini-row,.event{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--smp-border);border-radius:10px;background:var(--smp-surface-soft);padding:10px}
-    .event{grid-template-columns:68px 1fr auto}
-    .event>b{color:var(--smp-role-accent,var(--smp-primary));font-weight:700;font-variant-numeric:tabular-nums}
-    .mini-row strong,.event strong{display:block;font-weight:600}
+    .mini-row,.event{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--smp-border);border-radius:10px;background:var(--smp-surface-soft);padding:10px 12px}
+    .event{grid-template-columns:72px 1fr auto}
+    .event>b{color:var(--smp-role-accent,var(--smp-primary));font-weight:700}
+    .mini-row strong,.event strong{display:block;font-weight:600;color:var(--smp-text)}
     .row-link,.inline-doc-link{color:var(--smp-primary);text-decoration:none}
     .row-link:hover,.inline-doc-link:hover{text-decoration:underline}
-    .mini-row b,.event span{font-weight:700;color:var(--smp-success);font-variant-numeric:tabular-nums}
-    .reconciliation-card{margin-bottom:16px}
-    .recon-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:12px}
-    .recon-block{display:grid;gap:4px;padding:12px;border-radius:10px;background:var(--smp-surface-soft);border:1px solid var(--smp-border)}
-    .recon-block .amount{font-size:var(--smp-text-lg);font-weight:700;font-variant-numeric:tabular-nums}
-    .recon-block.expected .amount{color:var(--smp-primary)}
-    .recon-block.declared .amount{color:var(--smp-warning)}
-    .recon-block.actual .amount{color:var(--smp-info)}
-    .recon-block.diff.positive .amount{color:var(--smp-success)}
-    .recon-block.diff.negative .amount{color:var(--smp-danger)}
-    .cash-badge{display:inline-flex;padding:4px 12px;border-radius:999px;font-size:var(--smp-text-xs);font-weight:700}
-    .cash-badge.balanced{background:color-mix(in srgb,var(--smp-success) 15%,transparent);color:var(--smp-success)}
-    .cash-badge.surplus{background:color-mix(in srgb,var(--smp-warning) 15%,transparent);color:var(--smp-warning)}
-    .cash-badge.shortage{background:color-mix(in srgb,var(--smp-danger) 15%,transparent);color:var(--smp-danger)}
-    .cash-badge.unverified{background:color-mix(in srgb,var(--smp-muted) 15%,transparent);color:var(--smp-muted)}
-    .recon-breakdown{margin-top:12px;border-top:1px solid var(--smp-border);padding-top:10px}
-    .recon-breakdown summary{cursor:pointer;font-weight:600;color:var(--smp-muted);margin-bottom:8px}
-    .breakdown-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
-    .breakdown-grid div{display:grid;gap:2px;padding:8px;border-radius:10px;background:var(--smp-surface-soft);text-align:center}
-    .breakdown-grid span{font-size:var(--smp-text-xs);color:var(--smp-muted);font-weight:600}
-    .recon-actions{margin-top:12px;display:flex;gap:8px}
-    .doc-history-card{margin-bottom:16px}
+    .mini-row b,.event span{font-weight:700;color:var(--smp-success)}
+    .report-sheet-grid{display:grid;gap:14px}
+    .report-preview{display:grid;gap:14px;border:1px solid var(--smp-border-strong)}
+    .report-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--smp-border)}
+    .report-head h2{margin:0;font-size:1.15rem;font-weight:700}
+    .report-meta{display:grid;text-align:end;gap:2px}
+    .report-meta strong{font-size:.95rem;color:var(--smp-text)}
+    .report-meta span{font-size:.78rem;color:var(--smp-muted)}
+    .report-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+    .report-kpis div{display:grid;gap:3px;padding:12px;border-radius:10px;background:var(--smp-surface-soft);border:1px solid var(--smp-border)}
+    .report-kpis span{font-size:.74rem;color:var(--smp-muted);font-weight:600}
+    .report-kpis strong{font-size:1.05rem;color:var(--smp-text)}
+    .report-meta-lines{display:grid;gap:8px}
+    .report-meta-lines div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--smp-border-soft);font-size:.86rem}
+    .report-meta-lines span{color:var(--smp-muted)}
+    .report-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+    .tabular{font-variant-numeric:tabular-nums}
     @media print{.no-print{display:none !important}.smp-card{border:1px solid #d0d7de;box-shadow:none}}
-    @media(max-width:1000px){.kpi-row,.summary-grid,.columns{grid-template-columns:1fr}.info-grid{grid-template-columns:1fr}.event{grid-template-columns:1fr}.recon-grid,.breakdown-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:1000px){.kpi-row,.summary-grid,.report-kpis{grid-template-columns:1fr}.info-grid{grid-template-columns:1fr}.event{grid-template-columns:1fr}}
   `],
 })
 export class AgentSessionDetailPage implements OnInit {
   readonly trackByIndex = (i: number) => i;
   private readonly route = inject(ActivatedRoute);
   private readonly repository = inject(AgentDailySessionRepository);
-  private readonly sessionIntentFactory = inject(SessionIntentFactory);
   private readonly translate = inject(TranslateService);
   private readonly authSession = inject(AuthSessionService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   readonly currencySvc = inject(CurrencyService);
 
+  readonly activeTab = signal<DetailTab>('summary');
   readonly detail = signal<AgentDailySessionDetail | null>(null);
   readonly loading = signal(false);
   readonly exporting = signal(false);
   readonly error = signal<string | null>(null);
   readonly exportError = signal<string | null>(null);
-  readonly recon = signal<CashReconciliationDTO | null>(null);
-  readonly reconLoading = signal(false);
   readonly docHistory = signal<SessionDocHistoryItem[]>([]);
 
   backRoute(): string {
-    return this.authSession.role() === 'ADMIN' ? '/app/agent-sessions' : '/app/pos-management/daily-session';
+    return this.authSession.role() === 'ADMIN' ? '/app/agent-sessions' : '/app/sessions';
   }
 
   ngOnInit(): void {
@@ -398,6 +450,12 @@ export class AgentSessionDetailPage implements OnInit {
       });
   }
 
+  auditEvents(data: AgentDailySessionDetail): AgentDailySessionEvent[] {
+    const ext = (data as AgentDailySessionDetail & { auditEvents?: AgentDailySessionEvent[] }).auditEvents;
+    if (Array.isArray(ext) && ext.length) return ext;
+    return data.activity?.content ?? [];
+  }
+
   exportReport(format: 'PDF' | 'CSV'): void {
     const session = this.detail()?.session;
     const sessionId = session?.id || this.route.snapshot.paramMap.get('sessionId') || '';
@@ -416,7 +474,13 @@ export class AgentSessionDetailPage implements OnInit {
         a.download = `rapport-session-${sessionId}.${ext}`;
         a.click();
         URL.revokeObjectURL(url);
-        this.recordDocHistory(sessionId, format, session?.legacySnapshot ? 'Snapshot legacy (partiel)' : (session?.sessionDate || sessionId));
+        this.recordDocHistory(
+          sessionId,
+          format,
+          session?.legacySnapshot
+            ? this.translate.instant('pos_management.session_detail.review.legacy_doc_summary')
+            : (session?.sessionDate || sessionId),
+        );
       },
       error: (err) => {
         this.exportError.set(err?.error?.message || this.translate.instant('pos_management.session_detail.export_error'));
@@ -425,36 +489,8 @@ export class AgentSessionDetailPage implements OnInit {
   }
 
   printSession(): void {
-    window.print();
-  }
-
-  private loadReconciliation(): void {
-    const sessionId = this.route.snapshot.paramMap.get('sessionId') || '';
-    this.reconLoading.set(true);
-    this.repository.getReconciliation(sessionId)
-      .pipe(
-        catchError(() => of(null)),
-        finalize(() => this.reconLoading.set(false)),
-      )
-      .subscribe((r) => this.recon.set(r));
-  }
-
-  verifyCash(r: CashReconciliationDTO): void {
-    const sessionId = this.route.snapshot.paramMap.get('sessionId') || '';
-    this.sessionIntentFactory.verifyCash(sessionId, r as unknown as Record<string, unknown>);
-    this.repository.verifyCash(sessionId, r)
-      .pipe(
-        catchError(() => {
-          this.error.set(this.translate.instant('pos_management.session_detail.cash_verify_error'));
-          return of(null);
-        }),
-      )
-      .subscribe(() => this.loadReconciliation());
-  }
-
-  cashStatusLabel(status?: string): string {
-    const key = `pos_management.session_detail.cash_status_${(status || 'UNVERIFIED').toLowerCase()}`;
-    return this.translate.instant(key);
+    this.activeTab.set('report');
+    window.setTimeout(() => window.print(), 80);
   }
 
   title(): string {
@@ -475,6 +511,13 @@ export class AgentSessionDetailPage implements OnInit {
   moneyOrNd(value?: number, legacy?: boolean): string {
     if (legacy && value == null) return 'N/D';
     return this.currencySvc.format(value);
+  }
+
+  durationLabel(minutes?: number | null): string {
+    const m = Math.max(0, Number(minutes ?? 0));
+    const h = Math.floor(m / 60);
+    const rest = m % 60;
+    return h > 0 ? `${h}h ${rest}m` : `${rest}m`;
   }
 
   dateTime(value?: string | null): string {

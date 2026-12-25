@@ -34,19 +34,35 @@ export type InvoiceBusinessItemMode = 'sale';
     }
     .unit-price-field {
       min-width: 0;
-      align-self: stretch;
+      align-self: center;
       display: grid;
       align-content: center;
-      gap: 5px;
-      padding: 8px 10px;
-      border: 1px solid var(--smp-border);
-      border-radius: var(--smp-radius-md);
-      background: var(--smp-surface-soft);
+      gap: 4px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
     }
-    .unit-price-field.price-unavailable { border-color: var(--smp-danger); background: var(--smp-danger-soft); }
-    .price-title { display: block; color: var(--smp-text); font-size: .78rem; line-height: 1.3; font-weight: 750; }
-    .quantity-field, .unit-field { min-width: 0; display: grid; align-content: center; gap: 5px; }
-    .responsive-field-title { display: none; color: var(--smp-muted); font-size: .75rem; font-weight: 700; }
+    .unit-price-field.price-unavailable { padding: 4px 6px; border: 1px solid var(--smp-danger); border-radius: 6px; background: var(--smp-danger-soft); }
+    .line-total-cell {
+      min-width: 0;
+      align-self: center;
+      display: grid;
+      justify-items: end;
+      gap: 2px;
+      padding-top: 6px;
+    }
+    .line-total-value {
+      color: var(--smp-text);
+      font-size: .88rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+      white-space: nowrap;
+    }
+    .price-title { display: none; color: var(--smp-muted); font-size: .72rem; line-height: 1.25; font-weight: 700; }
+    .quantity-field, .unit-field { min-width: 0; display: grid; align-content: center; gap: 4px; padding-top: 2px; }
+    .responsive-field-title { display: none; color: var(--smp-muted); font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
     .stock-multi {
       display: block;
       margin-top: 2px;
@@ -55,12 +71,12 @@ export type InvoiceBusinessItemMode = 'sale';
       line-height: 1.35;
     }
     .service-line {
-      background: color-mix(in srgb, var(--smp-violet) 4%, var(--smp-surface));
+      background: color-mix(in srgb, var(--smp-violet) 3%, var(--smp-surface));
       border-inline-start-color: var(--smp-violet);
     }
     .sale-item.active-line {
-      border-color: var(--smp-primary);
-      box-shadow: 0 0 0 1px var(--smp-primary-soft);
+      border-color: var(--smp-border-soft);
+      box-shadow: none;
     }
     .item-sku-chip {
       display: inline-flex;
@@ -197,12 +213,11 @@ export type InvoiceBusinessItemMode = 'sale';
     .stock-badge.unavailable { color: var(--smp-warning); }
     .stock-badge.zero { color: var(--smp-danger); font-weight: 800; }
     .stock-badge.unknown { color: var(--smp-muted); font-style: italic; }
-    .cart-line-subtotal { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-top: 6px; border-top: 1px solid var(--smp-border); }
-    .cart-line-subtotal span { color: var(--smp-muted); font-size: .74rem; font-weight: 750; }
-    .cart-line-subtotal strong { color: var(--smp-text); font-size: .92rem; font-weight: 900; text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .cart-line-subtotal { display: none; }
     .conversion-info { display:block; color:var(--smp-muted); font-size:.72rem; font-weight:650; margin-top:1px; white-space:nowrap; }
     .line-search-button:focus-visible, .remove-line:focus-visible { outline: 2px solid var(--smp-primary); outline-offset: 2px; }
     .skeleton-pulse{position:relative;overflow:hidden;pointer-events:none;opacity:.65;border-radius:8px}.skeleton-pulse::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 25%,rgba(255,255,255,.15) 50%,transparent 75%);background-size:200% 100%;animation:skeletonShimmer 1.6s ease-in-out infinite;border-radius:8px}@keyframes skeletonShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}:host-context(html[dir="rtl"]) .product-main{direction:rtl}:host-context(html[dir="rtl"]) .line-input-group{direction:rtl}:host-context(html[dir="rtl"]) .quantity-stepper{direction:rtl}
+    @media (max-width: 1180px) { .line-total-cell { justify-items: start; padding-top: 0; } .price-title { display: block; } }
   `],
   template: `
     <div class="line business-item sale-item" [class.free-line]="!line.productId" [class.service-line]="line.isService" [class.active-line]="active" [class.skeleton-pulse]="line.stockLoading && line.productId" [attr.aria-current]="active ? 'true' : null" (focusin)="focused.emit(line.clientLineId ?? '')">
@@ -349,7 +364,7 @@ export type InvoiceBusinessItemMode = 'sale';
       </ng-template>
 
       <div class="unit-price-field sale-price-field" [class.price-unavailable]="line.unitPriceUnavailable">
-        <small class="price-title">{{ 'invoices.business_item.price_label_ttc' | translate }}</small>
+        <small class="responsive-field-title">{{ 'invoices.sale_page.workspace.col_unit_price' | translate }}</small>
         <app-price-cell
           [value]="line.unitPrice"
           [exactValue]="line.unitPriceAmount ?? null"
@@ -366,10 +381,11 @@ export type InvoiceBusinessItemMode = 'sale';
         <small class="line-stock-warning" *ngIf="line.unitPriceUnavailable" [id]="priceErrorId()" role="alert" aria-live="polite">
           {{ 'invoices.business_item.unit_price_missing' | translate:{ unit: unitLabel(line.unit) } }}
         </small>
-        <div class="cart-line-subtotal" *ngIf="mode === 'sale'" role="group" [attr.aria-label]="'financial_breakdown.total_ttc' | translate">
-          <span>{{ 'financial_breakdown.total_ttc' | translate }}</span>
-          <strong>{{ lineSubtotal == null ? ('financial_breakdown.amount_unavailable' | translate) : currencySvc.format(lineSubtotal) }}</strong>
-        </div>
+      </div>
+
+      <div class="line-total-cell" role="group" [attr.aria-label]="'invoices.sale_page.workspace.col_line_total' | translate">
+        <small class="responsive-field-title">{{ 'invoices.sale_page.workspace.col_line_total' | translate }}</small>
+        <strong class="line-total-value">{{ lineSubtotal == null ? ('financial_breakdown.amount_unavailable' | translate) : currencySvc.format(lineSubtotal) }}</strong>
       </div>
 
       <div class="action-cell">

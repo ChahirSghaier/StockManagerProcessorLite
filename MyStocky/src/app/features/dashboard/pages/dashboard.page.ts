@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subject, catchError, interval, of, take, takeUntil, timeout, timer } from 'rxjs';
+import { Subject, catchError, forkJoin, interval, of, takeUntil, timeout } from 'rxjs';
 import { AuditLog } from '../../../core/models/audit.model';
 import { PagedResponse } from '../../../core/models/paged-response.model';
 import { AuditRepository } from '../../../core/repositories/audit.repository';
@@ -23,6 +23,7 @@ import { BusinessContextFilterComponent } from '../../../shared/ui/business-cont
 import { ConfirmModalComponent } from '../../../shared/ui/confirm-modal.component';
 import { SmpAlertBannerComponent } from '../../../shared/ui/smp-alert-banner.component';
 import { DashboardWelcomeComponent } from '../../../shared/ui/dashboard-welcome.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 import { AgentDailySessionRepository } from '../../pos-management/data/agent-daily-session.repository';
 import { SessionIntentFactory } from '../../pos-management/services/session-intent.factory';
 import { AgentDailySession } from '../../pos-management/models/agent-daily-session.model';
@@ -63,7 +64,7 @@ interface BusinessAction {
     SkeletonListComponent, BusinessContextFilterComponent,
     TranslatePipe,
     DashboardAgentViewComponent, DashboardAdminViewComponent, DashboardRecentMovesComponent,
-    SmpAlertBannerComponent, DashboardWelcomeComponent],
+    SmpAlertBannerComponent, DashboardWelcomeComponent, SmpButtonComponent],
   animations: [routeTransition, dashboardSection, kpiCounter],
   template: `
     <div [@routeTransition]>
@@ -76,11 +77,12 @@ interface BusinessAction {
         <span class="scope-chip" [class.personal]="isAgent()" *ngIf="dashboard()?.scope || isAgent()">
           {{ (isAgent() ? 'welcome_bar.scope_personal' : 'welcome_bar.scope_global') | translate }}
         </span>
-        <a class="smp-action-secondary" routerLink="/app/activity">{{ 'welcome_bar.sc_activity' | translate }}</a>
-        <a class="smp-action-secondary" routerLink="/app/reports">{{ (isAgent() ? 'welcome_bar.sc_my_reports' : 'welcome_bar.sc_reports') | translate }}</a>
-        <a class="smp-action-secondary" *ngIf="isAdmin()" routerLink="/app/audit">{{ 'welcome_bar.sc_audit' | translate }}</a>
-        <button class="smp-action-secondary" type="button" (click)="load()">{{ 'dashboard.page.refresh' | translate }}</button>
-        <a class="smp-action-secondary" *ngIf="isAdmin()" routerLink="/app/settings">{{ 'dashboard.page.config' | translate }}</a>
+        <a smpButton variant="secondary" size="sm" routerLink="/app/home">{{ 'workspaces.hub.home_nav' | translate }}</a>
+        <a smpButton variant="secondary" size="sm" routerLink="/app/activity">{{ 'welcome_bar.sc_activity' | translate }}</a>
+        <a smpButton variant="secondary" size="sm" routerLink="/app/reports">{{ (isAgent() ? 'welcome_bar.sc_my_reports' : 'welcome_bar.sc_reports') | translate }}</a>
+        <a smpButton variant="secondary" size="sm" *ngIf="isAdmin()" routerLink="/app/audit">{{ 'welcome_bar.sc_audit' | translate }}</a>
+        <button smpButton variant="secondary" size="sm" type="button" [loading]="loading()" (click)="load()">{{ 'dashboard.page.refresh' | translate }}</button>
+        <a smpButton variant="secondary" size="sm" *ngIf="isAdmin()" routerLink="/app/settings">{{ 'dashboard.page.config' | translate }}</a>
       </app-page-header>
 
       <app-skeleton-list *ngIf="loading() && !hasAnyData()" [rows]="3" />
@@ -89,7 +91,7 @@ interface BusinessAction {
 
       <div class="partial-error-banner" *ngIf="!error() && partialErrors().length">
         <span>{{ 'dashboard.page.partial_error' | translate }}</span>
-        <button class="smp-action-secondary" type="button" (click)="load()">{{ 'dashboard.page.retry' | translate }}</button>
+        <button smpButton variant="warning" size="sm" type="button" (click)="load()">{{ 'dashboard.page.retry' | translate }}</button>
       </div>
 
       <!-- Compact operational header bar -->
@@ -173,8 +175,8 @@ interface BusinessAction {
           <label>{{ 'pos_management.daily_session.declared_cash_label' | translate }}</label>
           <input id="dashboard-declared-cash" class="cash-input" type="number" [(ngModel)]="dailySessionDeclaredCash" min="0" step="0.001" [placeholder]="'pos_management.daily_session.declared_cash_ph' | translate" />
           <div class="modal-actions">
-            <button type="button" class="smp-action-secondary" (click)="cancelCloseDailySession()">{{ 'pos_management.daily_session.modal_cancel' | translate }}</button>
-            <button type="button" class="close-confirm-btn" [disabled]="sessionSaving()" (click)="confirmCloseDailySession()">
+            <button smpButton variant="secondary" type="button" (click)="cancelCloseDailySession()">{{ 'pos_management.daily_session.modal_cancel' | translate }}</button>
+            <button smpButton variant="danger" type="button" [disabled]="sessionSaving()" [loading]="sessionSaving()" (click)="confirmCloseDailySession()">
               {{ sessionSaving() ? ('pos_management.daily_session.modal_closing' | translate) : ('pos_management.daily_session.modal_confirm' | translate) }}
             </button>
           </div>
@@ -513,7 +515,7 @@ export class DashboardPage implements OnInit {
     this.partialErrors.set([]);
     const admin = this.isAdmin();
     const isAgent = this.isAgent();
-    const TIMEOUT = 5000;
+    const TIMEOUT = 8000;
     let hasError = false;
     const onError = (label: string) => {
       hasError = true;
@@ -521,42 +523,42 @@ export class DashboardPage implements OnInit {
       return of(null);
     };
 
-    this.repository.getAggregate(this.selectedPeriod()).pipe(timeout(TIMEOUT), catchError(() => onError('aggregate')), takeUntilDestroyed(this.destroyRef)).subscribe(agg => {
-      if (!agg) return;
-      this.dashboard.set(agg.dashboard);
-      if (agg.dashboard?.recentActivities && this.activities().length === 0) {
-        this.activities.set(agg.dashboard.recentActivities);
-      }
-      if (agg.topSellingProducts?.length) {
-        this.topSellingProducts.set(agg.topSellingProducts.map(p => ({ ...p, label: p.productName ?? p.label })));
-      }
-      if (agg.stockAlerts) this.stockAlertItems.set(agg.stockAlerts);
-      if (agg.revenueChart) this.revenueChartData.set(agg.revenueChart);
-    });
-
-    this.repository.getActivities(10).pipe(timeout(TIMEOUT), catchError(() => onError('activities')), takeUntilDestroyed(this.destroyRef)).subscribe(a => {
-      if (a?.recentActivities) {
-        this.activities.set(a.recentActivities);
-      }
-    });
-
-    if (admin) {
-      this.auditRepository.list({ page: 0, pageSize: 8 }).pipe(timeout(TIMEOUT), catchError(() => onError('audit')), takeUntilDestroyed(this.destroyRef)).subscribe(a => this.adminAudit.set(a?.content ?? []));
-    }
-
-    if (isAgent) {
-      this.dailySessionRepository.getCurrentSession().pipe(timeout(TIMEOUT), catchError(() => onError('daily-session')), takeUntilDestroyed(this.destroyRef)).subscribe(s => this.dailySession.set(s));
-    }
-
     this.dashboardStore.loadLocations();
     this.dashboardStore.loadRecentMovements({ page: 0, size: 8 });
 
-    timer(500).pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.loading.set(false);
-      if (hasError && !this.dashboard() && !this.activities().length) {
-        this.error.set(this.translate.instant('dashboard.page.load_error'));
-      }
-    });
+    forkJoin({
+      agg: this.repository.getAggregate(this.selectedPeriod()).pipe(timeout(TIMEOUT), catchError(() => onError('aggregate'))),
+      act: this.repository.getActivities(10).pipe(timeout(TIMEOUT), catchError(() => onError('activities'))),
+      audit: admin ? this.auditRepository.list({ page: 0, pageSize: 8 }).pipe(timeout(TIMEOUT), catchError(() => onError('audit'))) : of(null),
+      daily: isAgent ? this.dailySessionRepository.getCurrentSession().pipe(timeout(TIMEOUT), catchError(() => onError('daily-session'))) : of(null),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ agg, act, audit, daily }) => {
+        if (agg) {
+          this.dashboard.set(agg.dashboard);
+          if (agg.dashboard?.recentActivities && !act?.recentActivities?.length) {
+            this.activities.set(agg.dashboard.recentActivities);
+          }
+          if (agg.topSellingProducts?.length) {
+            this.topSellingProducts.set(agg.topSellingProducts.map(p => ({ ...p, label: p.productName ?? p.label })));
+          }
+          if (agg.stockAlerts) this.stockAlertItems.set(agg.stockAlerts);
+          if (agg.revenueChart) this.revenueChartData.set(agg.revenueChart);
+        }
+        if (act?.recentActivities) {
+          this.activities.set(act.recentActivities);
+        }
+        if (admin && audit) {
+          this.adminAudit.set(audit.content ?? []);
+        }
+        if (isAgent) {
+          this.dailySession.set(daily);
+        }
+        this.loading.set(false);
+        if (hasError && !this.dashboard() && !this.activities().length) {
+          this.error.set(this.translate.instant('dashboard.page.load_error'));
+        }
+      });
   }
 
   setDashboardPeriod(period: string): void { this.selectedPeriod.set(period); this.load(); }

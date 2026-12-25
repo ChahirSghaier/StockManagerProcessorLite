@@ -1,10 +1,12 @@
+import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { catchError, filter, of, timeout } from 'rxjs';
+import { catchError, filter, of } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SmpRole } from '../../core/models/smp.types';
+import { ApiUrlService } from '../../core/services/api-url.service';
 import { AuthRepository } from '../../core/repositories/auth.repository';
 import { AuthSessionService } from '../../core/services/auth-session.service';
 import { LocalConfigService } from '../../core/services/local-config.service';
@@ -13,6 +15,7 @@ import { ShellLayoutService } from '../../core/services/shell-layout.service';
 import { UserContextService } from '../../core/services/user-context.service';
 import { AgentDailySessionRepository } from '../../features/pos-management/data/agent-daily-session.repository';
 import { LanguageSwitcherComponent } from '../ui/language-switcher.component';
+import { SmpButtonComponent } from '../ui/smp-button.component';
 import { routeTransition } from '../animations/dashboard.animations';
 import { SmpEnumPipe } from '../pipes/smp-enum.pipe';
 import { ToastContainerComponent } from '../ui/toast-container.component';
@@ -29,6 +32,15 @@ import { EnterpriseConfigService } from '../../core/services/enterprise-config.s
 
 import { SmpCommandPaletteComponent } from '../../design-system';
 
+export interface ShellNotificationItem {
+  id?: string | number;
+  title?: string;
+  message?: string;
+  createdAt?: string;
+  read?: boolean;
+  route?: string;
+}
+
 @Component({
   selector: 'app-desktop-shell',
   standalone: true,
@@ -38,6 +50,7 @@ import { SmpCommandPaletteComponent } from '../../design-system';
     RouterOutlet,
     TranslatePipe,
     LanguageSwitcherComponent,
+    SmpButtonComponent,
     SmpEnumPipe,
     ToastContainerComponent,
     SmpCommandPaletteComponent,
@@ -55,20 +68,6 @@ import { SmpCommandPaletteComponent } from '../../design-system';
             <strong>{{ 'app.name' | translate }}</strong>
             <span>{{ 'app.tagline' | translate }}</span>
           </div>
-          <button
-            class="collapse-btn"
-            type="button"
-            (click)="$event.stopPropagation(); toggleSidebar()"
-            [attr.aria-label]="'shell.toggle_sidebar' | translate"
-            [title]="'shell.toggle_sidebar' | translate"
-          >
-            <svg *ngIf="collapsed()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true">
-              <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-            <svg *ngIf="!collapsed()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true">
-              <polyline points="15 18 9 12 15 6"></polyline>
-            </svg>
-          </button>
         </div>
 
         <nav class="nav" [attr.aria-label]="'workspaces.hub.title' | translate">
@@ -84,6 +83,16 @@ import { SmpCommandPaletteComponent } from '../../design-system';
             >
               <ng-container *ngTemplateOutlet="navIcon; context: { icon: 'DB' }" />
               <span class="nav-copy"><strong>{{ 'workspaces.hub.home_nav' | translate }}</strong></span>
+            </a>
+
+            <a
+              [routerLink]="['/app/dashboard']"
+              class="nav-ws-link"
+              [attr.title]="collapsed() ? ('welcome_bar.sc_dashboard' | translate) : null"
+              (click)="closeMobileNav()"
+            >
+              <ng-container *ngTemplateOutlet="navIcon; context: { icon: 'STATS' }" />
+              <span class="nav-copy"><strong>{{ 'welcome_bar.sc_dashboard' | translate }}</strong></span>
             </a>
 
             <hr class="nav-divider" />
@@ -211,15 +220,42 @@ import { SmpCommandPaletteComponent } from '../../design-system';
       </aside>
 
       <main class="main">
-        <header class="topbar">
+        <header class="topbar" [class.sidebar-is-collapsed]="collapsed()">
           <div class="topbar-start">
             <button
+              smpButton
+              variant="icon"
+              size="sm"
+              class="sidebar-toggle-btn"
+              type="button"
+              (click)="toggleSidebar()"
+              [attr.aria-expanded]="!collapsed()"
+              [attr.aria-label]="(collapsed() ? 'shell.sidebar_expand' : 'shell.sidebar_collapse') | translate"
+              [title]="(collapsed() ? 'shell.sidebar_expand' : 'shell.sidebar_collapse') | translate"
+            >
+              <svg *ngIf="!collapsed()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <line x1="9" y1="3" x2="9" y2="21"></line>
+                <polyline points="15 10 13 12 15 14"></polyline>
+              </svg>
+              <svg *ngIf="collapsed()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <line x1="9" y1="3" x2="9" y2="21"></line>
+                <polyline points="13 10 15 12 13 14"></polyline>
+              </svg>
+            </button>
+
+            <button
+              smpButton
+              variant="icon"
+              size="sm"
               class="mobile-menu"
               type="button"
               (click)="toggleMobileNav()"
+              [attr.aria-expanded]="mobileNavOpen()"
               [attr.aria-label]="'shell.mobile_menu' | translate"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true">
                 <line x1="3" y1="12" x2="21" y2="12"></line>
                 <line x1="3" y1="6" x2="21" y2="6"></line>
                 <line x1="3" y1="18" x2="21" y2="18"></line>
@@ -227,7 +263,7 @@ import { SmpCommandPaletteComponent } from '../../design-system';
             </button>
 
             <div class="breadcrumb-block">
-              <nav class="breadcrumb" aria-label="Breadcrumb">
+              <nav class="breadcrumb" [attr.aria-label]="'shell.breadcrumb_aria' | translate">
                 <a [routerLink]="['/app/home']" class="crumb-root">{{ 'app.name' | translate }}</a>
                 <ng-container *ngIf="activeWorkspace() as ws">
                   <span class="crumb-sep" aria-hidden="true">/</span>
@@ -253,15 +289,67 @@ import { SmpCommandPaletteComponent } from '../../design-system';
           </button>
 
           <div class="topbar-end">
-            <div class="quick-actions">
-              <a class="qa-btn" [class.qa-primary]="!saleRequiresSession()" [class.qa-session]="saleRequiresSession()" [routerLink]="saleShortcutRoute()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="14" height="14" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            <a
+              class="session-pill"
+              [class.is-open]="context().cash.status === 'OUVERTE'"
+              [class.is-required]="saleRequiresSession()"
+              [routerLink]="session.role() === 'ADMIN' ? ['/app/pos-management/sessions'] : ['/app/pos-management/daily-session']"
+              [title]="context().cash.status === 'OUVERTE' ? ('shell.session_open_short' | translate) : ('shell.session_none_short' | translate)"
+            >
+              <span class="session-dot" aria-hidden="true"></span>
+              <span class="session-pill-label">
+                {{ context().cash.status === 'OUVERTE'
+                  ? ('shell.session_open_short' | translate)
+                  : ('shell.session_none_short' | translate) }}
+              </span>
+            </a>
+
+            <div class="quick-actions-desktop">
+              <a
+                smpButton
+                [variant]="saleRequiresSession() ? 'warning' : 'primary'"
+                size="sm"
+                [routerLink]="saleShortcutRoute()"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="13" height="13" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
                 <span>{{ saleShortcutLabelKey() | translate }}</span>
               </a>
-              <a class="qa-btn" *ngIf="session.role() === 'ADMIN'" [routerLink]="['/app/stock/receiving/new']">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="14" height="14" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+              <a
+                smpButton
+                variant="secondary"
+                size="sm"
+                *ngIf="session.role() === 'ADMIN'"
+                [routerLink]="['/app/stock/receiving/new']"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="13" height="13" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
                 <span>{{ 'workspaces.shell.quick_purchase' | translate }}</span>
               </a>
+            </div>
+
+            <!-- Overflow actions menu on compact viewports -->
+            <div class="menu-anchor actions-overflow-anchor" (click)="$event.stopPropagation()">
+              <button
+                smpButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="toggleMenu('actions')"
+                [attr.aria-expanded]="openMenu() === 'actions'"
+              >
+                <span>{{ 'shell.more_actions' | translate }}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="topbar-popover" *ngIf="openMenu() === 'actions'" role="menu">
+                <a class="popover-item" role="menuitem" [routerLink]="saleShortcutRoute()" (click)="closeMenus()">
+                  <strong>{{ saleShortcutLabelKey() | translate }}</strong>
+                </a>
+                <a class="popover-item" role="menuitem" *ngIf="session.role() === 'ADMIN'" [routerLink]="['/app/stock/receiving/new']" (click)="closeMenus()">
+                  <span>{{ 'workspaces.shell.quick_purchase' | translate }}</span>
+                </a>
+                <a class="popover-item" role="menuitem" [routerLink]="['/app/pos-management/daily-session']" (click)="closeMenus()">
+                  <span>{{ 'shell.session_open_cta' | translate }}</span>
+                </a>
+              </div>
             </div>
 
             <span class="location-pill" [class.unavailable]="locationContext().state !== 'ok'" [attr.aria-label]="'shell.location_aria' | translate">
@@ -274,30 +362,118 @@ import { SmpCommandPaletteComponent } from '../../design-system';
               </ng-container>
             </span>
 
-            <app-language-switcher />
+            <div class="menu-anchor" (click)="$event.stopPropagation()">
+              <button
+                smpButton
+                variant="icon"
+                size="sm"
+                class="notif-btn"
+                type="button"
+                (click)="toggleMenu('notifications')"
+                [attr.aria-expanded]="openMenu() === 'notifications'"
+                [attr.aria-label]="'shell.notifications' | translate"
+                [title]="'shell.notifications' | translate"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
+                <span class="notif-count tabular" *ngIf="unreadNotificationsCount() > 0">{{ unreadNotificationsCount() }}</span>
+              </button>
+              <div class="topbar-popover popover-wide" *ngIf="openMenu() === 'notifications'" role="dialog" [attr.aria-label]="'shell.notifications' | translate">
+                <div class="popover-head">
+                  <strong>{{ 'shell.notifications' | translate }}</strong>
+                </div>
+                <div class="popover-body" *ngIf="notificationsLoading()">
+                  <p class="popover-muted">{{ 'shell.notifications_loading' | translate }}</p>
+                </div>
+                <div class="popover-body" *ngIf="!notificationsLoading() && notifications().length === 0">
+                  <p class="popover-muted">{{ 'shell.notifications_empty' | translate }}</p>
+                </div>
+                <div class="notif-list" *ngIf="!notificationsLoading() && notifications().length > 0">
+                  <ng-container *ngFor="let item of notifications(); trackBy: trackByIndex">
+                    <a
+                      *ngIf="item.route; else plainNotif"
+                      class="notif-item"
+                      [routerLink]="item.route"
+                      (click)="closeMenus()"
+                    >
+                      <strong>{{ item.title || ('shell.notifications' | translate) }}</strong>
+                      <span *ngIf="item.message">{{ item.message }}</span>
+                    </a>
+                    <ng-template #plainNotif>
+                      <div class="notif-item">
+                        <strong>{{ item.title || ('shell.notifications' | translate) }}</strong>
+                        <span *ngIf="item.message">{{ item.message }}</span>
+                      </div>
+                    </ng-template>
+                  </ng-container>
+                </div>
+              </div>
+            </div>
 
-            <button
-              type="button"
-              class="theme-btn"
-              (click)="theme.toggle()"
-              [attr.aria-label]="'shell.toggle_theme' | translate"
-              [title]="'shell.toggle_theme' | translate"
-            >
-              <svg *ngIf="theme.effectiveTheme() === 'dark'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
-                <circle cx="12" cy="12" r="5"></circle>
-                <line x1="12" y1="1" x2="12" y2="3"></line>
-                <line x1="12" y1="21" x2="12" y2="23"></line>
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                <line x1="1" y1="12" x2="3" y2="12"></line>
-                <line x1="21" y1="12" x2="23" y2="12"></line>
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-              </svg>
-              <svg *ngIf="theme.effectiveTheme() !== 'dark'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-              </svg>
-            </button>
+            <div class="header-prefs-desktop">
+              <app-language-switcher />
+              <button
+                smpButton
+                variant="icon"
+                size="sm"
+                type="button"
+                (click)="theme.toggle()"
+                [attr.aria-label]="'shell.toggle_theme' | translate"
+                [title]="'shell.toggle_theme' | translate"
+              >
+                <svg *ngIf="theme.effectiveTheme() === 'dark'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+                  <circle cx="12" cy="12" r="5"></circle>
+                  <line x1="12" y1="1" x2="12" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="23"></line>
+                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                  <line x1="1" y1="12" x2="3" y2="12"></line>
+                  <line x1="21" y1="12" x2="23" y2="12"></line>
+                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                </svg>
+                <svg *ngIf="theme.effectiveTheme() !== 'dark'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+              </button>
+            </div>
+
+            <div class="menu-anchor" (click)="$event.stopPropagation()">
+              <button
+                type="button"
+                class="account-trigger"
+                (click)="toggleMenu('account')"
+                [attr.aria-expanded]="openMenu() === 'account'"
+                [attr.aria-label]="'shell.account_menu' | translate"
+              >
+                <img [src]="persona().icon" class="account-avatar" alt="" />
+                <span class="account-name">{{ user()?.fullName || ((session.role() ?? 'AGENT') | smpEnum:'role') }}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="topbar-popover popover-account" *ngIf="openMenu() === 'account'" role="menu">
+                <div class="account-card-head">
+                  <strong>{{ user()?.fullName || ((session.role() ?? 'AGENT') | smpEnum:'role') }}</strong>
+                  <span>{{ (session.role() ?? 'AGENT') | smpEnum:'role' }}</span>
+                </div>
+                <div class="popover-prefs-mobile">
+                  <app-language-switcher />
+                  <button smpButton variant="secondary" size="sm" type="button" (click)="theme.toggle()">
+                    {{ 'shell.toggle_theme' | translate }}
+                  </button>
+                </div>
+                <a class="popover-item" role="menuitem" [routerLink]="['/app/pos-management/daily-session']" (click)="closeMenus()">
+                  <span>{{ 'shell.session_open_cta' | translate }}</span>
+                </a>
+                <a class="popover-item" role="menuitem" *ngIf="session.role() === 'ADMIN'" [routerLink]="['/app/settings/company']" (click)="closeMenus()">
+                  <span>{{ 'shell.profile_settings' | translate }}</span>
+                </a>
+                <button class="popover-item popover-danger" role="menuitem" type="button" (click)="closeMenus(); logout()">
+                  <span>{{ 'shell.logout' | translate }}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </header>
 
@@ -348,8 +524,8 @@ import { SmpCommandPaletteComponent } from '../../design-system';
 
       .brand {
         display: grid;
-        grid-template-columns: 32px minmax(0, 1fr) 26px;
-        gap: 8px;
+        grid-template-columns: 32px minmax(0, 1fr);
+        gap: 10px;
         align-items: center;
         min-height: 40px;
         padding: 2px 4px 10px;
@@ -370,21 +546,6 @@ import { SmpCommandPaletteComponent } from '../../design-system';
       .collapsed .nav-copy,
       .collapsed .logout span,
       .collapsed .role-copy { display: none; }
-
-      .collapse-btn {
-        display: grid;
-        place-items: center;
-        width: 26px;
-        height: 26px;
-        border: 1px solid var(--smp-border);
-        border-radius: 6px;
-        background: var(--smp-surface-soft);
-        color: var(--smp-muted);
-        cursor: pointer;
-        transition: all var(--smp-transition-fast);
-      }
-      .collapse-btn:hover { background: var(--smp-primary-soft); color: var(--smp-primary); border-color: color-mix(in srgb, var(--smp-primary) 28%, transparent); }
-      .collapse-btn:focus-visible { outline: 2px solid var(--smp-primary); outline-offset: 2px; }
 
       .nav { display: grid; gap: 2px; overflow-y: auto; align-content: start; padding: 2px 1px; min-height: 0; flex: 1; }
       .nav::-webkit-scrollbar { width: 5px; }
@@ -510,35 +671,38 @@ import { SmpCommandPaletteComponent } from '../../design-system';
       .logout:focus-visible { outline: 2px solid var(--smp-danger); outline-offset: 2px; }
       .collapsed .logout { padding: 0; }
 
-      /* ── Zone 2: Slim Sticky 54px Topbar ─────────────────────────────────── */
+      /* ── Zone 2: Synchronized Sticky Topbar ─────────────────────────────── */
       .main { min-width: 0; height: 100dvh; overflow-y: auto; overflow-x: hidden; position: relative; display: flex; flex-direction: column; }
       .topbar {
         min-height: var(--smp-density-topbar-height);
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 14px;
-        padding: 0 18px;
+        gap: 12px;
+        padding: 0 16px;
         background: var(--smp-surface);
         border-bottom: 1px solid var(--smp-border);
         position: sticky;
         top: 0;
         z-index: 120;
         flex: 0 0 auto;
+        width: 100%;
+        box-sizing: border-box;
       }
-      .topbar-start { display: flex; align-items: center; gap: 10px; min-width: 0; }
-      .mobile-menu { display: none; }
+      .topbar-start { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 0 1 auto; }
+      .sidebar-toggle-btn { flex: 0 0 auto; }
+      .mobile-menu { display: none; flex: 0 0 auto; }
 
       .breadcrumb-block { min-width: 0; display: grid; gap: 0; }
-      .breadcrumb { display: flex; align-items: center; gap: 5px; font-size: .7rem; color: var(--smp-muted); line-height: 1.2; }
+      .breadcrumb { display: flex; align-items: center; gap: 5px; font-size: .69rem; color: var(--smp-muted); line-height: 1.2; }
       .breadcrumb a { color: var(--smp-muted); text-decoration: none; font-weight: 600; white-space: nowrap; }
       .breadcrumb a:hover { color: var(--smp-primary); }
       .crumb-sep { opacity: .55; }
       .page-heading {
         margin: 0;
-        font-size: .98rem;
+        font-size: .96rem;
         font-weight: 700;
-        line-height: 1.25;
+        line-height: 1.22;
         letter-spacing: -0.02em;
         color: var(--smp-text);
         white-space: nowrap;
@@ -547,9 +711,9 @@ import { SmpCommandPaletteComponent } from '../../design-system';
       }
 
       .cmd-trigger {
-        flex: 0 1 320px;
-        min-width: 160px;
-        height: 34px;
+        flex: 0 1 280px;
+        min-width: 130px;
+        height: 32px;
         display: flex;
         align-items: center;
         gap: 8px;
@@ -559,58 +723,69 @@ import { SmpCommandPaletteComponent } from '../../design-system';
         background: var(--smp-surface-soft);
         color: var(--smp-muted);
         font: inherit;
-        font-size: .8rem;
+        font-size: .78rem;
         cursor: pointer;
-        transition: all var(--smp-transition-fast);
+        transition: border-color var(--smp-transition-fast), background var(--smp-transition-fast), color var(--smp-transition-fast);
       }
       .cmd-trigger:hover { border-color: var(--smp-border-strong); background: var(--smp-surface); color: var(--smp-text); }
       .cmd-trigger:focus-visible { outline: 2px solid var(--smp-primary); outline-offset: 2px; }
       .cmd-trigger-label { flex: 1; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .cmd-kbd {
-        padding: 2px 6px;
+        padding: 2px 5px;
         border-radius: 5px;
         border: 1px solid var(--smp-border);
         background: var(--smp-surface);
         color: var(--smp-muted);
         font-family: inherit;
-        font-size: .66rem;
+        font-size: .64rem;
         font-weight: 700;
         white-space: nowrap;
       }
 
-      .topbar-end { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
-      .quick-actions { display: flex; align-items: center; gap: 6px; }
-      .qa-btn {
+      .topbar-end { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; min-width: 0; }
+      .quick-actions-desktop { display: flex; align-items: center; gap: 6px; }
+      .actions-overflow-anchor { display: none; }
+      .header-prefs-desktop { display: flex; align-items: center; gap: 6px; }
+
+      .session-pill {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
-        height: 32px;
-        padding: 0 10px;
+        gap: 6px;
+        height: 30px;
+        padding: 0 9px;
         border: 1px solid var(--smp-border);
         border-radius: var(--smp-radius-sm);
-        background: var(--smp-surface);
-        color: var(--smp-text);
-        text-decoration: none;
-        font-size: .78rem;
+        background: var(--smp-surface-soft);
+        color: var(--smp-text-secondary);
+        font-size: .74rem;
         font-weight: 600;
+        text-decoration: none;
         white-space: nowrap;
-        transition: all var(--smp-transition-fast);
       }
-      .qa-btn:hover { background: var(--smp-surface-soft); border-color: var(--smp-border-strong); }
-      .qa-btn.qa-primary { background: var(--smp-primary); border-color: var(--smp-primary); color: #fff; }
-      .qa-btn.qa-primary:hover { background: var(--smp-primary-hover); border-color: var(--smp-primary-hover); }
-      .qa-btn.qa-session { background: color-mix(in srgb, var(--smp-warning) 14%, var(--smp-surface)); border-color: color-mix(in srgb, var(--smp-warning) 45%, var(--smp-border)); color: var(--smp-warning-deep, #92400e); }
-      .qa-btn.qa-session:hover { background: color-mix(in srgb, var(--smp-warning) 22%, var(--smp-surface)); }
+      .session-pill:hover { border-color: var(--smp-border-strong); color: var(--smp-text); }
+      .session-pill.is-open {
+        background: color-mix(in srgb, var(--smp-success) 10%, var(--smp-surface));
+        border-color: color-mix(in srgb, var(--smp-success) 32%, var(--smp-border));
+        color: var(--smp-success-deep, #065f46);
+      }
+      .session-pill.is-required {
+        background: color-mix(in srgb, var(--smp-warning) 12%, var(--smp-surface));
+        border-color: color-mix(in srgb, var(--smp-warning) 40%, var(--smp-border));
+        color: var(--smp-warning-deep, #92400e);
+      }
+      .session-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--smp-muted); flex-shrink: 0; }
+      .session-pill.is-open .session-dot { background: var(--smp-success); }
+      .session-pill.is-required .session-dot { background: var(--smp-warning); }
 
       .location-pill {
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        height: 32px;
-        padding: 0 9px;
+        height: 30px;
+        padding: 0 8px;
         border: 1px solid var(--smp-border);
         border-radius: var(--smp-radius-sm);
-        font-size: .74rem;
+        font-size: .72rem;
         color: var(--smp-text-secondary);
         background: var(--smp-surface-soft);
         white-space: nowrap;
@@ -618,34 +793,134 @@ import { SmpCommandPaletteComponent } from '../../design-system';
       .location-pill b { color: var(--smp-primary); font-weight: 800; }
       .location-pill.unavailable { border-style: dashed; opacity: .75; }
 
-      .theme-btn {
+      .menu-anchor { position: relative; }
+      .notif-btn { position: relative; }
+      .notif-count {
+        position: absolute;
+        inset-block-start: -4px;
+        inset-inline-end: -4px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: var(--smp-danger);
+        color: #fff;
+        font-size: .64rem;
+        font-weight: 800;
         display: grid;
         place-items: center;
-        width: 32px;
+        line-height: 1;
+      }
+
+      .account-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
         height: 32px;
+        padding: 0 8px 0 4px;
         border: 1px solid var(--smp-border);
         border-radius: var(--smp-radius-sm);
         background: var(--smp-surface);
-        color: var(--smp-text-secondary);
+        color: var(--smp-text);
+        font: inherit;
+        font-size: .76rem;
+        font-weight: 600;
         cursor: pointer;
-        transition: all var(--smp-transition-fast);
+        white-space: nowrap;
+        transition: background var(--smp-transition-fast), border-color var(--smp-transition-fast);
       }
-      .theme-btn:hover { background: var(--smp-surface-soft); color: var(--smp-text); border-color: var(--smp-border-strong); }
-      .theme-btn:focus-visible { outline: 2px solid var(--smp-primary); outline-offset: 2px; }
+      .account-trigger:hover { background: var(--smp-surface-soft); border-color: var(--smp-border-strong); }
+      .account-trigger:focus-visible { outline: 2px solid var(--smp-primary); outline-offset: 2px; }
+      .account-avatar { width: 22px; height: 22px; border-radius: 6px; object-fit: contain; }
+      .account-name { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+      .topbar-popover {
+        position: absolute;
+        inset-block-start: calc(100% + 6px);
+        inset-inline-end: 0;
+        min-width: 196px;
+        padding: 6px;
+        border: 1px solid var(--smp-border-strong);
+        border-radius: 10px;
+        background: var(--smp-surface);
+        box-shadow: var(--smp-shadow-xl);
+        display: grid;
+        gap: 2px;
+        z-index: 260;
+      }
+      .popover-wide { width: min(320px, 86vw); padding: 0; overflow: hidden; }
+      .popover-account { min-width: 220px; }
+      .popover-head { padding: 10px 12px; border-bottom: 1px solid var(--smp-border-soft); font-size: .8rem; color: var(--smp-text); }
+      .popover-body { padding: 14px 12px; }
+      .popover-muted { margin: 0; color: var(--smp-muted); font-size: .78rem; }
+      .notif-list { display: grid; max-height: 280px; overflow-y: auto; }
+      .notif-item {
+        display: grid;
+        gap: 2px;
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--smp-border-soft);
+        text-decoration: none;
+        color: var(--smp-text);
+        font-size: .78rem;
+      }
+      .notif-item:last-child { border-bottom: 0; }
+      .notif-item:hover { background: var(--smp-surface-soft); }
+      .notif-item span { color: var(--smp-muted); font-size: .73rem; }
+      .account-card-head {
+        display: grid;
+        gap: 1px;
+        padding: 8px 10px;
+        margin-bottom: 4px;
+        border-bottom: 1px solid var(--smp-border-soft);
+      }
+      .account-card-head strong { font-size: .82rem; color: var(--smp-text); }
+      .account-card-head span { font-size: .72rem; color: var(--smp-muted); }
+      .popover-prefs-mobile { display: none; gap: 6px; align-items: center; justify-content: space-between; padding: 6px 8px; border-bottom: 1px solid var(--smp-border-soft); margin-bottom: 4px; }
+      .popover-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        padding: 7px 10px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--smp-text);
+        text-decoration: none;
+        font: inherit;
+        font-size: .79rem;
+        font-weight: 600;
+        text-align: start;
+        cursor: pointer;
+      }
+      .popover-item:hover { background: var(--smp-surface-soft); }
+      .popover-danger { color: var(--smp-danger); }
+      .popover-danger:hover { background: var(--smp-danger-soft); }
+      .tabular { font-variant-numeric: tabular-nums; }
 
       /* ── Zone 3: Workspace Canvas ────────────────────────────────────────── */
-      .content { flex: 1; width: 100%; max-width: none; margin: 0; padding: 16px 18px 28px; }
+      .content { flex: 1; width: 100%; max-width: none; margin: 0; padding: 14px 18px 28px; min-width: 0; box-sizing: border-box; }
       .mobile-backdrop { display: none; }
 
-      @media (max-width: 1220px) {
+      @media (max-width: 1400px) {
         .loc-label { display: none; }
-        .cmd-trigger { flex: 0 1 220px; min-width: 120px; }
+        .cmd-trigger { flex: 0 1 210px; min-width: 120px; }
       }
-      @media (max-width: 980px) {
-        .quick-actions { display: none; }
+      @media (max-width: 1220px) {
+        .header-prefs-desktop { display: none; }
+        .popover-prefs-mobile { display: flex; }
+        .account-name { max-width: 84px; }
+      }
+      @media (max-width: 1120px) {
+        .quick-actions-desktop { display: none; }
+        .actions-overflow-anchor { display: block; }
+        .session-pill-label { display: none; }
+        .session-pill { padding: 0 8px; }
       }
       @media (max-width: 860px) {
         .shell, .shell.collapsed { grid-template-columns: 1fr; }
+        .sidebar-toggle-btn { display: none; }
         .sidebar {
           position: fixed;
           inset-block: 0;
@@ -657,44 +932,31 @@ import { SmpCommandPaletteComponent } from '../../design-system';
         }
         .shell.mobile-open .sidebar { transform: translateX(0); }
         .mobile-backdrop { display: block; position: fixed; inset: 0; background: rgba(15, 23, 42, .35); z-index: 190; }
-        .mobile-menu {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 34px;
-          height: 34px;
-          border: 1px solid var(--smp-border);
-          border-radius: var(--smp-radius-sm);
-          background: var(--smp-surface);
-          color: var(--smp-text);
-          cursor: pointer;
-          flex: 0 0 auto;
-        }
+        .mobile-menu { display: inline-flex; }
         .topbar { padding: 0 12px; gap: 8px; }
         .cmd-trigger { flex: 0 0 auto; min-width: 0; padding: 0 9px; }
-        .cmd-trigger-label, .cmd-kbd, .location-pill { display: none; }
+        .cmd-trigger-label, .cmd-kbd, .location-pill, .account-name { display: none; }
+        .account-trigger { padding: 0 6px; }
         .content { padding: 12px 12px 24px; }
       }
 
-      /* In CSS Grid with dir="rtl", column 1 automatically renders on the right (sidebar) and column 2 on the left (main).
-         :host-context() is required under Angular's default emulated ViewEncapsulation so selectors match the document root. */
-      :host-context(html[dir="rtl"]) .shell { grid-template-columns: var(--smp-density-sidebar-width) minmax(0, 1fr); }
-      :host-context(html[dir="rtl"]) .shell.collapsed { grid-template-columns: var(--smp-density-sidebar-collapsed-width) minmax(0, 1fr); }
-      :host-context(html[dir="rtl"]) .sidebar { border-inline-end: none; border-inline-start: 1px solid var(--smp-border); }
-      :host-context(html[dir="rtl"]) .nav a::before { inset-inline-start: auto; inset-inline-end: 0; }
+      /* Logical CSS properties (border-inline-end, inset-inline-start) already mirror automatically in RTL.
+         Only physical transform/SVG-direction overrides belong here — zero double reversal. */
       :host-context(html[dir="rtl"]) .nav-copy { text-align: end; }
       :host-context(html[dir="rtl"]) .ws-back-arrow svg,
       :host-context(html[dir="rtl"]) .logout svg,
-      :host-context(html[dir="rtl"]) .collapse-btn svg { transform: scaleX(-1); }
+      :host-context(html[dir="rtl"]) .sidebar-toggle-btn svg { transform: scaleX(-1); }
+      :host-context(html[dir="rtl"]) .account-trigger { padding: 0 4px 0 8px; }
       @media (max-width: 860px) {
-        :host-context(html[dir="rtl"]) .shell, :host-context(html[dir="rtl"]) .shell.collapsed { grid-template-columns: 1fr; }
-        :host-context(html[dir="rtl"]) .sidebar { inset-inline-start: auto; inset-inline-end: 0; transform: translateX(105%); }
+        :host-context(html[dir="rtl"]) .sidebar { transform: translateX(105%); }
         :host-context(html[dir="rtl"]) .shell.mobile-open .sidebar { transform: translateX(0); }
       }
     `,
   ],
 })
 export class DesktopShellComponent implements OnInit, AfterViewInit, OnDestroy {
+  private readonly http = inject(HttpClient);
+  private readonly api = inject(ApiUrlService);
   private readonly shellLayout = inject(ShellLayoutService);
   private readonly localConfig = inject(LocalConfigService);
   private readonly auth = inject(AuthRepository);
@@ -714,6 +976,12 @@ export class DesktopShellComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('contentArea') private readonly contentArea?: ElementRef<HTMLElement>;
   private contentObserver: ResizeObserver | null = null;
   readonly commandPaletteOpen = signal(false);
+  readonly openMenu = signal<'actions' | 'notifications' | 'account' | null>(null);
+  readonly notifications = signal<ShellNotificationItem[]>([]);
+  readonly notificationsLoading = signal(false);
+  readonly unreadNotificationsCount = computed(() =>
+    this.notifications().filter((n) => !n.read).length,
+  );
   readonly currentUrl = signal(this.router.url);
   readonly trackByIndex = (i: number) => i;
   readonly trackByWorkspace = (_i: number, ws: WorkspaceDefinition) => ws.id;
@@ -775,8 +1043,10 @@ export class DesktopShellComponent implements OnInit, AfterViewInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((event) => {
       this.currentUrl.set(event.urlAfterRedirects);
+      this.closeMenus();
     });
     this.loadBusinessContext();
+    this.loadNotifications();
   }
 
   ngAfterViewInit(): void {
@@ -837,15 +1107,40 @@ export class DesktopShellComponent implements OnInit, AfterViewInit, OnDestroy {
     this.shellLayout.setMobileNavOpen(false);
   }
 
+  toggleMenu(menu: 'actions' | 'notifications' | 'account'): void {
+    const next = this.openMenu() === menu ? null : menu;
+    this.openMenu.set(next);
+    if (next === 'notifications') {
+      this.loadNotifications();
+    }
+  }
+
+  closeMenus(): void {
+    this.openMenu.set(null);
+  }
+
+  @HostListener('document:click')
+  handleDocumentClick(): void {
+    if (this.openMenu() !== null) {
+      this.openMenu.set(null);
+    }
+  }
+
   @HostListener('document:keydown', ['$event'])
   handleKeyboardShortcut(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
+      this.closeMenus();
       this.commandPaletteOpen.update((v) => !v);
       return;
     }
 
     if (event.key === 'Escape') {
+      if (this.openMenu() !== null) {
+        this.closeMenus();
+        event.preventDefault();
+        return;
+      }
       if (this.commandPaletteOpen()) {
         this.commandPaletteOpen.set(false);
         event.preventDefault();
@@ -926,6 +1221,18 @@ export class DesktopShellComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.session.role() === 'ADMIN') {
       this.userContext.updateContext({ pendingApprovals: 0 });
     }
+  }
+
+  private loadNotifications(): void {
+    this.notificationsLoading.set(true);
+    this.http
+      .get<ShellNotificationItem[] | { content?: ShellNotificationItem[] }>(this.api.url('/notifications'))
+      .pipe(catchError(() => of([] as ShellNotificationItem[])), takeUntilDestroyed(this.destroyRef))
+      .subscribe((payload) => {
+        const list = Array.isArray(payload) ? payload : (Array.isArray(payload?.content) ? payload.content : []);
+        this.notifications.set(list);
+        this.notificationsLoading.set(false);
+      });
   }
 
   private currentPath(): string {

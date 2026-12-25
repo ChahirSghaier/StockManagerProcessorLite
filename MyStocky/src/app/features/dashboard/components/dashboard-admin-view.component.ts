@@ -10,6 +10,7 @@ import { dashboardSection, listStagger } from '../../../shared/animations/dashbo
 import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
 import { DashboardLineChartComponent, DailyRevenuePoint } from './dashboard-line-chart.component';
 import { DashboardExplainerModalComponent } from './dashboard-explainer-modal.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 
 interface FinancialSummaryMetric {
   labelKey: string;
@@ -22,7 +23,7 @@ interface FinancialSummaryMetric {
   selector: 'app-dashboard-admin-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, TranslatePipe, EmptyStateComponent, SmpEnumPipe, DashboardLineChartComponent, DashboardExplainerModalComponent],
+  imports: [CommonModule, RouterLink, TranslatePipe, EmptyStateComponent, SmpEnumPipe, DashboardLineChartComponent, DashboardExplainerModalComponent, SmpButtonComponent],
   animations: [dashboardSection, listStagger],
   template: `
     <div class="dashboard-sections">
@@ -35,7 +36,7 @@ interface FinancialSummaryMetric {
               <span class="smp-pill violet">{{ 'dashboard.admin.presence_pill' | translate }}</span>
               <h3>{{ 'dashboard.admin.sessions_panel_title' | translate }}</h3>
             </div>
-            <a class="smp-action-secondary smp-action-sm" routerLink="/app/agent-sessions">{{ 'dashboard.admin.see_all' | translate }}</a>
+            <a smpButton variant="secondary" size="sm" routerLink="/app/agent-sessions">{{ 'dashboard.admin.see_all' | translate }}</a>
           </div>
           <div class="sessions-kpi-grid" [class.four-col]="!priorities.length">
             <a class="mini-kpi" routerLink="/app/agent-sessions">
@@ -120,7 +121,7 @@ interface FinancialSummaryMetric {
               <h3>{{ 'dashboard.admin.finance_situation_title' | translate }}</h3>
               <p>{{ 'dashboard.admin.finance_period_note' | translate }}</p>
             </div>
-            <a class="smp-action-secondary smp-action-sm" routerLink="/app/reports">{{ 'dashboard.actions.reports' | translate }}</a>
+            <a smpButton variant="secondary" size="sm" routerLink="/app/reports">{{ 'dashboard.actions.reports' | translate }}</a>
           </div>
           <div class="finance-grid">
             <a class="finance-metric drilldown tone-border-success" routerLink="/app/invoices/history" [queryParams]="{ status: 'PAYEE' }">
@@ -174,7 +175,7 @@ interface FinancialSummaryMetric {
               <span class="smp-pill success">{{ 'dashboard.admin.top5_pill' | translate }}</span>
               <h3>{{ 'dashboard.admin.top5_title' | translate }}</h3>
             </div>
-            <a class="smp-action-secondary smp-action-sm" routerLink="/app/products">{{ 'dashboard.admin.view_all' | translate }}</a>
+            <a smpButton variant="secondary" size="sm" routerLink="/app/products">{{ 'dashboard.admin.view_all' | translate }}</a>
           </div>
           <div class="top5-bar-list" *ngIf="topProducts.length; else emptyTop5">
             <div *ngFor="let product of topProducts; let i = index; trackBy: trackByIndex" class="top5-bar-item">
@@ -200,7 +201,7 @@ interface FinancialSummaryMetric {
               <span class="smp-pill success">{{ 'dashboard.admin.stock_chart_pill' | translate }}</span>
               <h3>{{ 'dashboard.admin.stock_chart_title' | translate }}</h3>
             </div>
-            <a class="smp-action-secondary smp-action-sm" routerLink="/app/stock/dashboard">{{ 'dashboard.admin.view_stock' | translate }}</a>
+            <a smpButton variant="secondary" size="sm" routerLink="/app/stock/dashboard">{{ 'dashboard.admin.view_stock' | translate }}</a>
           </div>
           <div class="premium-bar-list" *ngIf="stockBars.length; else emptyStockChart">
             <a *ngFor="let item of stockBars; trackBy: trackByIndex" [routerLink]="item.route" [queryParams]="item.queryParams" class="premium-bar-item">
@@ -227,7 +228,7 @@ interface FinancialSummaryMetric {
               <h3>{{ 'dashboard.admin.alerts_title' | translate }}</h3>
               <p>{{ 'dashboard.admin.alerts_desc' | translate }}</p>
             </div>
-            <a class="smp-action-secondary smp-action-sm" routerLink="/app/stock/dashboard">{{ 'dashboard.admin.view_stock' | translate }}</a>
+            <a smpButton variant="secondary" size="sm" routerLink="/app/stock/dashboard">{{ 'dashboard.admin.view_stock' | translate }}</a>
           </div>
           <div class="alerts-table-wrapper">
             <table class="alerts-table">
@@ -262,8 +263,8 @@ interface FinancialSummaryMetric {
           </div>
           <div class="head-links">
             <small>{{ activities.length }} {{ 'dashboard.admin.activity_events' | translate }}</small>
-            <a class="smp-action-secondary smp-action-sm" routerLink="/app/activity">{{ 'welcome_bar.see_all_activity' | translate }}</a>
-            <a class="smp-action-secondary smp-action-sm" routerLink="/app/audit">{{ 'welcome_bar.open_audit' | translate }}</a>
+            <a smpButton variant="secondary" size="sm" routerLink="/app/activity">{{ 'welcome_bar.see_all_activity' | translate }}</a>
+            <a smpButton variant="secondary" size="sm" routerLink="/app/audit">{{ 'welcome_bar.open_audit' | translate }}</a>
           </div>
         </div>
         <div class="smp-activity-list" *ngIf="activities.length; else emptyActivity">

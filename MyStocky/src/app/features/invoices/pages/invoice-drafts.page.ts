@@ -15,21 +15,22 @@ import { BusinessSearchToolbarComponent } from '../../../shared/business-search/
 import { AuthSessionService } from '../../../core/services/auth-session.service';
 import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 import { ToastService } from '../../../core/services/toast.service';
 
 @Component({
   selector: 'app-invoice-drafts-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, PageHeaderComponent, BusinessSearchToolbarComponent, EmptyStateComponent, ErrorStateComponent, SkeletonListComponent, ConfirmModalComponent, TranslatePipe, SmpEnumPipe, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, PageHeaderComponent, BusinessSearchToolbarComponent, EmptyStateComponent, ErrorStateComponent, SkeletonListComponent, ConfirmModalComponent, TranslatePipe, SmpEnumPipe, StatusBadgeComponent, SmpButtonComponent],
   template: `
     <app-page-header
       [eyebrow]="'invoices.drafts.eyebrow' | translate"
       [title]="'invoices.drafts.title' | translate"
       [description]="'invoices.drafts.desc' | translate"
     >
-      <a class="smp-action-primary" routerLink="/app/invoices/sale">{{ 'invoices.drafts.new_sale' | translate }}</a>
-      <a class="smp-action-secondary" routerLink="/app/invoices/history">{{ 'invoices.drafts.history' | translate }}</a>
+      <a smpButton variant="primary" routerLink="/app/invoices/sale">{{ 'invoices.drafts.new_sale' | translate }}</a>
+      <a smpButton variant="secondary" routerLink="/app/invoices/history">{{ 'invoices.drafts.history' | translate }}</a>
     </app-page-header>
 
     <div class="smp-card" *ngIf="facade.error() as err">
@@ -69,9 +70,9 @@ import { ToastService } from '../../../core/services/toast.service';
             <small *ngIf="(invoice.remiseGlobale ?? 0) > 0">{{ 'invoices.detail_page.net_to_collect' | translate }}: {{ money(invoice.netAEncaisser) }}</small>
           </div>
           <div class="actions-cell">
-            <a class="smp-action-primary" *ngIf="isAdmin() && (!invoice.rawStatus || invoice.rawStatus === 'EN_ATTENTE')" [routerLink]="['/app/invoices/sale/cart']" [queryParams]="{ invoiceId: invoice.id }">{{ 'invoices.drafts.resume_btn' | translate }}</a>
-            <a class="smp-action-secondary" [routerLink]="['/app/invoices/sale', invoice.id]">{{ 'invoices.drafts.view_btn' | translate }}</a>
-            <button class="smp-action-danger" type="button" *ngIf="!invoice.rawStatus || invoice.rawStatus === 'EN_ATTENTE'" (click)="promptDelete(invoice)">{{ 'invoices.drafts.delete_btn' | translate }}</button>
+            <a smpButton variant="primary" size="sm" *ngIf="isAdmin() && (!invoice.rawStatus || invoice.rawStatus === 'EN_ATTENTE')" [routerLink]="['/app/invoices/sale/cart']" [queryParams]="{ invoiceId: invoice.id }">{{ 'invoices.drafts.resume_btn' | translate }}</a>
+            <a smpButton variant="secondary" size="sm" [routerLink]="['/app/invoices/sale', invoice.id]">{{ 'invoices.drafts.view_btn' | translate }}</a>
+            <button smpButton variant="danger" size="sm" type="button" *ngIf="!invoice.rawStatus || invoice.rawStatus === 'EN_ATTENTE'" (click)="promptDelete(invoice)">{{ 'invoices.drafts.delete_btn' | translate }}</button>
           </div>
         </div>
       </div>

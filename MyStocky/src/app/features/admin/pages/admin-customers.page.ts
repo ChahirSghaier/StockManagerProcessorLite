@@ -8,14 +8,13 @@ import { finalize } from 'rxjs';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { SmpDetailPanelComponent } from '../../../design-system';
-import { BusinessSearchToolbarComponent } from '../../../shared/business-search/business-search-toolbar.component';
 import { isValidTaxId, normalizeTaxId, taxIdErrorKey } from '../../../shared/business-validation/tax-id.rules';
 import { ConfirmModalComponent } from '../../../shared/ui/confirm-modal.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/ui/error-state.component';
-import { KpiCardComponent } from '../../../shared/ui/kpi-card.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 import { InvoiceRepository } from '../../invoices/data/invoice.repository';
 import { InvoiceSummary } from '../../invoices/models/invoice.model';
 import { CustomerFacadeService } from '../services/customer-facade.service';
@@ -24,6 +23,7 @@ import { Customer, CustomerInsights } from '../services/customer.models';
 import { CustomerRepository } from '../services/customer.repository';
 
 const SEGMENTS = ['VIP', 'GOLD', 'SILVER', 'BRONZE', 'WHOLESALE', 'REGULAR'] as const;
+type CustomerTab = 'overview' | 'invoices' | 'documents';
 
 @Component({
   selector: 'app-admin-customers-page',
@@ -34,209 +34,292 @@ const SEGMENTS = ['VIP', 'GOLD', 'SILVER', 'BRONZE', 'WHOLESALE', 'REGULAR'] as 
     FormsModule,
     RouterLink,
     PageHeaderComponent,
-    BusinessSearchToolbarComponent,
-    KpiCardComponent,
     SkeletonListComponent,
     EmptyStateComponent,
     ErrorStateComponent,
     ConfirmModalComponent,
     SmpDetailPanelComponent,
+    SmpButtonComponent,
     TranslatePipe,
     DecimalPipe,
   ],
   template: `
-    <app-page-header
-      [eyebrow]="'admin.customers.eyebrow' | translate"
-      [title]="'admin.customers.title' | translate"
-      [description]="'admin.customers.description' | translate"
-    >
-      <div class="header-actions">
-        <a class="smp-action-secondary" routerLink="/app/invoices/sale">
-          {{ 'commercial.customers.new_sale_btn' | translate }}
-        </a>
-        <a class="smp-action-secondary" routerLink="/app/admin/crm-dashboard">
-          {{ 'admin.customers.analytics_btn' | translate }}
-        </a>
-        <button class="smp-action-primary" type="button" (click)="startNew()" [disabled]="editing()">
-          {{ 'admin.customers.add_btn' | translate }}
-        </button>
-      </div>
-    </app-page-header>
-
-    <app-error-state
-      *ngIf="facade.error() as err"
-      [title]="'admin.customers.error_title' | translate"
-      [description]="err"
-      [retryLabel]="'admin.customers.retry_btn' | translate"
-      (retry)="load()"
-    />
-
-    <ng-container *ngIf="!facade.error()">
-      <app-business-search-toolbar
-        *ngIf="!editing()"
-        [searchTerm]="searchTerm()"
-        [totalElements]="facade.totalElements()"
-        [totalPages]="facade.totalPages()"
-        [page]="facade.page()"
-        [pageSize]="facade.pageSize()"
-        (searchChange)="onSearch($event)"
-        (pageChange)="changePage($event)"
-      />
-
-      <section class="insights-section smp-card" *ngIf="editing()?.id && insights() as i">
-        <h3>{{ 'admin.customers.insights_title' | translate }}</h3>
-        <div class="insights-kpi-row">
-          <app-kpi-card [label]="'admin.customers.insights_invoices' | translate" value="{{ i.totalInvoices }}" hint="" tone="primary" />
-          <app-kpi-card [label]="'admin.customers.insights_revenue' | translate" value="{{ currencySvc.formatInCurrency(i.totalRevenue, i.currencyCode) }}" hint="" tone="success" />
-          <app-kpi-card [label]="'admin.customers.insights_basket' | translate" value="{{ currencySvc.formatInCurrency(i.averageBasket, i.currencyCode) }}" hint="" tone="primary" />
-          <app-kpi-card [label]="'admin.customers.insights_frequency' | translate" value="{{ i.purchaseFrequencyPerMonth | number:'1.1-1' }}" hint="/mois" tone="violet" />
-        </div>
-        <div class="segment-badge-row" *ngIf="i.computedSegment as seg">
-          <strong>{{ 'admin.customers.insights_segment_title' | translate }}:</strong>
-          <span class="segment-badge" [class]="'seg-' + seg.label.toLowerCase()">
-            {{ 'admin.customers.segment_' + seg.label | translate }}
-            <span class="conf-dot" [class]="'conf-' + seg.confidence.toLowerCase()" [title]="'Confidence: ' + seg.confidence"></span>
-          </span>
-          <span class="segment-summary" *ngIf="seg.summary">{{ seg.summary }}</span>
-        </div>
-        <div class="insights-dates">
-          <span *ngIf="i.firstPurchaseDate"><strong>{{ 'admin.customers.insights_first' | translate }}:</strong> {{ i.firstPurchaseDate | date:'dd/MM/yyyy' }}</span>
-          <span *ngIf="i.lastPurchaseDate"><strong>{{ 'admin.customers.insights_last' | translate }}:</strong> {{ i.lastPurchaseDate | date:'dd/MM/yyyy' }}</span>
-        </div>
-        <div *ngIf="i.topProducts.length > 0" class="insights-products">
-          <h4>{{ 'admin.customers.insights_top_products' | translate }}</h4>
-          <div *ngFor="let p of i.topProducts" class="product-row">
-            <span class="product-name">{{ p.productName }}</span>
-            <span class="product-stats">{{ p.count }}x &middot; {{ currencySvc.formatInCurrency(p.totalAmount, insights()?.currencyCode) }}</span>
-          </div>
-        </div>
-        <app-skeleton-list *ngIf="insightsLoading()" />
-      </section>
-
-      <section class="customer-form smp-card" *ngIf="editing() as edit">
-        <h3>{{ edit.id ? ('admin.customers.edit_title' | translate) : ('admin.customers.new_title' | translate) }}</h3>
-
-        <div class="form-section">
-          <span class="form-section-label">{{ 'admin.customers.section_required' | translate }}</span>
-          <div class="form-grid">
-            <label class="field-required"><span>{{ 'admin.customers.fullName' | translate }} *</span>
-              <input type="text" [(ngModel)]="edit.fullName" name="fullName" required
-                [attr.aria-invalid]="!edit.fullName?.trim()" autocomplete="name" /></label>
-            <label class="tax-id-field field-required"><span>{{ 'admin.customers.tax_id' | translate }} *</span>
-              <input type="text" [(ngModel)]="edit.code" name="code" [attr.maxlength]="32"
-                [class.input-valid]="taxIdValid(edit.code)"
-                [class.input-invalid]="edit.code !== undefined && edit.code !== '' && !taxIdValid(edit.code)"
-                [attr.aria-invalid]="edit.code !== undefined && edit.code !== '' && !taxIdValid(edit.code)"
-                [attr.aria-describedby]="'tax-id-hint tax-id-rules'"
-                placeholder="1234567A" autocomplete="off" />
-              <small class="field-hint" id="tax-id-hint">{{ 'admin.customers.tax_id_hint' | translate }}</small>
-              <small class="field-format" id="tax-id-rules">{{ 'admin.customers.tax_id_format' | translate }}</small>
-              <small class="field-error" *ngIf="edit.code !== undefined && edit.code !== '' && !taxIdValid(edit.code)" role="alert">{{ taxIdError(edit.code) | translate }}</small>
-              <small class="field-success" *ngIf="taxIdValid(edit.code)">{{ 'admin.customers.tax_id_valid' | translate }}</small>
-              <small class="field-normalized" *ngIf="edit.code && needsNormalization(edit.code)">
-                {{ 'admin.customers.tax_id_will_normalize' | translate }}: <strong>{{ normalizeTaxId(edit.code) }}</strong>
-              </small>
-              <small class="field-warning" *ngIf="edit.id && originalTaxId() && edit.code && edit.code.trim().toUpperCase() !== originalTaxId()">
-                {{ 'admin.customers.tax_id_changed' | translate }}
-              </small>
-            </label>
-          </div>
-        </div>
-
-        <div class="form-section">
-          <span class="form-section-label">{{ 'admin.customers.section_contact' | translate }}</span>
-          <div class="form-grid form-grid-2">
-            <label><span>{{ 'admin.customers.phone' | translate }}</span>
-              <input type="tel" [(ngModel)]="edit.phone" name="phone" autocomplete="tel" /></label>
-            <label><span>{{ 'admin.customers.email' | translate }}</span>
-              <input type="email" [(ngModel)]="edit.email" name="email" autocomplete="email" /></label>
-          </div>
-        </div>
-
-        <div class="form-section">
-          <span class="form-section-label">{{ 'admin.customers.section_commercial' | translate }}</span>
-          <div class="form-grid form-grid-2">
-            <label><span>{{ 'admin.customers.segment' | translate }}</span>
-              <select [(ngModel)]="edit.segment" name="segment">
-                <option value="">{{ 'admin.customers.none' | translate }}</option>
-                <option *ngFor="let s of SEGMENTS" [value]="s">{{ s }}</option>
-              </select></label>
-            <label><span>{{ 'admin.customers.loyalty' | translate }}</span>
-              <select [(ngModel)]="edit.loyaltyLevel" name="loyalty">
-                <option value="">{{ 'admin.customers.none' | translate }}</option>
-                <option value="LOYALTY_GOLD">GOLD</option>
-                <option value="LOYALTY_SILVER">SILVER</option>
-                <option value="LOYALTY_BRONZE">BRONZE</option>
-              </select></label>
-          </div>
-          <label class="checkbox-label"><span>{{ 'admin.customers.active' | translate }}</span>
-            <input type="checkbox" [(ngModel)]="edit.active" name="active" /></label>
-        </div>
-
-        <div class="form-actions">
-          <button class="smp-action-secondary" type="button" (click)="promptCancelEdit()">{{ 'admin.customers.cancel' | translate }}</button>
-          <button class="smp-action-primary" type="button" (click)="save()" [disabled]="saving() || !canSave(edit)">
-            <span *ngIf="!saving() && canSave(edit)">✓ </span>{{ saving() ? ('admin.customers.saving' | translate) : ('admin.customers.save_btn' | translate) }}
+    <div class="partner-page">
+      <app-page-header
+        [eyebrow]="'admin.customers.eyebrow' | translate"
+        [title]="'admin.customers.title' | translate"
+        [description]="'admin.customers.description' | translate"
+      >
+        <div class="header-actions">
+          <a smpButton variant="secondary" routerLink="/app/invoices/sale">
+            {{ 'commercial.customers.new_sale_btn' | translate }}
+          </a>
+          <a smpButton variant="secondary" routerLink="/app/admin/crm-dashboard">
+            {{ 'admin.customers.analytics_btn' | translate }}
+          </a>
+          <button smpButton variant="primary" type="button" (click)="startNew()" [disabled]="editing()">
+            <svg class="action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+            {{ 'admin.customers.add_btn' | translate }}
           </button>
         </div>
-      </section>
+      </app-page-header>
 
-      <section class="customer-list smp-card" *ngIf="!editing()">
-        <app-skeleton-list *ngIf="facade.loading()" variant="table-row" [rows]="6" />
-        <app-empty-state *ngIf="!facade.loading() && facade.customers().length === 0"
-          icon="user" [title]="'admin.customers.empty_title' | translate"
-          [description]="'admin.customers.empty_desc' | translate" />
+      <app-error-state
+        *ngIf="facade.error() as err"
+        [title]="'admin.customers.error_title' | translate"
+        [description]="err"
+        [retryLabel]="'admin.customers.retry_btn' | translate"
+        (retry)="load()"
+      />
 
-        <div class="customer-row head" *ngIf="!facade.loading() && facade.customers().length > 0">
-          <span>{{ 'admin.customers.fullName' | translate }}</span>
-          <span>{{ 'admin.customers.phone' | translate }}</span>
-          <span>{{ 'admin.customers.segment' | translate }}</span>
-          <span></span>
-        </div>
+      <ng-container *ngIf="!facade.error()">
+        <!-- LIST VIEW (KPIs + UNIFIED FILTER BAR + MASTER-DETAIL TABLE) -->
+        <ng-container *ngIf="!editing()">
+          <section class="kpi-strip" [attr.aria-label]="'admin.customers.title' | translate">
+            <article class="kpi-tile tone-primary">
+              <span class="kpi-label">{{ 'commercial.customers.kpi_total' | translate }}</span>
+              <strong class="kpi-value">{{ facade.totalElements() }}</strong>
+            </article>
+            <article class="kpi-tile tone-success">
+              <span class="kpi-label">{{ 'commercial.customers.kpi_active_page' | translate }}</span>
+              <strong class="kpi-value">{{ activeCount() }}</strong>
+            </article>
+            <article class="kpi-tile tone-warning">
+              <span class="kpi-label">{{ 'commercial.customers.kpi_inactive_page' | translate }}</span>
+              <strong class="kpi-value">{{ inactiveCount() }}</strong>
+            </article>
+            <article class="kpi-tile tone-violet">
+              <span class="kpi-label">{{ 'commercial.customers.kpi_segmented_page' | translate }}</span>
+              <strong class="kpi-value">{{ segmentedCount() }}</strong>
+            </article>
+          </section>
 
-        <div
-          *ngFor="let c of facade.customers(); trackBy: trackById"
-          class="customer-row clickable"
-          role="button"
-          tabindex="0"
-          [class.inactive]="!c.active"
-          [class.selected]="selectedCustomer()?.id === c.id"
-          [attr.aria-selected]="selectedCustomer()?.id === c.id"
-          (click)="openPanel(c)"
-          (keydown.enter)="openPanel(c)"
-          (keydown.space)="$event.preventDefault(); openPanel(c)"
-        >
-          <div class="customer-info">
-            <strong>{{ c.fullName }}</strong>
-            <span class="customer-meta mono">
-              {{ c.code }}
-              <ng-container *ngIf="c.email"> &middot; {{ c.email }}</ng-container>
-            </span>
+          <section class="toolbar-card smp-card">
+            <div class="toolbar-intro">
+              <strong class="filter-count">{{ filteredCustomers().length }} <span>{{ 'commercial.customers.results_label' | translate }}</span></strong>
+              <button
+                *ngIf="hasActiveFilters()"
+                type="button"
+                class="reset-link"
+                (click)="resetFilters()"
+              >
+                {{ 'commercial.common.reset_filters' | translate }}
+              </button>
+            </div>
+            <div class="filter-bar">
+              <label class="search-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input
+                  type="search"
+                  [ngModel]="searchTerm()"
+                  (ngModelChange)="onSearch($event)"
+                  [placeholder]="'admin.customers.search_placeholder' | translate"
+                  [attr.aria-label]="'admin.customers.search_placeholder' | translate"
+                />
+              </label>
+
+              <select
+                class="filter-select"
+                [ngModel]="segmentFilter()"
+                (ngModelChange)="segmentFilter.set($event)"
+                [attr.aria-label]="'admin.customers.segment' | translate"
+              >
+                <option value="">{{ 'admin.customers.all_segments' | translate }}</option>
+                <option *ngFor="let s of SEGMENTS" [value]="s">{{ s }}</option>
+              </select>
+
+              <div class="filter-group" role="group" [attr.aria-label]="'commercial.common.status_filter' | translate">
+                <button type="button" class="filter-chip" [class.active]="statusFilter() === 'all'" [attr.aria-pressed]="statusFilter() === 'all'" (click)="statusFilter.set('all')">
+                  {{ 'commercial.common.filter_all' | translate }}
+                </button>
+                <button type="button" class="filter-chip" [class.active]="statusFilter() === 'active'" [attr.aria-pressed]="statusFilter() === 'active'" (click)="statusFilter.set('active')">
+                  {{ 'commercial.common.filter_active' | translate }}
+                </button>
+                <button type="button" class="filter-chip" [class.active]="statusFilter() === 'inactive'" [attr.aria-pressed]="statusFilter() === 'inactive'" (click)="statusFilter.set('inactive')">
+                  {{ 'commercial.common.filter_inactive' | translate }}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="table-card smp-card">
+            <app-skeleton-list *ngIf="facade.loading()" variant="table-row" [rows]="6" />
+            <app-empty-state
+              *ngIf="!facade.loading() && filteredCustomers().length === 0"
+              icon="user"
+              [title]="'admin.customers.empty_title' | translate"
+              [description]="'admin.customers.empty_desc' | translate"
+            >
+              <button *ngIf="hasActiveFilters()" smpButton variant="secondary" type="button" (click)="resetFilters()">
+                {{ 'commercial.common.reset_filters' | translate }}
+              </button>
+              <button *ngIf="!hasActiveFilters()" smpButton variant="primary" type="button" (click)="startNew()">
+                {{ 'admin.customers.add_btn' | translate }}
+              </button>
+            </app-empty-state>
+
+            <div class="data-table" *ngIf="!facade.loading() && filteredCustomers().length > 0">
+              <div class="table-row head">
+                <span>{{ 'admin.customers.fullName' | translate }}</span>
+                <span>{{ 'admin.customers.tax_id' | translate }}</span>
+                <span>{{ 'admin.customers.phone' | translate }}</span>
+                <span>{{ 'admin.customers.segment' | translate }}</span>
+                <span>{{ 'commercial.common.col_status' | translate }}</span>
+                <span></span>
+              </div>
+
+              <div
+                *ngFor="let c of filteredCustomers(); trackBy: trackById"
+                class="table-row clickable"
+                role="button"
+                tabindex="0"
+                [class.inactive]="!c.active"
+                [class.selected]="selectedCustomer()?.id === c.id"
+                [attr.aria-selected]="selectedCustomer()?.id === c.id"
+                (click)="openPanel(c)"
+                (keydown.enter)="openPanel(c)"
+                (keydown.space)="$event.preventDefault(); openPanel(c)"
+              >
+                <span class="cell-primary">
+                  <strong>{{ c.fullName }}</strong>
+                  <small>{{ c.email || '—' }}</small>
+                </span>
+                <span class="cell-mono"><small class="mobile-label">{{ 'admin.customers.tax_id' | translate }}</small>{{ c.code || '—' }}</span>
+                <span class="cell-mono"><small class="mobile-label">{{ 'admin.customers.phone' | translate }}</small>{{ c.phone || '—' }}</span>
+                <span class="cell-tags">
+                  <span *ngIf="c.segment" class="tag neutral">{{ c.segment }}</span>
+                  <span *ngIf="c.loyaltyLevel" class="tag primary">{{ c.loyaltyLevel }}</span>
+                  <span *ngIf="!c.segment && !c.loyaltyLevel" class="muted-dash">—</span>
+                </span>
+                <span class="cell-status">
+                  <span class="status-pill" [class.active]="c.active" [class.inactive]="!c.active">
+                    {{ c.active ? ('admin.customers.active' | translate) : ('admin.customers.inactive_tag' | translate) }}
+                  </span>
+                </span>
+                <div class="row-actions" (click)="$event.stopPropagation()">
+                  <button smpButton variant="ghost" size="sm" type="button" (click)="openPanel(c)">{{ 'commercial.customers.open_panel' | translate }}</button>
+                  <a smpButton variant="link" size="sm" routerLink="/app/invoices/sale" [queryParams]="{ customerId: c.id }">{{ 'commercial.customers.quick_sale_short' | translate }}</a>
+                  <button smpButton variant="ghost" size="sm" type="button" (click)="editCustomer(c)">{{ 'admin.customers.edit' | translate }}</button>
+                  <button smpButton variant="danger" size="sm" type="button" (click)="confirmDelete(c)">{{ 'admin.customers.delete' | translate }}</button>
+                </div>
+              </div>
+            </div>
+
+            <footer class="pagination" *ngIf="facade.totalPages() > 1">
+              <button type="button" smpButton variant="ghost" size="sm" (click)="changePage(facade.page() - 1)" [disabled]="facade.page() === 0">
+                {{ 'admin.suppliers.prev' | translate }}
+              </button>
+              <span class="page-info">{{ facade.page() + 1 }} / {{ facade.totalPages() }} · {{ facade.totalElements() }} {{ 'commercial.customers.results_label' | translate }}</span>
+              <button type="button" smpButton variant="ghost" size="sm" (click)="changePage(facade.page() + 1)" [disabled]="facade.page() + 1 >= facade.totalPages()">
+                {{ 'admin.suppliers.next' | translate }}
+              </button>
+            </footer>
+          </section>
+        </ng-container>
+
+        <!-- DEDICATED STRUCTURED FORM VIEW -->
+        <section class="form-card smp-card" *ngIf="editing() as edit">
+          <div class="form-heading">
+            <span class="form-heading-mark" aria-hidden="true">{{ edit.id ? '↗' : '+' }}</span>
+            <div>
+              <span class="form-kicker">{{ 'admin.customers.eyebrow' | translate }}</span>
+              <h3>{{ edit.id ? ('admin.customers.edit_title' | translate) : ('admin.customers.new_title' | translate) }}</h3>
+            </div>
+            <button type="button" smpButton variant="ghost" size="sm" class="form-back-btn" (click)="promptCancelEdit()">
+              ← {{ 'commercial.common.back_to_list' | translate }}
+            </button>
           </div>
-          <span class="customer-phone mono">{{ c.phone || '—' }}</span>
-          <div class="customer-tags">
-            <span *ngIf="c.segment" class="tag neutral">{{ c.segment }}</span>
-            <span *ngIf="c.loyaltyLevel" class="tag primary">{{ c.loyaltyLevel }}</span>
-            <span *ngIf="!c.active" class="inactive-tag">{{ 'admin.customers.inactive_tag' | translate }}</span>
-            <span *ngIf="!c.segment && !c.loyaltyLevel && c.active" class="muted-dash">—</span>
-          </div>
-          <div class="customer-actions" (click)="$event.stopPropagation()">
-            <button class="smp-action-ghost sm" type="button" (click)="openPanel(c)">{{ 'commercial.customers.open_panel' | translate }}</button>
-            <button class="smp-action-ghost sm" type="button" (click)="editCustomer(c)" [disabled]="editing()">{{ 'admin.customers.edit' | translate }}</button>
-            <button class="smp-action-ghost sm danger" type="button" (click)="confirmDelete(c)" [disabled]="editing()">{{ 'admin.customers.delete' | translate }}</button>
-          </div>
-        </div>
-      </section>
-    </ng-container>
 
-    <!-- CONTEXTUAL CUSTOMER DETAIL PANEL -->
+          <div class="form-section">
+            <span class="form-section-label">{{ 'admin.customers.section_required' | translate }}</span>
+            <div class="form-grid form-grid-2">
+              <label class="field-required">
+                <span>{{ 'admin.customers.fullName' | translate }} *</span>
+                <input type="text" [(ngModel)]="edit.fullName" name="fullName" required
+                  [attr.aria-invalid]="!edit.fullName?.trim()" autocomplete="name" />
+              </label>
+              <label class="field-required">
+                <span>{{ 'admin.customers.tax_id' | translate }} *</span>
+                <input type="text" [(ngModel)]="edit.code" name="code" [attr.maxlength]="32"
+                  [class.input-valid]="taxIdValid(edit.code)"
+                  [class.input-invalid]="edit.code !== undefined && edit.code !== '' && !taxIdValid(edit.code)"
+                  [attr.aria-invalid]="edit.code !== undefined && edit.code !== '' && !taxIdValid(edit.code)"
+                  [attr.aria-describedby]="'tax-id-hint tax-id-rules'"
+                  placeholder="1234567A" autocomplete="off" />
+                <small class="field-hint" id="tax-id-hint">{{ 'admin.customers.tax_id_hint' | translate }}</small>
+                <small class="field-format" id="tax-id-rules">{{ 'admin.customers.tax_id_format' | translate }}</small>
+                <small class="field-error" *ngIf="edit.code !== undefined && edit.code !== '' && !taxIdValid(edit.code)" role="alert">{{ taxIdError(edit.code) | translate }}</small>
+                <small class="field-success" *ngIf="taxIdValid(edit.code)">{{ 'admin.customers.tax_id_valid' | translate }}</small>
+                <small class="field-normalized" *ngIf="edit.code && needsNormalization(edit.code)">
+                  {{ 'admin.customers.tax_id_will_normalize' | translate }}: <strong>{{ normalizeTaxId(edit.code) }}</strong>
+                </small>
+                <small class="field-warning" *ngIf="edit.id && originalTaxId() && edit.code && edit.code.trim().toUpperCase() !== originalTaxId()">
+                  {{ 'admin.customers.tax_id_changed' | translate }}
+                </small>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <span class="form-section-label">{{ 'admin.customers.section_contact' | translate }}</span>
+            <div class="form-grid form-grid-2">
+              <label>
+                <span>{{ 'admin.customers.phone' | translate }}</span>
+                <input type="tel" [(ngModel)]="edit.phone" name="phone" autocomplete="tel" />
+              </label>
+              <label>
+                <span>{{ 'admin.customers.email' | translate }}</span>
+                <input type="email" [(ngModel)]="edit.email" name="email" autocomplete="email" />
+              </label>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <span class="form-section-label">{{ 'admin.customers.section_commercial' | translate }}</span>
+            <div class="form-grid form-grid-2">
+              <label>
+                <span>{{ 'admin.customers.segment' | translate }}</span>
+                <select [(ngModel)]="edit.segment" name="segment">
+                  <option value="">{{ 'admin.customers.none' | translate }}</option>
+                  <option *ngFor="let s of SEGMENTS" [value]="s">{{ s }}</option>
+                </select>
+              </label>
+              <label>
+                <span>{{ 'admin.customers.loyalty' | translate }}</span>
+                <select [(ngModel)]="edit.loyaltyLevel" name="loyalty">
+                  <option value="">{{ 'admin.customers.none' | translate }}</option>
+                  <option value="LOYALTY_GOLD">GOLD</option>
+                  <option value="LOYALTY_SILVER">SILVER</option>
+                  <option value="LOYALTY_BRONZE">BRONZE</option>
+                </select>
+              </label>
+            </div>
+            <label class="checkbox-label">
+              <input type="checkbox" [(ngModel)]="edit.active" name="active" />
+              <span>{{ 'admin.customers.active' | translate }}</span>
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button smpButton variant="secondary" type="button" (click)="promptCancelEdit()">{{ 'admin.customers.cancel' | translate }}</button>
+            <button smpButton variant="primary" type="button" (click)="save()" [loading]="saving()" [disabled]="!canSave(edit)">
+              <span *ngIf="!saving() && canSave(edit)">✓ </span>{{ saving() ? ('admin.customers.saving' | translate) : ('admin.customers.save_btn' | translate) }}
+            </button>
+          </div>
+        </section>
+      </ng-container>
+    </div>
+
+    <!-- CONTEXTUAL TABBED CUSTOMER FICHE -->
     <app-smp-detail-panel
       [open]="!!selectedCustomer()"
       [eyebrow]="'commercial.customers.panel_eyebrow' | translate"
       [title]="selectedCustomer()?.fullName ?? ''"
       [subtitle]="selectedCustomer()?.code ?? ''"
       [closeLabel]="'workspaces.shell.close_panel' | translate"
-      width="580px"
+      width="600px"
       (close)="closePanel()"
     >
       <ng-container *ngIf="selectedCustomer() as c">
@@ -244,121 +327,187 @@ const SEGMENTS = ['VIP', 'GOLD', 'SILVER', 'BRONZE', 'WHOLESALE', 'REGULAR'] as 
           {{ c.active ? ('admin.customers.active' | translate) : ('admin.customers.inactive_tag' | translate) }}
         </span>
 
-        <!-- Contact & commercial identity -->
-        <section class="panel-card">
-          <header class="panel-card-head">
-            <h3>{{ 'commercial.customers.identity_title' | translate }}</h3>
-          </header>
-          <dl class="panel-meta">
-            <div>
-              <dt>{{ 'admin.customers.tax_id' | translate }}</dt>
-              <dd class="mono">{{ c.code || '—' }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'admin.customers.phone' | translate }}</dt>
-              <dd class="mono">{{ c.phone || '—' }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'admin.customers.email' | translate }}</dt>
-              <dd>{{ c.email || '—' }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'admin.customers.segment' | translate }}</dt>
-              <dd>{{ c.segment || '—' }}<ng-container *ngIf="c.loyaltyLevel"> · {{ c.loyaltyLevel }}</ng-container></dd>
-            </div>
-          </dl>
-        </section>
+        <!-- Tabs -->
+        <nav class="panel-tabs" role="tablist">
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'overview'" [attr.aria-selected]="activeTab() === 'overview'" (click)="activeTab.set('overview')">
+            {{ 'commercial.customers.tab_overview' | translate }}
+          </button>
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'invoices'" [attr.aria-selected]="activeTab() === 'invoices'" (click)="activeTab.set('invoices')">
+            {{ 'commercial.customers.tab_invoices' | translate }} ({{ panelInvoices().length }})
+          </button>
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'documents'" [attr.aria-selected]="activeTab() === 'documents'" (click)="activeTab.set('documents')">
+            {{ 'commercial.customers.tab_documents' | translate }} ({{ documentInvoices().length }})
+          </button>
+        </nav>
 
-        <!-- Real insights KPIs when available from API -->
-        <section class="panel-kpi-grid" *ngIf="!panelInsightsLoading() && panelInsights() as ins">
-          <article class="panel-kpi">
-            <span>{{ 'admin.customers.insights_invoices' | translate }}</span>
-            <strong>{{ ins.totalInvoices }}</strong>
-          </article>
-          <article class="panel-kpi primary">
-            <span>{{ 'admin.customers.insights_revenue' | translate }}</span>
-            <strong>{{ currencySvc.formatInCurrency(ins.totalRevenue, ins.currencyCode) }}</strong>
-          </article>
-          <article class="panel-kpi">
-            <span>{{ 'admin.customers.insights_basket' | translate }}</span>
-            <strong>{{ ins.totalInvoices > 0 ? currencySvc.formatInCurrency(ins.averageBasket, ins.currencyCode) : '—' }}</strong>
-          </article>
-          <article class="panel-kpi" [class.warning]="panelTotalRemaining() > 0">
-            <span>{{ 'commercial.customers.total_due' | translate }}</span>
-            <strong>{{ panelInvoices().length > 0 ? currencySvc.format(panelTotalRemaining()) : '—' }}</strong>
-          </article>
-        </section>
+        <!-- TAB 1: OVERVIEW -->
+        <ng-container *ngIf="activeTab() === 'overview'">
+          <section class="panel-card">
+            <header class="panel-card-head">
+              <h3>{{ 'commercial.customers.identity_title' | translate }}</h3>
+            </header>
+            <dl class="panel-meta">
+              <div>
+                <dt>{{ 'admin.customers.tax_id' | translate }}</dt>
+                <dd class="mono">{{ c.code || '—' }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'admin.customers.phone' | translate }}</dt>
+                <dd class="mono">{{ c.phone || '—' }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'admin.customers.email' | translate }}</dt>
+                <dd>{{ c.email || '—' }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'admin.customers.segment' | translate }}</dt>
+                <dd>{{ c.segment || '—' }}<ng-container *ngIf="c.loyaltyLevel"> · {{ c.loyaltyLevel }}</ng-container></dd>
+              </div>
+            </dl>
+          </section>
 
-        <app-skeleton-list *ngIf="panelInsightsLoading()" variant="table-row" [rows]="2" />
+          <app-skeleton-list *ngIf="panelInsightsLoading()" variant="table-row" [rows]="2" />
 
-        <section class="panel-card" *ngIf="panelInsights() as ins">
-          <ng-container *ngIf="ins.computedSegment as seg">
-            <div class="segment-badge-row">
-              <strong class="panel-sub-label">{{ 'admin.customers.insights_segment_title' | translate }}:</strong>
-              <span class="segment-badge" [class]="'seg-' + seg.label.toLowerCase()">
-                {{ 'admin.customers.segment_' + seg.label | translate }}
-                <span class="conf-dot" [class]="'conf-' + seg.confidence.toLowerCase()"></span>
-              </span>
-              <span class="segment-summary" *ngIf="seg.summary">{{ seg.summary }}</span>
+          <section class="panel-kpi-grid" *ngIf="!panelInsightsLoading() && panelInsights() as ins">
+            <article class="panel-kpi">
+              <span>{{ 'admin.customers.insights_invoices' | translate }}</span>
+              <strong>{{ ins.totalInvoices }}</strong>
+            </article>
+            <article class="panel-kpi primary">
+              <span>{{ 'admin.customers.insights_revenue' | translate }}</span>
+              <strong>{{ currencySvc.formatInCurrency(ins.totalRevenue, ins.currencyCode) }}</strong>
+            </article>
+            <article class="panel-kpi">
+              <span>{{ 'admin.customers.insights_basket' | translate }}</span>
+              <strong>{{ ins.totalInvoices > 0 ? currencySvc.formatInCurrency(ins.averageBasket, ins.currencyCode) : '—' }}</strong>
+            </article>
+            <article class="panel-kpi">
+              <span>{{ 'admin.customers.insights_frequency' | translate }}</span>
+              <strong>{{ ins.purchaseFrequencyPerMonth | number:'1.1-1' }}</strong>
+            </article>
+          </section>
+
+          <section class="panel-card" *ngIf="!panelInsightsLoading() && panelInsights() as ins">
+            <ng-container *ngIf="ins.computedSegment as seg">
+              <div class="segment-badge-row">
+                <strong class="panel-sub-label">{{ 'admin.customers.insights_segment_title' | translate }}:</strong>
+                <span class="segment-badge" [class]="'seg-' + seg.label.toLowerCase()">
+                  {{ 'admin.customers.segment_' + seg.label | translate }}
+                  <span class="conf-dot" [class]="'conf-' + seg.confidence.toLowerCase()"></span>
+                </span>
+                <span class="segment-summary" *ngIf="seg.summary">{{ seg.summary }}</span>
+              </div>
+            </ng-container>
+            <div class="insights-dates" *ngIf="ins.firstPurchaseDate || ins.lastPurchaseDate">
+              <span *ngIf="ins.firstPurchaseDate"><strong>{{ 'admin.customers.insights_first' | translate }}:</strong> {{ ins.firstPurchaseDate | date:'dd/MM/yyyy' }}</span>
+              <span *ngIf="ins.lastPurchaseDate"><strong>{{ 'admin.customers.insights_last' | translate }}:</strong> {{ ins.lastPurchaseDate | date:'dd/MM/yyyy' }}</span>
             </div>
-          </ng-container>
-          <div class="insights-dates" *ngIf="ins.firstPurchaseDate || ins.lastPurchaseDate">
-            <span *ngIf="ins.firstPurchaseDate"><strong>{{ 'admin.customers.insights_first' | translate }}:</strong> {{ ins.firstPurchaseDate | date:'dd/MM/yyyy' }}</span>
-            <span *ngIf="ins.lastPurchaseDate"><strong>{{ 'admin.customers.insights_last' | translate }}:</strong> {{ ins.lastPurchaseDate | date:'dd/MM/yyyy' }}</span>
-          </div>
-          <div *ngIf="ins.topProducts?.length" class="insights-products">
-            <h4>{{ 'admin.customers.insights_top_products' | translate }}</h4>
-            <div *ngFor="let p of ins.topProducts" class="product-row">
-              <span class="product-name">{{ p.productName }}</span>
-              <span class="product-stats mono">{{ p.count }}x &middot; {{ currencySvc.formatInCurrency(p.totalAmount, ins.currencyCode) }}</span>
+            <div *ngIf="ins.topProducts?.length" class="insights-products">
+              <h4>{{ 'admin.customers.insights_top_products' | translate }}</h4>
+              <div *ngFor="let p of ins.topProducts" class="product-row">
+                <span class="product-name">{{ p.productName }}</span>
+                <span class="product-stats mono">{{ p.count }}× · {{ currencySvc.formatInCurrency(p.totalAmount, ins.currencyCode) }}</span>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <!-- Linked sales invoices & payments -->
-        <section class="panel-card">
-          <header class="panel-card-head">
-            <h3>{{ 'commercial.customers.linked_invoices_title' | translate }} ({{ panelInvoices().length }})</h3>
-            <a class="panel-inline-link" routerLink="/app/invoices/receipts">
-              {{ 'commercial.customers.view_receipts' | translate }} ↗
-            </a>
-          </header>
-
-          <app-skeleton-list *ngIf="panelInvoicesLoading()" variant="table-row" [rows]="3" />
-
-          <p class="panel-empty" *ngIf="!panelInvoicesLoading() && panelInvoices().length === 0">
-            {{ 'commercial.customers.no_invoices' | translate }}
+          <p class="panel-note" *ngIf="!panelInsightsLoading() && !panelInsights()">
+            {{ 'commercial.customers.no_insights_available' | translate }}
           </p>
+        </ng-container>
 
-          <div class="linked-list" *ngIf="!panelInvoicesLoading() && panelInvoices().length > 0">
-            <a
-              *ngFor="let inv of panelInvoices()"
-              class="linked-row"
-              [routerLink]="['/app/invoices/sale', inv.id]"
-            >
-              <div class="linked-main">
-                <strong class="mono">{{ inv.numeroFacture || inv.id }}</strong>
-                <small>
-                  {{ inv.dateFacture ? (inv.dateFacture | date:'dd/MM/yyyy') : '—' }}
-                  · {{ 'commercial.invoices.remaining_short' | translate }}: {{ currencySvc.format(inv.resteAPayer ?? 0) }}
-                </small>
-              </div>
-              <div class="linked-side">
-                <span class="inv-badge" [class]="invoiceBadgeClass(inv)">{{ inv.rawStatus || inv.paymentStatus }}</span>
-                <strong class="mono">{{ currencySvc.format(inv.totalTtc ?? 0) }}</strong>
-              </div>
-            </a>
-          </div>
-        </section>
+        <!-- TAB 2: INVOICES & REAL PAYMENTS -->
+        <ng-container *ngIf="activeTab() === 'invoices'">
+          <section class="panel-kpi-grid" *ngIf="!panelInvoicesLoading() && panelInvoices().length > 0">
+            <article class="panel-kpi success">
+              <span>{{ 'commercial.invoices.kpi_collected' | translate }}</span>
+              <strong>{{ currencySvc.format(panelTotalPaid()) }}</strong>
+            </article>
+            <article class="panel-kpi" [class.warning]="panelTotalRemaining() > 0">
+              <span>{{ 'commercial.customers.total_due' | translate }}</span>
+              <strong>{{ currencySvc.format(panelTotalRemaining()) }}</strong>
+            </article>
+          </section>
+
+          <section class="panel-card">
+            <header class="panel-card-head">
+              <h3>{{ 'commercial.customers.linked_invoices_title' | translate }}</h3>
+              <a class="panel-inline-link" routerLink="/app/invoices/sale" [queryParams]="{ customerId: c.id }">
+                {{ 'commercial.customers.new_sale_btn' | translate }} ↗
+              </a>
+            </header>
+
+            <app-skeleton-list *ngIf="panelInvoicesLoading()" variant="table-row" [rows]="3" />
+
+            <p class="panel-empty" *ngIf="!panelInvoicesLoading() && panelInvoices().length === 0">
+              {{ 'commercial.customers.no_invoices' | translate }}
+            </p>
+
+            <div class="linked-list" *ngIf="!panelInvoicesLoading() && panelInvoices().length > 0">
+              <a
+                *ngFor="let inv of panelInvoices()"
+                class="linked-row"
+                [routerLink]="['/app/invoices/sale', inv.id]"
+              >
+                <div class="linked-main">
+                  <strong class="mono">{{ inv.numeroFacture || inv.id }}</strong>
+                  <small>
+                    {{ inv.dateFacture ? (inv.dateFacture | date:'dd/MM/yyyy') : '—' }}
+                    · {{ 'commercial.invoices.kpi_collected' | translate }}: {{ currencySvc.format(inv.montantPaye ?? 0) }}
+                    · {{ 'commercial.invoices.remaining_short' | translate }}: {{ currencySvc.format(inv.resteAPayer ?? 0) }}
+                  </small>
+                </div>
+                <div class="linked-side">
+                  <span class="inv-badge" [class]="invoiceBadgeClass(inv)">{{ inv.rawStatus || inv.paymentStatus }}</span>
+                  <strong class="mono">{{ currencySvc.format(inv.totalTtc ?? 0) }}</strong>
+                </div>
+              </a>
+            </div>
+          </section>
+        </ng-container>
+
+        <!-- TAB 3: ASSOCIATED DOCUMENTS -->
+        <ng-container *ngIf="activeTab() === 'documents'">
+          <section class="panel-card">
+            <header class="panel-card-head">
+              <h3>{{ 'commercial.customers.documents_title' | translate }}</h3>
+              <a class="panel-inline-link" routerLink="/app/invoices/receipts">
+                {{ 'commercial.customers.view_receipts' | translate }} ↗
+              </a>
+            </header>
+
+            <app-skeleton-list *ngIf="panelInvoicesLoading()" variant="table-row" [rows]="2" />
+
+            <p class="panel-empty" *ngIf="!panelInvoicesLoading() && documentInvoices().length === 0">
+              {{ 'commercial.customers.no_documents' | translate }}
+            </p>
+
+            <div class="linked-list" *ngIf="!panelInvoicesLoading() && documentInvoices().length > 0">
+              <a
+                *ngFor="let inv of documentInvoices()"
+                class="linked-row"
+                [routerLink]="['/app/invoices/print', inv.id]"
+              >
+                <div class="linked-main">
+                  <strong class="mono">{{ inv.numeroFacture || inv.id }}</strong>
+                  <small>{{ inv.dateFacture ? (inv.dateFacture | date:'dd/MM/yyyy') : '—' }} · {{ 'commercial.customers.doc_invoice_pdf' | translate }}</small>
+                </div>
+                <div class="linked-side">
+                  <span class="inv-badge neutral">{{ 'commercial.customers.open_doc' | translate }} ↗</span>
+                </div>
+              </a>
+            </div>
+          </section>
+        </ng-container>
 
         <ng-container panelFooter>
-          <button type="button" class="smp-action-secondary" (click)="editCustomer(c)">
+          <button type="button" smpButton variant="secondary" (click)="editCustomer(c)">
             {{ 'admin.customers.edit' | translate }}
           </button>
-          <button type="button" class="smp-action-ghost danger" (click)="confirmDelete(c)">
+          <button type="button" smpButton variant="danger" (click)="confirmDelete(c)">
             {{ 'admin.customers.delete' | translate }}
           </button>
-          <a class="smp-action-primary" routerLink="/app/invoices/sale">
+          <a smpButton variant="primary" routerLink="/app/invoices/sale" [queryParams]="{ customerId: c.id }">
             {{ 'commercial.customers.new_sale_btn' | translate }}
           </a>
         </ng-container>
@@ -389,106 +538,155 @@ const SEGMENTS = ['VIP', 'GOLD', 'SILVER', 'BRONZE', 'WHOLESALE', 'REGULAR'] as 
     />
   `,
   styles: [`
-    .header-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-    .customer-form{display:grid;gap:16px;margin-bottom:24px;padding:20px 24px;border-radius:var(--smp-radius-md)}
-    .customer-form h3{margin:0;font-size:1.12rem;font-weight:700;color:var(--smp-text)}
-    .form-section{display:grid;gap:12px;padding:14px 0;border-bottom:1px solid var(--smp-border-soft)}
-    .form-section:last-of-type{border-bottom:none}
-    .form-section-label{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--smp-muted)}
-    .form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
-    .form-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .form-grid label{display:grid;gap:6px}
-    .form-grid label span{font-size:.82rem;font-weight:600;color:var(--smp-muted)}
-    .form-grid input,.form-grid select{width:100%;min-height:42px;padding:8px 12px;border:1px solid var(--smp-border-strong);border-radius:var(--smp-radius-sm);background:var(--smp-surface);color:var(--smp-text);font:inherit}
-    .checkbox-label{display:flex;flex-direction:row;align-items:center;gap:10px;width:max-content}
-    .checkbox-label input{width:18px;height:18px;accent-color:var(--smp-primary)}
-    .form-actions{display:flex;gap:12px;justify-content:flex-end;padding-top:8px}
-    .tax-id-field{grid-column:1/-1}
-    .field-hint{font-size:.75rem;color:var(--smp-muted)}
-    .field-format{font-size:.72rem;color:var(--smp-muted);opacity:.85}
-    .field-error{font-size:.75rem;color:var(--smp-danger);font-weight:600}
-    .field-success{font-size:.75rem;color:var(--smp-success);font-weight:600}
-    .field-normalized{font-size:.72rem;color:var(--smp-primary);font-style:italic}
-    .field-warning{font-size:.75rem;color:var(--smp-warning);font-weight:600}
-    .input-valid{border-color:var(--smp-success)!important}
-    .input-invalid{border-color:var(--smp-danger)!important}
-    .customer-list{display:grid;gap:0;padding:0;overflow:hidden;border-radius:var(--smp-radius-md)}
-    .customer-row{display:grid;grid-template-columns:minmax(180px,1.5fr) minmax(115px,.75fr) minmax(120px,.9fr) auto;align-items:center;padding:13px 16px;border-bottom:1px solid var(--smp-border-soft);gap:12px;transition:background .15s}
-    .customer-row.head{background:var(--smp-surface-soft);border-bottom:1px solid var(--smp-border);font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--smp-muted)}
-    .customer-row.clickable{cursor:pointer}
-    .customer-row.clickable:hover{background:var(--smp-surface-soft)}
-    .customer-row.clickable:focus-visible{outline:2px solid var(--smp-primary);outline-offset:-2px}
-    .customer-row.selected{background:var(--smp-primary-soft);border-inline-start:3px solid var(--smp-primary)}
-    .customer-row.inactive{opacity:.65}
-    .customer-row:last-child{border-bottom:0}
-    .customer-info{display:grid;gap:2px;min-width:0}
-    .customer-info strong{font-size:.94rem;font-weight:700;color:var(--smp-text)}
-    .customer-meta{font-size:.76rem;color:var(--smp-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .customer-phone{font-size:.82rem;color:var(--smp-text)}
-    .customer-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-    .tag{font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:999px}
+    .partner-page{display:grid;gap:14px;min-width:0}
+    .header-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .action-icon{width:16px;height:16px;flex:0 0 16px}
+
+    /* Compact KPI strip */
+    .kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+    .kpi-tile{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:var(--smp-radius-sm);background:var(--smp-surface);border:1px solid var(--smp-border);border-inline-start:3px solid var(--smp-primary)}
+    .kpi-tile.tone-success{border-inline-start-color:var(--smp-success)}
+    .kpi-tile.tone-warning{border-inline-start-color:var(--smp-warning)}
+    .kpi-tile.tone-violet{border-inline-start-color:var(--smp-violet)}
+    .kpi-label{font-size:.75rem;font-weight:600;color:var(--smp-muted)}
+    .kpi-value{font-size:1.25rem;font-weight:800;color:var(--smp-text);font-variant-numeric:tabular-nums}
+
+    /* Unified Toolbar */
+    .toolbar-card{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 16px;border-radius:var(--smp-radius-md)}
+    .toolbar-intro{display:flex;align-items:baseline;gap:12px}
+    .filter-count{font-size:1.05rem;font-weight:800;color:var(--smp-text);font-variant-numeric:tabular-nums}
+    .filter-count span{font-size:.8rem;font-weight:600;color:var(--smp-muted)}
+    .reset-link{border:0;background:transparent;padding:0;color:var(--smp-primary);font-size:.76rem;font-weight:700;cursor:pointer}
+    .reset-link:hover{text-decoration:underline}
+    .filter-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;justify-content:flex-end}
+    .search-field{display:flex;align-items:center;gap:8px;min-width:220px;flex:1 1 240px;max-width:340px;padding:0 11px;min-height:36px;border:1px solid var(--smp-border-strong);border-radius:var(--smp-radius-sm);background:var(--smp-surface);color:var(--smp-muted)}
+    .search-field:focus-within{border-color:var(--smp-primary);box-shadow:0 0 0 3px var(--smp-primary-soft)}
+    .search-field input{width:100%;border:0;background:transparent;color:var(--smp-text);font:inherit;font-size:.84rem;outline:none}
+    .filter-select{min-height:36px;padding:0 10px;border:1px solid var(--smp-border-strong);border-radius:var(--smp-radius-sm);background:var(--smp-surface);color:var(--smp-text);font:inherit;font-size:.82rem}
+    .filter-group{display:flex;gap:3px;padding:3px;border:1px solid var(--smp-border);border-radius:10px;background:var(--smp-surface-soft)}
+    .filter-chip{min-height:28px;padding:4px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--smp-muted);font-size:.78rem;font-weight:600;cursor:pointer;transition:all .14s}
+    .filter-chip.active{border-color:var(--smp-border);background:var(--smp-surface);color:var(--smp-primary)}
+
+    /* Compact Table */
+    .table-card{display:grid;gap:0;padding:0;overflow:hidden;border-radius:var(--smp-radius-md)}
+    .data-table{display:grid;gap:0}
+    .table-row{display:grid;grid-template-columns:minmax(180px,1.5fr) minmax(110px,.85fr) minmax(110px,.8fr) minmax(120px,.9fr) minmax(85px,.6fr) auto;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--smp-border-soft);transition:background .12s}
+    .table-row.head{background:var(--smp-surface-soft);border-bottom:1px solid var(--smp-border);font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--smp-muted);padding-block:10px}
+    .table-row.clickable{cursor:pointer}
+    .table-row.clickable:hover{background:var(--smp-surface-soft)}
+    .table-row.selected{background:var(--smp-primary-soft);border-inline-start:3px solid var(--smp-primary)}
+    .table-row.inactive{opacity:.68}
+    .table-row:last-child{border-bottom:0}
+    .cell-primary{display:grid;gap:1px;min-width:0}
+    .cell-primary strong{font-size:.9rem;font-weight:700;color:var(--smp-text)}
+    .cell-primary small{font-size:.74rem;color:var(--smp-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cell-mono{font-size:.81rem;color:var(--smp-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .mobile-label{display:none}
+    .cell-tags{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+    .tag{font-size:.67rem;font-weight:700;padding:2px 8px;border-radius:999px}
     .tag.neutral{background:var(--smp-surface-soft);border:1px solid var(--smp-border);color:var(--smp-text-secondary)}
     .tag.primary{background:var(--smp-primary-soft);color:var(--smp-primary)}
-    .inactive-tag{font-size:.68rem;font-weight:700;color:var(--smp-warning);background:var(--smp-warning-soft);padding:2px 8px;border-radius:999px}
-    .muted-dash{color:var(--smp-muted);font-size:.82rem}
-    .customer-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
-    button.danger{color:var(--smp-danger)}button.danger:hover{background:var(--smp-danger-soft)}
-    .status-pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:.69rem;font-weight:700}
+    .muted-dash{color:var(--smp-muted);font-size:.8rem}
+    .status-pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:.68rem;font-weight:700}
     .status-pill.active{background:var(--smp-success-soft);color:var(--smp-success-deep,var(--smp-success))}
     .status-pill.inactive{background:var(--smp-warning-soft);color:var(--smp-warning-deep,var(--smp-warning))}
-    .segment-badge-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-    .panel-sub-label{font-size:.8rem;font-weight:700;color:var(--smp-text)}
-    .segment-summary{font-size:.78rem;color:var(--smp-muted)}
-    .segment-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 12px;border-radius:999px;font-weight:700;font-size:.76rem}
-    .seg-new{background:#e3f2fd;color:#1565c0}.seg-active{background:#e8f5e9;color:#2e7d32}.seg-loyal{background:#f3e5f5;color:#7b1fa2}.seg-vip{background:#fff3e0;color:#e65100}.seg-dormant{background:#fff8e1;color:#f57f17}.seg-lost{background:#fbe9e7;color:#bf360c}.seg-unknown{background:#f5f5f5;color:#757575}
-    .conf-dot{width:8px;height:8px;border-radius:50%;display:inline-block}.conf-high{background:#4caf50}.conf-medium{background:#ff9800}.conf-low{background:#f44336}
-    .insights-section{display:grid;gap:14px;margin-bottom:20px;padding:18px 22px;border-radius:var(--smp-radius-md)}
-    .insights-section h3{margin:0;font-size:1rem;font-weight:700}
-    .insights-kpi-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-    .insights-dates{display:flex;gap:18px;flex-wrap:wrap;font-size:.8rem;color:var(--smp-muted)}
-    .insights-products h4{margin:0 0 6px;font-size:.82rem;font-weight:700;color:var(--smp-text)}
-    .product-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--smp-border-soft);font-size:.82rem}
-    .product-row:last-child{border:none}
-    .product-name{font-weight:600;color:var(--smp-text)}
-    .product-stats{color:var(--smp-muted);font-variant-numeric:tabular-nums}
+    .row-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+
+    .pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:11px 16px;border-top:1px solid var(--smp-border-soft);background:var(--smp-surface-soft)}
+    .page-info{font-size:.8rem;color:var(--smp-muted);font-variant-numeric:tabular-nums}
+
+    /* Dedicated structured form */
+    .form-card{display:grid;gap:0;padding:0;overflow:hidden;border-radius:var(--smp-radius-md)}
+    .form-heading{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--smp-border-soft);background:var(--smp-surface-soft)}
+    .form-heading-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--smp-primary-soft);color:var(--smp-primary);font-size:1.2rem;font-weight:700}
+    .form-kicker{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--smp-muted)}
+    .form-heading h3{margin:2px 0 0;font-size:1.1rem;font-weight:800;color:var(--smp-text)}
+    .form-back-btn{margin-inline-start:auto}
+    .form-section{display:grid;gap:12px;margin:0 22px;padding:16px 0;border-bottom:1px solid var(--smp-border-soft)}
+    .form-section:last-of-type{border-bottom:none}
+    .form-section-label{display:flex;align-items:center;gap:8px;font-size:.74rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--smp-text)}
+    .form-section-label::before{content:'';width:3px;height:13px;border-radius:999px;background:var(--smp-primary)}
+    .form-grid{display:grid;gap:14px}
+    .form-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .form-grid label{display:grid;gap:5px}
+    .form-grid label span{font-size:.8rem;font-weight:600;color:var(--smp-muted)}
+    .form-grid input,.form-grid select{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--smp-border-strong);border-radius:var(--smp-radius-sm);background:var(--smp-surface);color:var(--smp-text);font:inherit}
+    .checkbox-label{display:flex;align-items:center;gap:10px;width:max-content;padding:8px 12px;border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft)}
+    .checkbox-label input{width:16px;height:16px;accent-color:var(--smp-primary)}
+    .form-actions{display:flex;justify-content:flex-end;gap:10px;padding:12px 22px;border-top:1px solid var(--smp-border);background:var(--smp-surface-soft)}
+    .field-hint,.field-format{font-size:.72rem;color:var(--smp-muted)}
+    .field-error{font-size:.74rem;color:var(--smp-danger);font-weight:600}
+    .field-success{font-size:.74rem;color:var(--smp-success);font-weight:600}
+    .field-normalized{font-size:.72rem;color:var(--smp-primary);font-style:italic}
+    .field-warning{font-size:.74rem;color:var(--smp-warning);font-weight:600}
+    .input-valid{border-color:var(--smp-success)!important}
+    .input-invalid{border-color:var(--smp-danger)!important}
+
+    /* Tabbed Detail Panel */
+    .panel-tabs{display:flex;gap:4px;padding:3px;border:1px solid var(--smp-border);border-radius:10px;background:var(--smp-surface-soft)}
+    .tab-btn{flex:1;min-height:32px;padding:5px 10px;border:0;border-radius:7px;background:transparent;color:var(--smp-muted);font-size:.76rem;font-weight:700;cursor:pointer;transition:all .14s;white-space:nowrap}
+    .tab-btn.active{background:var(--smp-surface);color:var(--smp-primary);box-shadow:var(--smp-shadow-sm)}
     .panel-card{background:var(--smp-surface);border:1px solid var(--smp-border);border-radius:var(--smp-radius-md);padding:14px 16px;display:grid;gap:10px}
     .panel-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-    .panel-card-head h3{margin:0;font-size:.88rem;font-weight:700;color:var(--smp-text)}
-    .panel-inline-link{font-size:.78rem;font-weight:600;color:var(--smp-primary);text-decoration:none}
+    .panel-card-head h3{margin:0;font-size:.86rem;font-weight:700;color:var(--smp-text)}
+    .panel-inline-link{font-size:.76rem;font-weight:700;color:var(--smp-primary);text-decoration:none}
     .panel-inline-link:hover{text-decoration:underline}
     .panel-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:0}
-    .panel-meta dt{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--smp-muted)}
+    .panel-meta dt{font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--smp-muted)}
     .panel-meta dd{margin:2px 0 0;font-size:.85rem;color:var(--smp-text);overflow-wrap:anywhere}
-    .panel-kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .panel-kpi{background:var(--smp-surface);border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);padding:12px;display:grid;gap:4px}
-    .panel-kpi.primary{border-color:color-mix(in srgb,var(--smp-primary) 30%,transparent);background:var(--smp-primary-soft)}
-    .panel-kpi.warning{border-color:color-mix(in srgb,var(--smp-warning) 35%,transparent);background:var(--smp-warning-soft)}
-    .panel-kpi span{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--smp-muted)}
-    .panel-kpi strong{font-size:1.05rem;font-weight:700;color:var(--smp-text);font-variant-numeric:tabular-nums}
-    .linked-list{display:grid;gap:8px}
-    .linked-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--smp-border-soft);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft);text-decoration:none;color:inherit;transition:border-color .15s,background .15s}
+    .panel-kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .panel-kpi{background:var(--smp-surface);border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);padding:11px 12px;display:grid;gap:2px}
+    .panel-kpi.primary{background:var(--smp-primary-soft);border-color:color-mix(in srgb,var(--smp-primary) 28%,transparent)}
+    .panel-kpi.success{background:var(--smp-success-soft);border-color:color-mix(in srgb,var(--smp-success) 28%,transparent)}
+    .panel-kpi.warning{background:var(--smp-warning-soft);border-color:color-mix(in srgb,var(--smp-warning) 30%,transparent)}
+    .panel-kpi span{font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--smp-muted)}
+    .panel-kpi strong{font-size:1.05rem;font-weight:800;color:var(--smp-text);font-variant-numeric:tabular-nums}
+    .segment-badge-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .panel-sub-label{font-size:.78rem;font-weight:700;color:var(--smp-text)}
+    .segment-summary{font-size:.76rem;color:var(--smp-muted)}
+    .segment-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-weight:700;font-size:.74rem}
+    .seg-new{background:#e3f2fd;color:#1565c0}.seg-active{background:#e8f5e9;color:#2e7d32}.seg-loyal{background:#f3e5f5;color:#7b1fa2}.seg-vip{background:#fff3e0;color:#e65100}.seg-dormant{background:#fff8e1;color:#f57f17}.seg-lost{background:#fbe9e7;color:#bf360c}.seg-unknown{background:#f5f5f5;color:#757575}
+    .conf-dot{width:7px;height:7px;border-radius:50%;display:inline-block}.conf-high{background:#4caf50}.conf-medium{background:#ff9800}.conf-low{background:#f44336}
+    .insights-dates{display:flex;gap:14px;flex-wrap:wrap;font-size:.78rem;color:var(--smp-muted)}
+    .insights-products h4{margin:0 0 6px;font-size:.78rem;font-weight:700;color:var(--smp-text)}
+    .product-row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--smp-border-soft);font-size:.8rem}
+    .product-row:last-child{border:0}
+    .linked-list{display:grid;gap:7px}
+    .linked-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid var(--smp-border-soft);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft);text-decoration:none;color:inherit;transition:border-color .12s,background .12s}
     .linked-row:hover{border-color:var(--smp-primary);background:var(--smp-surface)}
     .linked-main{display:grid;gap:2px;min-width:0}
-    .linked-main strong{font-size:.84rem;font-weight:700;color:var(--smp-text)}
-    .linked-main small{font-size:.74rem;color:var(--smp-muted);font-variant-numeric:tabular-nums}
-    .linked-side{display:grid;justify-items:end;gap:4px;flex:0 0 auto}
-    .linked-side strong{font-size:.84rem;font-weight:700;color:var(--smp-text);font-variant-numeric:tabular-nums}
-    .inv-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:.68rem;font-weight:700}
+    .linked-main strong{font-size:.83rem;font-weight:700;color:var(--smp-text)}
+    .linked-main small{font-size:.72rem;color:var(--smp-muted)}
+    .linked-side{display:grid;justify-items:end;gap:3px;flex:0 0 auto}
+    .linked-side strong{font-size:.83rem;font-weight:700;color:var(--smp-text);font-variant-numeric:tabular-nums}
+    .inv-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:.66rem;font-weight:700}
     .inv-badge.success{background:var(--smp-success-soft);color:var(--smp-success-deep,var(--smp-success))}
     .inv-badge.warning{background:var(--smp-warning-soft);color:var(--smp-warning-deep,var(--smp-warning))}
     .inv-badge.danger{background:var(--smp-danger-soft);color:var(--smp-danger)}
     .inv-badge.neutral{background:var(--smp-surface);border:1px solid var(--smp-border);color:var(--smp-muted)}
-    .panel-empty{margin:0;font-size:.82rem;color:var(--smp-muted)}
+    .panel-empty,.panel-note{margin:0;font-size:.8rem;color:var(--smp-muted)}
     .mono{font-variant-numeric:tabular-nums}
-    :host-context(html[dir="rtl"]) .customer-row,:host-context(html[dir="rtl"]) .customer-form{direction:rtl}
-    :host-context(html[dir="rtl"]) .form-actions,:host-context(html[dir="rtl"]) .customer-actions{justify-content:flex-start}
+
+    :host-context(html[dir="rtl"]) .table-row,:host-context(html[dir="rtl"]) .form-card{direction:rtl}
+    :host-context(html[dir="rtl"]) .row-actions,:host-context(html[dir="rtl"]) .form-actions{justify-content:flex-start}
     :host-context(html[dir="rtl"]) .linked-side{justify-items:start}
+
+    @media(max-width:1080px){
+      .kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .table-row{grid-template-columns:minmax(160px,1.4fr) minmax(105px,.8fr) minmax(90px,.65fr) auto}
+      .table-row.head>span:nth-child(2),.table-row:not(.head)>.cell-mono:nth-child(2),
+      .table-row.head>span:nth-child(4),.table-row:not(.head)>.cell-tags{display:none}
+    }
     @media(max-width:768px){
-      .customer-row.head{display:none}
-      .customer-row{grid-template-columns:1fr;gap:8px;padding:14px}
-      .customer-actions{justify-content:flex-start;flex-wrap:wrap}
-      .panel-meta{grid-template-columns:1fr}
-      .form-grid-2{grid-template-columns:1fr}
+      .kpi-strip{grid-template-columns:1fr 1fr}
+      .toolbar-card{flex-direction:column;align-items:stretch}
+      .filter-bar{justify-content:flex-start}
+      .search-field{max-width:none}
+      .table-row.head{display:none}
+      .table-row{grid-template-columns:1fr;gap:8px;padding:13px 14px}
+      .mobile-label{display:inline;margin-inline-end:6px;font-size:.7rem;font-weight:700;color:var(--smp-muted);text-transform:uppercase}
+      .row-actions{justify-content:flex-start;flex-wrap:wrap}
+      .form-grid-2,.panel-meta{grid-template-columns:1fr}
     }
   `],
 })
@@ -506,11 +704,13 @@ export class AdminCustomersPage implements OnInit {
   readonly SEGMENTS = SEGMENTS;
 
   readonly searchTerm = signal('');
+  readonly statusFilter = signal<'all' | 'active' | 'inactive'>('all');
+  readonly segmentFilter = signal<string>('');
+  readonly activeTab = signal<CustomerTab>('overview');
+
   readonly deleting = signal<Customer | null>(null);
   readonly editing = signal<Customer | null>(null);
   readonly saving = signal(false);
-  readonly insights = signal<CustomerInsights | null>(null);
-  readonly insightsLoading = signal(false);
   readonly showDiscardModal = signal(false);
   readonly originalTaxId = signal('');
 
@@ -520,16 +720,47 @@ export class AdminCustomersPage implements OnInit {
   readonly panelInvoices = signal<InvoiceSummary[]>([]);
   readonly panelInvoicesLoading = signal(false);
 
+  readonly activeCount = computed(() => this.facade.customers().filter((c) => c.active).length);
+  readonly inactiveCount = computed(() => this.facade.customers().filter((c) => !c.active).length);
+  readonly segmentedCount = computed(() => this.facade.customers().filter((c) => Boolean(c.segment)).length);
+
+  readonly hasActiveFilters = computed(() =>
+    Boolean(this.searchTerm().trim() || this.statusFilter() !== 'all' || this.segmentFilter()),
+  );
+
+  readonly filteredCustomers = computed(() => {
+    const status = this.statusFilter();
+    const segment = this.segmentFilter();
+    return this.facade.customers().filter((c) => {
+      if (status === 'active' && !c.active) return false;
+      if (status === 'inactive' && c.active) return false;
+      if (segment && (c.segment || '').toUpperCase() !== segment) return false;
+      return true;
+    });
+  });
+
+  readonly panelTotalPaid = computed(() =>
+    this.panelInvoices()
+      .filter((inv) => inv.paymentStatus !== 'CANCELLED')
+      .reduce((sum, inv) => sum + Number(inv.montantPaye ?? 0), 0),
+  );
+
   readonly panelTotalRemaining = computed(() =>
     this.panelInvoices()
       .filter((inv) => inv.paymentStatus !== 'CANCELLED')
       .reduce((sum, inv) => sum + Number(inv.resteAPayer ?? 0), 0),
   );
 
+  readonly documentInvoices = computed(() =>
+    this.panelInvoices().filter((inv) => inv.hasDocument !== false),
+  );
+
   readonly deleteMessage = computed(() => {
     const c = this.deleting();
     return c ? this.translate.instant('admin.customers.confirm_desc') + ' ' + c.fullName + ' ?' : '';
   });
+
+  private searchDebounce: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
     this.load();
@@ -552,7 +783,18 @@ export class AdminCustomersPage implements OnInit {
 
   onSearch(term: string): void {
     this.searchTerm.set(term);
-    this.facade.updateQuery({ page: 0, search: term || undefined });
+    if (this.searchDebounce) clearTimeout(this.searchDebounce);
+    this.searchDebounce = setTimeout(() => {
+      this.facade.updateQuery({ page: 0, search: term.trim() || undefined });
+      this.facade.reload();
+    }, 200);
+  }
+
+  resetFilters(): void {
+    this.searchTerm.set('');
+    this.statusFilter.set('all');
+    this.segmentFilter.set('');
+    this.facade.updateQuery({ page: 0, search: undefined });
     this.facade.reload();
   }
 
@@ -563,6 +805,7 @@ export class AdminCustomersPage implements OnInit {
 
   openPanel(c: Customer): void {
     this.selectedCustomer.set(c);
+    this.activeTab.set('overview');
     this.panelInsights.set(null);
     this.panelInvoices.set([]);
 
@@ -627,7 +870,6 @@ export class AdminCustomersPage implements OnInit {
     this.closePanel();
     this.originalTaxId.set(normalizeTaxId(c.code));
     this.editing.set({ ...c });
-    this.loadInsights(c);
   }
 
   promptCancelEdit(): void {
@@ -651,15 +893,7 @@ export class AdminCustomersPage implements OnInit {
 
   cancelEdit(): void {
     this.editing.set(null);
-    this.insights.set(null);
     this.originalTaxId.set('');
-  }
-
-  loadInsights(c: Customer): void {
-    if (!c.id) return;
-    this.insightsLoading.set(true);
-    this.repo.getInsights(c.id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.insightsLoading.set(false)))
-      .subscribe({ next: (i) => this.insights.set(i), error: () => this.insights.set(null) });
   }
 
   save(): void {

@@ -4,17 +4,22 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { CartDraftStorageService, CartRecoverySnapshot } from '../../../core/services/cart-draft-storage.service';
 import { UserContextService } from '../../../core/services/user-context.service';
 import { AuthSessionService } from '../../../core/services/auth-session.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { CustomerInsightsPanelComponent } from '../components/customer-insights-panel.component';
 import { InvoicePageSkeletonComponent } from '../components/invoice-page-skeleton.component';
-import { InvoicePaymentMode } from '../models/invoice.model';
+import { InvoicePaymentMode, InvoiceLineDraft } from '../models/invoice.model';
 import { InvoiceFacade } from '../services/domain/invoice-facade.service';
 import { InvoiceKeyboardShortcutsService } from '../services/invoice-keyboard-shortcuts.service';
+import { CustomerRepository } from '../data/customer.repository';
+import { ProductRepository } from '../../products/data/product.repository';
+import { ProductSummary } from '../../products/models/product.model';
 import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { PaymentSummaryComponent } from '../../../shared/ui/payment-summary.component';
 import { InvoiceHeaderComponent } from '../components/invoice-header/invoice-header.component';
 import { ServicePriceDialogComponent } from '../../../shared/ui/service-price-dialog/service-price-dialog.component';
@@ -24,44 +29,63 @@ import { getInvoiceActionPolicy } from '../domain/invoice-action-policy';
 import { SessionContextBannerComponent } from '../components/session-context-banner.component';
 import { NumericPadComponent } from '../../../shared/ui/numeric-pad.component';
 import { ProductImageCarouselComponent } from '../../products/components/product-image-carousel.component';
-import { InvoiceLineDraft } from '../models/invoice.model';
 
 @Component({
   selector: 'app-sales-invoice-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {class: 'smp-page-host'},
-  imports: [CommonModule, FormsModule, CustomerInsightsPanelComponent, InvoicePageSkeletonComponent, TranslatePipe, SmpEnumPipe, RouterLink, PageHeaderComponent, SmpButtonComponent, PaymentSummaryComponent, InvoiceHeaderComponent, ServicePriceDialogComponent, InvoiceLineGridComponent, ConfirmModalComponent, SessionContextBannerComponent, NumericPadComponent, ProductImageCarouselComponent],
+  imports: [CommonModule, FormsModule, CustomerInsightsPanelComponent, InvoicePageSkeletonComponent, TranslatePipe, SmpEnumPipe, RouterLink, SmpButtonComponent, StatusBadgeComponent, PaymentSummaryComponent, InvoiceHeaderComponent, ServicePriceDialogComponent, InvoiceLineGridComponent, ConfirmModalComponent, SessionContextBannerComponent, NumericPadComponent, ProductImageCarouselComponent],
   template: `
     <app-invoice-page-skeleton *ngIf="facade.loading()" />
     <article class="invoice-workspace sale" [class.mobile-payment-dock-visible]="showMobilePaymentDock()" *ngIf="!facade.loading()">
-      <app-page-header
-        [title]="pageTitle()"
-        [description]="pageDescription()"
-        [hasActions]="true"
-      >
-        <button smpButton variant="secondary" routerLink="/app/invoices/sale" type="button">{{ 'invoices.sale_page.catalog_title' | translate }}</button>
-        <button smpButton variant="secondary" routerLink="/app/invoices/history" type="button">{{ 'nav.invoiceHistory' | translate }}</button>
-        <button smpButton variant="primary" type="button" (click)="onNewSale()">{{ 'invoices.sale_page.new_sale' | translate }}</button>
-      </app-page-header>
+      <!-- Zone A: Compact Commercial Document Titlebar -->
+      <header class="doc-titlebar">
+        <div class="doc-title-block">
+          <div class="doc-eyebrow-row">
+            <span class="doc-eyebrow">{{ 'invoices.sale_page.workspace.doc_eyebrow' | translate }}</span>
+            <app-status-badge
+              [label]="statusLabel()"
+              [tone]="facade.createdInvoice() ? 'primary' : 'secondary'"
+            />
+          </div>
+          <h2 class="doc-title tabular">{{ pageTitle() }}</h2>
+        </div>
+
+        <div class="doc-title-actions">
+          <button
+            *ngIf="facade.selectedCustomer()"
+            smpButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="customerInsightsOpen.set(!customerInsightsOpen())"
+          >
+            {{ (customerInsightsOpen() ? 'invoices.sale_page.workspace.hide_doc_options' : 'invoices.sale_page.workspace.more_doc_options') | translate }}
+          </button>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/sale">{{ 'invoices.sale_page.catalog_title' | translate }}</a>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/history">{{ 'invoices.sale_page.workspace.back_to_history' | translate }}</a>
+          <button smpButton variant="primary" size="sm" type="button" (click)="onNewSale()">{{ 'invoices.sale_page.new_sale' | translate }}</button>
+        </div>
+      </header>
 
       <app-session-context-banner />
 
       <div class="session-guard" *ngIf="noOpenSession()" role="alert" aria-live="assertive">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
         <span>{{ 'invoices.sale_page.session_guard_message' | translate }}</span>
-        <a class="smp-action-primary" routerLink="/app/pos-management/daily-session">{{ 'invoices.sale_page.session_guard_action' | translate }}</a>
+        <a smpButton variant="primary" size="sm" routerLink="/app/pos-management/daily-session">{{ 'invoices.sale_page.session_guard_action' | translate }}</a>
       </div>
 
-      <div class="smp-card" *ngIf="facade.error() as msg">
-        <div class="smp-inline-error" role="alert" aria-live="assertive">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-          <span>{{ msg }}</span>
-        </div>
+      <div class="smp-inline-error" *ngIf="facade.error() as msg" role="alert" aria-live="assertive">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        <span>{{ msg }}</span>
       </div>
 
+      <!-- Unified Commercial Metadata Strip -->
       <app-invoice-header
         [invoiceDate]="facade.invoiceDate"
+        [invoiceNumber]="facade.createdInvoice()?.numeroFacture"
         [customerLabel]="facade.customerLabel()"
         [selectedCustomer]="facade.selectedCustomer()"
         [totalLines]="facade.paymentLineCount()"
@@ -74,14 +98,31 @@ import { InvoiceLineDraft } from '../models/invoice.model';
         (customerSelect)="facade.selectCustomer($event)"
       />
 
-      <app-customer-insights-panel *ngIf="facade.selectedCustomer()" [customerId]="facade.selectedCustomer()?.id" />
+      <app-customer-insights-panel *ngIf="facade.selectedCustomer() && customerInsightsOpen()" [customerId]="facade.selectedCustomer()?.id" />
 
+      <!-- Zone B & C: Commercial Line Composition Sheet + Docked Financial Panel -->
       <section class="active-workspace">
-        <section class="smp-card lines-panel">
-          <div class="smp-panel-head smp-gap-lg">
-            <div>
-              <span class="smp-pill">{{ 'invoices.sale_page.lines_pill' | translate }}</span>
-              <h4>{{ 'invoices.sale_page.lines_title' | translate }}</h4>
+        <section class="doc-lines-sheet" [attr.aria-label]="'invoices.sale_page.workspace.zone_composition' | translate">
+          <div class="sheet-toolbar">
+            <div class="sheet-title-group">
+              <h3>{{ 'invoices.sale_page.lines_title' | translate }}</h3>
+              <span class="sheet-count tabular">{{ 'invoices.sale_page.workspace.lines_badge' | translate:{ count: facade.lines().length } }}</span>
+            </div>
+            <div class="composer-actions" *ngIf="!facade.createdInvoice()">
+              <button
+                smpButton
+                [variant]="keypadOpen() ? 'primary' : 'ghost'"
+                size="sm"
+                *ngIf="facade.lines().length > 0"
+                type="button"
+                (click)="toggleCartKeypad()"
+              >
+                {{ 'invoices.cart_keypad.toggle_btn' | translate }}
+              </button>
+              <button smpButton variant="ghost" size="sm" type="button" (click)="facade.clearLines()" [disabled]="facade.saving() || facade.lines().length === 0">{{ 'invoices.sale_page.clear_cart' | translate }}</button>
+              <button smpButton variant="secondary" size="sm" type="button" (click)="facade.saveDraft()" [loading]="facade.draftSaving()" [disabled]="facade.lines().length === 0 || !!facade.draftSaved() || facade.saving() || facade.draftSaving()">
+                {{ 'invoices.sale_page.save_draft' | translate }}
+              </button>
             </div>
           </div>
 
@@ -125,35 +166,60 @@ import { InvoiceLineDraft } from '../models/invoice.model';
             </ng-template>
           </ng-container>
           <ng-template #salePreparation>
-            <section class="cart-panel" [attr.aria-label]="'invoices.sale_page.cart_title' | translate">
+            <div class="sheet-entry-bar" [attr.aria-label]="'invoices.sale_page.cart_title' | translate">
               <div class="cart-recovery-warning" *ngIf="facade.cartRecoveryUnavailable()" role="status" aria-live="polite">
                 {{ 'invoices.sale_page.cart_recovery_unavailable' | translate }}
               </div>
-              <div class="cart-panel-head">
-                <div class="preparation-panel-head">
-                  <h5>{{ 'invoices.sale_page.cart_title' | translate }}</h5>
-                  <p>{{ 'invoices.sale_page.cart_desc' | translate }}</p>
+
+              <!-- Integrated quick product search & barcode add -->
+              <div class="quick-search-bar" [attr.aria-label]="'invoices.sale_page.workspace.quick_search_label' | translate">
+                <div class="quick-search-input-wrap">
+                  <svg class="qs-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input
+                    #quickSearchInput
+                    type="search"
+                    class="qs-input"
+                    [(ngModel)]="quickSearchTerm"
+                    (ngModelChange)="onQuickSearchChange($event)"
+                    (keydown.enter)="onQuickSearchEnter()"
+                    (keydown.escape)="clearQuickSearch()"
+                    [placeholder]="'invoices.sale_page.workspace.quick_search_ph' | translate"
+                    [disabled]="facade.saving()"
+                    autocomplete="off"
+                  />
+                  <button smpButton variant="secondary" size="sm" type="button" [loading]="quickSearchLoading()" [disabled]="facade.saving()" (click)="onQuickSearchEnter()">
+                    {{ 'invoices.sale_page.workspace.quick_search_btn' | translate }}
+                  </button>
                 </div>
-                <div class="composer-actions">
-                  <button
-                    smpButton
-                    [variant]="keypadOpen() ? 'primary' : 'secondary'"
-                    *ngIf="facade.lines().length > 0"
-                    type="button"
-                    (click)="toggleCartKeypad()"
-                  >
-                    {{ 'invoices.cart_keypad.toggle_btn' | translate }}
-                  </button>
-                  <button smpButton variant="secondary" *ngIf="facade.lines().length > 0" routerLink="/app/invoices/sale" type="button">{{ 'invoices.sale_page.catalog_title' | translate }}</button>
-                  <button smpButton variant="secondary" type="button" (click)="facade.clearLines()" [disabled]="facade.saving() || facade.lines().length === 0">{{ 'invoices.sale_page.clear_cart' | translate }}</button>
-                  <button smpButton variant="secondary" type="button" (click)="facade.saveDraft()" [loading]="facade.draftSaving()" [disabled]="facade.lines().length === 0 || !!facade.draftSaved() || facade.saving() || facade.draftSaving()">
-                    {{ 'invoices.sale_page.save_draft' | translate }}
-                  </button>
+
+                <div class="quick-search-results" *ngIf="quickSearchOpen()">
+                  <div class="qs-loading" *ngIf="quickSearchLoading()">{{ 'invoices.sale_page.workspace.quick_search_loading' | translate }}</div>
+                  <div class="qs-empty" *ngIf="!quickSearchLoading() && quickSearchResults().length === 0">
+                    {{ 'invoices.sale_page.workspace.quick_search_empty' | translate }}
+                  </div>
+                  <div class="qs-row" *ngFor="let prod of quickSearchResults(); trackBy: trackByProductId">
+                    <div class="qs-prod-meta">
+                      <strong>{{ prod.designation }}</strong>
+                      <small class="tabular">
+                        {{ prod.sku || prod.reference || prod.codeBarres || prod.id }}
+                        <ng-container *ngIf="prod.unit"> · {{ prod.unit }}</ng-container>
+                      </small>
+                    </div>
+                    <app-status-badge
+                      [label]="(prod.stockTotal ?? 0) > 0 ? (('invoices.sale_page.workspace.quick_search_in_stock' | translate) + ' · ' + (prod.stockTotal ?? 0)) : ('invoices.sale_page.workspace.quick_search_out_of_stock' | translate)"
+                      [tone]="(prod.stockTotal ?? 0) > 0 ? 'success' : 'danger'"
+                    />
+                    <span class="qs-price tabular">{{ facade.currencySvc.format(prod.salePrice ?? 0) }}</span>
+                    <button smpButton variant="primary" size="sm" type="button" [disabled]="facade.saving()" (click)="onQuickAddProduct(prod)">
+                      {{ 'invoices.sale_page.workspace.quick_search_add' | translate }}
+                    </button>
+                  </div>
                 </div>
               </div>
-              <div class="service-buttons">
+
+              <div class="service-buttons" *ngIf="facade.serviceDefinitions().length || facade.servicesLoading()">
                 <ng-container *ngIf="!facade.servicesLoading(); else servicesLoadingTmpl">
-                  <button *ngFor="let svc of facade.serviceDefinitions(); trackBy: trackByServiceType" smpButton variant="secondary" type="button" class="service-btn" (click)="onAddService(svc)" [disabled]="facade.saving()">
+                  <button *ngFor="let svc of facade.serviceDefinitions(); trackBy: trackByServiceType" smpButton variant="secondary" size="sm" type="button" class="service-btn" (click)="onAddService(svc)" [disabled]="facade.saving()">
                     <img [src]="svc.icon" [alt]="svc.labelKey | translate" class="service-icon" />
                     <span>{{ svc.labelKey | translate }}</span>
                   </button>
@@ -162,6 +228,8 @@ import { InvoiceLineDraft } from '../models/invoice.model';
                   <span class="service-loading">{{ 'invoices.sale_page.services_loading' | translate }}</span>
                 </ng-template>
               </div>
+            </div>
+
               <app-invoice-line-grid
                 [lines]="facade.lines()"
                 [lineSubtotals]="cartLineSubtotals()"
@@ -251,21 +319,23 @@ import { InvoiceLineDraft } from '../models/invoice.model';
                   />
                 </div>
               </section>
-            </section>
+            <div class="shortcuts-strip" role="note">{{ 'invoices.sale_page.workspace.shortcuts_hint' | translate }}</div>
             <div class="draft-banner" *ngIf="facade.draftSaved() as draft">
               <span>{{ 'invoices.sale_page.draft_reference' | translate }} : {{ draft.numeroFacture || draft.id }}</span>
-              <a class="smp-action-secondary" routerLink="/app/invoices/drafts">{{ 'invoices.sale_page.view_drafts' | translate }}</a>
-              <button smpButton variant="primary" type="button" (click)="facade.dismissDraftSaved()">{{ 'invoices.sale_page.continue_after_draft' | translate }}</button>
+              <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/drafts">{{ 'invoices.sale_page.view_drafts' | translate }}</a>
+              <button smpButton variant="primary" size="sm" type="button" (click)="facade.dismissDraftSaved()">{{ 'invoices.sale_page.continue_after_draft' | translate }}</button>
             </div>
           </ng-template>
         </section>
 
-        <div #paymentPanelRef class="payment-column">
+        <div #paymentPanelRef class="payment-column" [attr.aria-label]="'invoices.sale_page.workspace.zone_summary' | translate">
         <button
-          class="smp-action-primary"
+          smpButton
+          variant="primary"
+          class="pending-create-btn"
           *ngIf="canCreatePendingInvoice()"
           type="button"
-          [disabled]="facade.saving()"
+          [loading]="facade.saving()"
           (click)="facade.createPendingInvoice()"
         >{{ 'invoices.sale_page.create_pending' | translate }}</button>
         <app-payment-summary
@@ -397,35 +467,244 @@ import { InvoiceLineDraft } from '../models/invoice.model';
   `,
   styles: [
     `
+      .invoice-workspace.sale { display: grid; gap: 10px; min-width: 0; }
+      .doc-titlebar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 14px;
+        padding: 4px 0 2px;
+        min-width: 0;
+      }
+      .doc-title-block { display: grid; gap: 2px; min-width: 0; }
+      .doc-eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .doc-eyebrow {
+        font-size: .68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .05em;
+        color: var(--smp-muted);
+      }
+      .doc-title {
+        margin: 0;
+        font-size: 1.24rem;
+        font-weight: 800;
+        line-height: 1.2;
+        letter-spacing: -.02em;
+        color: var(--smp-text);
+      }
+      .doc-title-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
-      .active-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,368px);gap:16px;align-items:start;min-width:0;width:100%;max-width:none;overflow:visible}.lines-panel{padding:16px;display:grid;gap:14px;min-width:0;max-width:none;align-content:start}.payment-column{position:sticky;inset-block-start:12px;display:grid;gap:10px;align-content:start;min-width:0}.payment-column>.smp-action-primary{width:100%;min-height:44px;justify-content:center}.smart-action-dock[hidden]{display:none}.smp-panel-head>.smp-action-primary{min-width:190px;justify-content:center}.line-composer{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:stretch;background:var(--smp-surface-raised);border:1px solid var(--smp-border);border-radius:16px;padding:14px;min-width:0}.composer-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.composer-actions button,.composer-actions a,.line-footer button{min-height:38px}
-      .cart-panel{min-width:0;padding:14px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface);display:grid;gap:12px}.cart-recovery-warning{padding:10px 12px;border:1px solid var(--smp-warning);border-radius:10px;background:var(--smp-warning-soft);color:var(--smp-warning);font-size:.82rem;font-weight:750;line-height:1.4}.preparation-panel-head h5{margin:0;font-size:.98rem}.preparation-panel-head p{margin:4px 0 0;color:var(--smp-muted);font-size:.82rem;line-height:1.4}.cart-panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}.service-buttons{display:flex;flex-wrap:wrap;gap:6px}.service-btn{min-width:0;justify-content:flex-start}.service-icon{width:18px;height:18px;object-fit:contain}.draft-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface-soft)}
-      .persisted-prod-row{display:flex;align-items:center;gap:9px;min-width:0}.persisted-prod-row>div{display:grid;gap:2px;min-width:0}
-      .cart-keypad-panel{display:grid;gap:12px;padding:12px;border:1px solid var(--smp-border-strong);border-radius:10px;background:var(--smp-surface-soft)}.ckp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.ckp-line-selector{display:flex;align-items:center;gap:9px;min-width:0}.ckp-line-copy{display:grid;gap:1px;min-width:0}.ckp-eyebrow{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--smp-muted)}.ckp-line-copy strong{font-size:.9rem;color:var(--smp-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ckp-close{width:28px;height:28px;border:1px solid var(--smp-border);border-radius:7px;background:var(--smp-surface);color:var(--smp-muted);font-size:1.1rem;cursor:pointer;line-height:1}.ckp-close:hover{color:var(--smp-text);border-color:var(--smp-border-strong)}.ckp-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,280px);gap:14px;align-items:start}.ckp-side{display:grid;gap:12px;min-width:0}.ckp-presets{display:grid;gap:6px}.ckp-preset-label{font-size:.72rem;font-weight:700;color:var(--smp-muted);text-transform:uppercase;letter-spacing:.03em}.ckp-preset-grid{display:flex;flex-wrap:wrap;gap:6px}.ckp-preset-btn{min-width:44px;height:36px;padding-inline:10px;border:1px solid var(--smp-border-strong);border-radius:7px;background:var(--smp-surface);color:var(--smp-text);font:inherit;font-size:.86rem;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}.ckp-preset-btn.delta{background:var(--smp-primary-soft);border-color:color-mix(in srgb,var(--smp-primary) 35%,var(--smp-border));color:var(--smp-primary)}.ckp-preset-btn:hover:not(:disabled){border-color:var(--smp-primary)}.ckp-preset-btn:disabled{opacity:.5;cursor:not-allowed}.ckp-line-pills{display:grid;gap:6px}.ckp-pills-list{display:flex;flex-wrap:wrap;gap:6px;max-height:120px;overflow-y:auto}.ckp-line-chip{display:inline-flex;align-items:center;gap:6px;max-width:220px;padding:5px 9px;border:1px solid var(--smp-border);border-radius:7px;background:var(--smp-surface);color:var(--smp-text-secondary);font:inherit;font-size:.76rem;cursor:pointer}.ckp-line-chip.active{border-color:var(--smp-primary);background:var(--smp-primary-soft);color:var(--smp-primary);font-weight:700}.chip-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tabular{font-variant-numeric:tabular-nums}
-      .existing-invoice-lines{overflow-x:auto;border:1px solid var(--smp-border);border-radius:12px}.existing-invoice-table{width:100%;min-width:580px;border-collapse:collapse;font-size:.84rem}.existing-invoice-table th,.existing-invoice-table td{padding:9px 12px;text-align:start;border-bottom:1px solid var(--smp-border)}.existing-invoice-table th{background:var(--smp-surface-soft);color:var(--smp-muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.03em}.existing-invoice-table td small{color:var(--smp-muted);font-size:.72rem}.existing-invoice-table tbody tr:last-child td{border-bottom:0}.existing-lines-empty{padding:14px;border:1px dashed var(--smp-border);border-radius:12px;color:var(--smp-muted)}
-      .receipt-box small{color:var(--smp-muted);font-weight:850}.receipt-box{padding:var(--smp-space-4);border-radius:20px;border:1px solid var(--smp-border);background:var(--smp-surface-soft);display:grid;gap:10px;transition:all .35s ease}.receipt-box.paid{border-color:color-mix(in srgb,var(--smp-success) 35%,var(--smp-border));background:linear-gradient(135deg,color-mix(in srgb,var(--smp-success) 6%,var(--smp-surface-soft)),var(--smp-surface-soft))}.receipt-box.partial{border-color:color-mix(in srgb,var(--smp-warning) 35%,var(--smp-border));background:linear-gradient(135deg,color-mix(in srgb,var(--smp-warning) 6%,var(--smp-surface-soft)),var(--smp-surface-soft));animation:receiptPulse 3s ease-in-out infinite}
-      .receipt-header{display:flex;justify-content:space-between;align-items:center}.receipt-percent{font-size:1.1rem;font-weight:950;letter-spacing:-.03em;color:var(--smp-success)}.receipt-box.partial .receipt-percent{color:var(--smp-warning)}.receipt-ref{font-size:var(--smp-text-xl);letter-spacing:-.05em}.receipt-amounts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.receipt-amounts span{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:var(--smp-surface);border:1px solid var(--smp-border);font-weight:800;font-size:var(--smp-text-base)}.receipt-amounts b{color:var(--smp-muted);font-weight:850;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em}
-      .payment-progress{width:100%;height:7px;border-radius:999px;background:var(--smp-border);overflow:hidden}.payment-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--smp-success),var(--smp-success-deep));transition:width .6s cubic-bezier(.4,0,.2,1)}.receipt-box.partial .payment-progress-fill{background:linear-gradient(90deg,var(--smp-warning),var(--smp-warning-deep))}
-      .smp-pill.partial{background:var(--smp-warning-soft);color:var(--smp-warning);border-color:var(--smp-warning)}.smp-pill.paid{background:var(--smp-success-soft);color:var(--smp-success);border-color:var(--smp-success)}
-      @keyframes receiptPulse{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--smp-warning) 16%,transparent)}}
-      .smart-action-dock.dock-partial{--dock-accent:var(--smp-warning)}.smart-action-dock.dock-paid{--dock-accent:var(--smp-success)}
-      .mobile-payment-dock{display:none}
-      :host-context(html[dir="rtl"]) .table-head{direction:rtl}:host-context(html[dir="rtl"]) .invoice-row{direction:rtl}:host-context(html[dir="rtl"]) .payment-progress-fill{background:linear-gradient(-90deg,var(--smp-success),var(--smp-success-deep))}:host-context(html[dir="rtl"]) .receipt-box.partial .payment-progress-fill{background:linear-gradient(-90deg,var(--smp-warning),var(--smp-warning-deep))}:host-context(html[dir="rtl"]) .composer-actions{justify-content:flex-start}:host-context(html[dir="rtl"]) .line-composer{direction:rtl}:host-context(html[dir="rtl"]) .line-footer{direction:rtl}:host-context(html[dir="rtl"]) .receipt-box{direction:rtl}:host-context(html[dir="rtl"]) .smart-action-dock{direction:rtl}
-      :host-context(.shell.collapsed) .active-workspace{grid-template-columns:minmax(0,2.5fr) minmax(360px,.95fr);gap:24px}
-      @media(max-width:1320px){.active-workspace{grid-template-columns:minmax(0,2fr) minmax(320px,.92fr)}}
-      @media(max-width:1180px){.active-workspace{grid-template-columns:1fr}.payment-column{position:static}}
-      @media(max-width:820px){.smp-panel-head,.composer-actions{display:grid}.line-footer{display:grid}.cart-panel{padding:var(--smp-space-3)}.ckp-body{grid-template-columns:1fr}}
-      @media(max-width:560px){.existing-invoice-lines{overflow:visible;border:0}.existing-invoice-table{min-width:0;display:block}.existing-invoice-table thead{display:none}.existing-invoice-table tbody{display:grid;gap:8px}.existing-invoice-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:8px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface)}.existing-invoice-table td{display:grid;gap:3px;min-width:0;padding:6px 4px;border:0;overflow-wrap:anywhere}.existing-invoice-table td::before{content:attr(data-label);color:var(--smp-muted);font-size:.68rem;font-weight:700}.existing-invoice-table td.persisted-product{grid-column:1/-1}.existing-invoice-table td.persisted-product::before{content:none}.existing-invoice-table td:last-child{font-weight:700}}
-      @media(max-width:640px){.invoice-workspace.sale.mobile-payment-dock-visible{padding-bottom:calc(112px + env(safe-area-inset-bottom))}.mobile-payment-dock{position:fixed;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:19;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--smp-border);box-shadow:var(--smp-shadow-xl);background:color-mix(in srgb,var(--smp-surface) 94%,var(--smp-success) 6%);backdrop-filter:blur(12px)}.mobile-payment-total{display:grid;gap:2px;min-width:0}.mobile-payment-total span{color:var(--smp-muted);font-size:.72rem;font-weight:800}.mobile-payment-total strong{overflow-wrap:anywhere;font-size:1.1rem;line-height:1.2}.mobile-payment-dock button{min-width:0;min-height:48px;justify-content:center;white-space:normal;line-height:1.2}}
-      .service-buttons{display:flex;gap:8px;flex-wrap:wrap}.service-btn{display:flex;align-items:center;gap:var(--smp-space-2);padding:var(--smp-space-2) var(--smp-space-4);min-height:44px;font-size:var(--smp-text-sm)}.service-icon{width:22px;height:22px;flex-shrink:0;object-fit:contain}
+      .active-workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 360px);
+        gap: 12px;
+        align-items: start;
+        min-width: 0;
+        width: 100%;
+        max-width: none;
+      }
+      :host-context(.shell.collapsed) .active-workspace {
+        grid-template-columns: minmax(0, 1fr) minmax(340px, 384px);
+        gap: 14px;
+      }
 
-      .draft-banner{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--smp-primary);border-radius:16px;background:var(--smp-primary-soft);margin-top:10px;animation:fadeIn .3s ease}.draft-banner span{font-weight:800;font-size:.95rem;flex:1}
-      .smp-inline-error{display:flex;align-items:center;gap:10px;padding:var(--smp-space-3);color:var(--smp-danger);background:var(--smp-danger-soft);border-radius:14px;font-weight:800;font-size:.82rem}
-      .session-guard{display:flex;align-items:center;gap:12px;padding:var(--smp-space-3) var(--smp-space-4);border:1px solid var(--smp-warning);border-radius:14px;background:var(--smp-warning-soft);margin-bottom:var(--smp-space-4);font-weight:800;font-size:.9rem}
-      .session-guard svg{flex-shrink:0;color:var(--smp-warning)}
-      .session-guard span{flex:1}
-      .session-guard a{white-space:nowrap}
-      .dock-receipt-status{font-size:var(--smp-text-sm);font-weight:850;padding:3px 10px;border-radius:6px;background:var(--smp-surface-soft);color:var(--smp-muted);display:inline-block}.dock-receipt-ok{color:var(--smp-success);background:var(--smp-success-soft)}.dock-receipt-ko{color:var(--smp-danger);background:var(--smp-danger-soft)}
+      .doc-lines-sheet {
+        display: grid;
+        min-width: 0;
+        align-content: start;
+        border: 1px solid var(--smp-border);
+        border-radius: 10px;
+        background: var(--smp-surface);
+        overflow: hidden;
+      }
+      .sheet-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 12px;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--smp-border-soft);
+        background: var(--smp-surface);
+      }
+      .sheet-title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .sheet-title-group h3 { margin: 0; font-size: .9rem; font-weight: 800; color: var(--smp-text); letter-spacing: -.01em; }
+      .sheet-count {
+        font-size: .72rem;
+        font-weight: 700;
+        color: var(--smp-muted);
+        padding: 2px 7px;
+        border-radius: 5px;
+        background: var(--smp-surface-soft);
+        border: 1px solid var(--smp-border-soft);
+      }
+      .composer-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+      .sheet-entry-bar {
+        display: grid;
+        gap: 8px;
+        padding: 10px 14px;
+        background: color-mix(in srgb, var(--smp-surface-soft) 65%, var(--smp-surface));
+      }
+      .cart-recovery-warning {
+        padding: 8px 12px;
+        border: 1px solid var(--smp-warning);
+        border-radius: 8px;
+        background: var(--smp-warning-soft);
+        color: var(--smp-warning-deep, #92400e);
+        font-size: .8rem;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+      .quick-search-bar { display: grid; gap: 6px; min-width: 0; }
+      .quick-search-input-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 38px;
+        padding: 0 5px 0 11px;
+        border: 1px solid var(--smp-border-strong);
+        border-radius: 8px;
+        background: var(--smp-surface);
+      }
+      .quick-search-input-wrap:focus-within {
+        border-color: var(--smp-primary);
+        box-shadow: 0 0 0 3px var(--smp-primary-soft);
+      }
+      .qs-icon { color: var(--smp-muted); flex-shrink: 0; }
+      .qs-input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--smp-text); font: inherit; font-size: .86rem; font-weight: 500; outline: 0; }
+      .quick-search-results {
+        border: 1px solid var(--smp-border-strong);
+        border-radius: 8px;
+        background: var(--smp-surface);
+        max-height: 240px;
+        overflow-y: auto;
+        display: grid;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, .08);
+      }
+      .qs-loading, .qs-empty { padding: 10px 12px; font-size: .8rem; color: var(--smp-muted); }
+      .qs-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto auto;
+        gap: 10px;
+        align-items: center;
+        padding: 7px 12px;
+        border-bottom: 1px solid var(--smp-border-soft);
+      }
+      .qs-row:last-child { border-bottom: 0; }
+      .qs-row:hover { background: var(--smp-surface-soft); }
+      .qs-prod-meta { display: grid; gap: 1px; min-width: 0; }
+      .qs-prod-meta strong { font-size: .83rem; color: var(--smp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .qs-prod-meta small { font-size: .72rem; color: var(--smp-muted); }
+      .qs-price { font-size: .84rem; font-weight: 700; color: var(--smp-text); white-space: nowrap; }
+
+      .service-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+      .service-btn { min-width: 0; justify-content: flex-start; }
+      .service-icon { width: 16px; height: 16px; object-fit: contain; }
+      .service-loading { font-size: .78rem; color: var(--smp-muted); }
+
+      .shortcuts-strip {
+        font-size: .72rem;
+        color: var(--smp-muted);
+        font-weight: 600;
+        padding: 7px 14px;
+        border-top: 1px solid var(--smp-border-soft);
+        background: var(--smp-surface);
+        letter-spacing: .01em;
+      }
+      .draft-banner {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 9px 14px;
+        border-top: 1px solid var(--smp-primary);
+        background: var(--smp-primary-soft);
+      }
+      .draft-banner span { font-weight: 700; font-size: .86rem; flex: 1; }
+
+      .payment-column { position: sticky; inset-block-start: 10px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+      .payment-column > .pending-create-btn { width: 100%; min-height: 40px; justify-content: center; }
+      .smart-action-dock[hidden] { display: none; }
+
+      .persisted-prod-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+      .persisted-prod-row > div { display: grid; gap: 2px; min-width: 0; }
+      .cart-keypad-panel { display: grid; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--smp-border-strong); background: var(--smp-surface-soft); }
+      .ckp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .ckp-line-selector { display: flex; align-items: center; gap: 9px; min-width: 0; }
+      .ckp-line-copy { display: grid; gap: 1px; min-width: 0; }
+      .ckp-eyebrow { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--smp-muted); }
+      .ckp-line-copy strong { font-size: .9rem; color: var(--smp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ckp-close { width: 28px; height: 28px; border: 1px solid var(--smp-border); border-radius: 7px; background: var(--smp-surface); color: var(--smp-muted); font-size: 1.1rem; cursor: pointer; line-height: 1; }
+      .ckp-close:hover { color: var(--smp-text); border-color: var(--smp-border-strong); }
+      .ckp-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); gap: 14px; align-items: start; }
+      .ckp-side { display: grid; gap: 12px; min-width: 0; }
+      .ckp-presets { display: grid; gap: 6px; }
+      .ckp-preset-label { font-size: .72rem; font-weight: 700; color: var(--smp-muted); text-transform: uppercase; letter-spacing: .03em; }
+      .ckp-preset-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+      .ckp-preset-btn { min-width: 44px; height: 34px; padding-inline: 10px; border: 1px solid var(--smp-border-strong); border-radius: 6px; background: var(--smp-surface); color: var(--smp-text); font: inherit; font-size: .84rem; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+      .ckp-preset-btn.delta { background: var(--smp-primary-soft); border-color: color-mix(in srgb, var(--smp-primary) 35%, var(--smp-border)); color: var(--smp-primary); }
+      .ckp-preset-btn:hover:not(:disabled) { border-color: var(--smp-primary); }
+      .ckp-preset-btn:disabled { opacity: .5; cursor: not-allowed; }
+      .ckp-line-pills { display: grid; gap: 6px; }
+      .ckp-pills-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }
+      .ckp-line-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 5px 9px; border: 1px solid var(--smp-border); border-radius: 6px; background: var(--smp-surface); color: var(--smp-text-secondary); font: inherit; font-size: .75rem; cursor: pointer; }
+      .ckp-line-chip.active { border-color: var(--smp-primary); background: var(--smp-primary-soft); color: var(--smp-primary); font-weight: 700; }
+      .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tabular { font-variant-numeric: tabular-nums; }
+
+      .existing-invoice-lines { overflow-x: auto; border-top: 1px solid var(--smp-border); }
+      .existing-invoice-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: .84rem; }
+      .existing-invoice-table th, .existing-invoice-table td { padding: 9px 12px; text-align: start; border-bottom: 1px solid var(--smp-border-soft); }
+      .existing-invoice-table th { background: var(--smp-surface-soft); color: var(--smp-muted); font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; border-bottom-color: var(--smp-border-strong); }
+      .existing-invoice-table td small { color: var(--smp-muted); font-size: .72rem; }
+      .existing-invoice-table tbody tr:last-child td { border-bottom: 0; }
+      .existing-lines-empty { padding: 18px; color: var(--smp-muted); margin: 0; }
+
+      .smart-action-dock.dock-partial { --dock-accent: var(--smp-warning); }
+      .smart-action-dock.dock-paid { --dock-accent: var(--smp-success); }
+      .mobile-payment-dock { display: none; }
+
+      :host-context(html[dir="rtl"]) .quick-search-input-wrap { padding: 0 11px 0 5px; }
+
+      @media (max-width: 1180px) {
+        .active-workspace, :host-context(.shell.collapsed) .active-workspace { grid-template-columns: 1fr; }
+        .payment-column { position: static; }
+      }
+      @media (max-width: 820px) {
+        .qs-row { grid-template-columns: 1fr auto; }
+        .ckp-body { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 560px) {
+        .existing-invoice-lines { overflow: visible; border: 0; }
+        .existing-invoice-table { min-width: 0; display: block; }
+        .existing-invoice-table thead { display: none; }
+        .existing-invoice-table tbody { display: grid; gap: 8px; padding: 10px; }
+        .existing-invoice-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 8px; border: 1px solid var(--smp-border); border-radius: 8px; background: var(--smp-surface); }
+        .existing-invoice-table td { display: grid; gap: 3px; min-width: 0; padding: 6px 4px; border: 0; overflow-wrap: anywhere; }
+        .existing-invoice-table td::before { content: attr(data-label); color: var(--smp-muted); font-size: .68rem; font-weight: 700; }
+        .existing-invoice-table td.persisted-product { grid-column: 1 / -1; }
+        .existing-invoice-table td.persisted-product::before { content: none; }
+        .existing-invoice-table td:last-child { font-weight: 700; }
+      }
+      @media (max-width: 640px) {
+        .invoice-workspace.sale.mobile-payment-dock-visible { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+        .mobile-payment-dock { position: fixed; inset-inline: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 19; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--smp-border); box-shadow: var(--smp-shadow-xl); background: color-mix(in srgb, var(--smp-surface) 94%, var(--smp-primary) 6%); backdrop-filter: blur(12px); }
+        .mobile-payment-total { display: grid; gap: 2px; min-width: 0; }
+        .mobile-payment-total span { color: var(--smp-muted); font-size: .72rem; font-weight: 800; }
+        .mobile-payment-total strong { overflow-wrap: anywhere; font-size: 1.05rem; line-height: 1.2; }
+        .mobile-payment-dock button { min-width: 0; min-height: 44px; justify-content: center; white-space: normal; line-height: 1.2; }
+      }
+      .smp-inline-error { display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: var(--smp-danger); background: var(--smp-danger-soft); border: 1px solid color-mix(in srgb, var(--smp-danger) 30%, transparent); border-radius: 10px; font-weight: 700; font-size: .82rem; }
+      .session-guard { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 14px; border: 1px solid var(--smp-warning); border-radius: 10px; background: var(--smp-warning-soft); font-weight: 600; font-size: .82rem; }
+      .session-guard svg { flex-shrink: 0; color: var(--smp-warning); }
+      .session-guard span { flex: 1; min-width: 180px; }
+      .session-guard a { white-space: nowrap; }
+      .dock-receipt-status { font-size: var(--smp-text-sm); font-weight: 850; padding: 3px 10px; border-radius: 6px; background: var(--smp-surface-soft); color: var(--smp-muted); display: inline-block; }
+      .dock-receipt-ok { color: var(--smp-success); background: var(--smp-success-soft); }
+      .dock-receipt-ko { color: var(--smp-danger); background: var(--smp-danger-soft); }
     `,
   ],
 })
@@ -434,6 +713,12 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
   readonly cartLineSubtotals = computed(() => this.facade.lines().map((line) => this.facade.lineTotal(line)));
   readonly activeClientLineId = signal<string | null>(null);
   readonly keypadOpen = signal(false);
+  readonly customerInsightsOpen = signal(false);
+  readonly quickSearchResults = signal<ProductSummary[]>([]);
+  readonly quickSearchLoading = signal(false);
+  readonly quickSearchOpen = signal(false);
+  quickSearchTerm = '';
+  private readonly quickSearch$ = new Subject<string>();
   readonly qtyPresets = [1, 2, 5, 10];
   readonly activeLineIndex = computed(() => {
     const lines = this.facade.lines();
@@ -466,8 +751,12 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
   private readonly cartStorage = inject(CartDraftStorageService);
   private readonly userContext = inject(UserContextService);
   private readonly auth = inject(AuthSessionService);
+  private readonly customerRepo = inject(CustomerRepository);
+  private readonly productRepo = inject(ProductRepository);
+  private readonly toast = inject(ToastService);
   private pendingSnapshot: CartRecoverySnapshot | null = null;
   private newSaleNavigationPending = false;
+  @ViewChild('quickSearchInput') private readonly quickSearchInput?: ElementRef<HTMLInputElement>;
 
   readonly mainPaymentActionVisible = signal(true);
 
@@ -602,6 +891,7 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
 
   readonly trackByIndex = (i: number) => i;
   readonly trackByServiceType = (_i: number, svc: { type: string }) => svc.type;
+  readonly trackByProductId = (_i: number, prod: ProductSummary) => prod.id;
 
   readonly ticketDenominations = [6, 7, 8, 10, 20];
   readonly paymentModes: { value: InvoicePaymentMode; key: string; short: string }[] = [
@@ -655,10 +945,44 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     this.facade.init();
 
+    this.quickSearch$.pipe(
+      debounceTime(200),
+      distinctUntilChanged(),
+      switchMap((term) => {
+        const clean = term.trim();
+        if (!clean) {
+          this.quickSearchLoading.set(false);
+          this.quickSearchOpen.set(false);
+          return of([] as ProductSummary[]);
+        }
+        this.quickSearchLoading.set(true);
+        this.quickSearchOpen.set(true);
+        return this.productRepo.search(clean, 0, 8).pipe(
+          switchMap((page) => of(page.content ?? [])),
+          catchError(() => of([] as ProductSummary[])),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((items) => {
+      this.quickSearchResults.set(items);
+      this.quickSearchLoading.set(false);
+    });
+
     const invoiceId = this.route.snapshot.queryParamMap.get('invoiceId');
     if (invoiceId) {
       this.facade.loadDraft(invoiceId);
       return;
+    }
+
+    const customerIdParam = this.route.snapshot.queryParamMap.get('customerId');
+    if (customerIdParam) {
+      const customerId = Number(customerIdParam);
+      if (Number.isFinite(customerId) && customerId > 0) {
+        this.customerRepo.getById(customerId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: (customer) => { if (customer) this.facade.selectCustomer(customer); },
+          error: () => { /* ignore missing customer deep-link */ },
+        });
+      }
     }
 
     const snapshot = this.cartStorage.load();
@@ -677,14 +1001,56 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  onQuickSearchChange(term: string): void {
+    this.quickSearch$.next(term || '');
+  }
+
+  onQuickSearchEnter(): void {
+    const clean = this.quickSearchTerm.trim();
+    if (!clean) {
+      this.quickSearchLoading.set(true);
+      this.quickSearchOpen.set(true);
+      this.productRepo.search('', 0, 8).pipe(
+        catchError(() => of({ content: [] as ProductSummary[] })),
+        takeUntilDestroyed(this.destroyRef),
+      ).subscribe((page) => {
+        this.quickSearchResults.set(page.content ?? []);
+        this.quickSearchLoading.set(false);
+      });
+      return;
+    }
+    const existing = this.quickSearchResults();
+    if (existing.length === 1) {
+      this.onQuickAddProduct(existing[0]);
+      return;
+    }
+    this.quickSearch$.next(clean);
+  }
+
+  onQuickAddProduct(product: ProductSummary): void {
+    if (this.facade.saving()) return;
+    const added = this.facade.addProductLine(product, product.unit, 1);
+    if (added) {
+      this.toast.success(this.translate.instant('invoices.sale_page.workspace.quick_search_added'));
+      this.clearQuickSearch();
+    }
+  }
+
+  clearQuickSearch(): void {
+    this.quickSearchTerm = '';
+    this.quickSearchResults.set([]);
+    this.quickSearchOpen.set(false);
+    this.quickSearchLoading.set(false);
+  }
+
   ngAfterViewInit(): void {
     this.shortcuts.register({
-      focusSearch: () => void this.router.navigateByUrl('/app/invoices/sale'),
-      focusBarcode: () => void this.router.navigateByUrl('/app/invoices/sale'),
+      focusSearch: () => this.quickSearchInput?.nativeElement?.focus(),
+      focusBarcode: () => this.quickSearchInput?.nativeElement?.focus(),
       focusLineQuantity: () => { if (this.facade.lines().length > 0) this.focusLineQuantity(0); },
       focusLinePrice: () => { if (this.facade.lines().length > 0) this.focusLinePrice(0); },
       validatePayment: () => { if (!this.facade.paymentDisabled()) this.onPayClicked(); },
-      clearSearch: () => undefined,
+      clearSearch: () => this.clearQuickSearch(),
       blurActiveInput: () => (document.activeElement as HTMLElement)?.blur(),
       newSale: () => this.onNewSale(),
     });
@@ -700,7 +1066,7 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
         this.mainPaymentActionVisible.set(false);
         return;
       }
-      const primaryAction = panel.querySelector<HTMLElement>('.smp-action-primary') ?? panel;
+      const primaryAction = panel.querySelector<HTMLElement>('button[variant="primary"], .smp-action-primary') ?? panel;
       this.paymentActionObserver = new IntersectionObserver(
         ([entry]) => this.mainPaymentActionVisible.set(entry.isIntersecting && entry.intersectionRatio > 0.35),
         { threshold: [0, 0.35, 1] },

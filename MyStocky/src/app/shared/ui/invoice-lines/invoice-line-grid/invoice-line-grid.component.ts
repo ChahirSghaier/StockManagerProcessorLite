@@ -13,103 +13,109 @@ import { MoneyDecimal } from '../../../../core/utils/money-decimal';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, TranslatePipe, InvoiceLineRowComponent, SmpButtonComponent],
   template: `
-    <div class="line-grid business-items sale-items" *ngIf="lines.length; else emptyCart">
-      <div class="table-head business-head">
-        <span>{{ 'invoices.sale_page.col_product' | translate }}</span>
-        <span>{{ 'invoices.sale_page.col_qty' | translate }}</span>
-        <span>{{ 'invoices.sale_page.col_unit' | translate }}</span>
-        <span>{{ 'invoices.business_item.price_label_ttc' | translate }}</span>
-        <span>{{ 'invoices.sale_page.col_action' | translate }}</span>
+    <div class="commercial-table-shell" [attr.aria-label]="'invoices.sale_page.workspace.table_aria' | translate">
+      <div class="line-grid business-items sale-items" *ngIf="lines.length; else emptyCart">
+        <div class="table-head business-head">
+          <span>{{ 'invoices.sale_page.col_product' | translate }}</span>
+          <span>{{ 'invoices.sale_page.col_qty' | translate }}</span>
+          <span>{{ 'invoices.sale_page.col_unit' | translate }}</span>
+          <span class="head-num">{{ 'invoices.sale_page.workspace.col_unit_price' | translate }}</span>
+          <span class="head-num">{{ 'invoices.sale_page.workspace.col_line_total' | translate }}</span>
+          <span aria-hidden="true"></span>
+        </div>
+
+        <app-invoice-line-row
+          *ngFor="let line of lines; trackBy: trackByClientLineId; let i = index"
+          [line]="line"
+          [lineSubtotal]="lineSubtotals[i] ?? null"
+          [index]="i"
+          [locked]="locked"
+          [active]="line.clientLineId === activeClientLineId"
+          [suggestions]="lineSuggestions[i] || []"
+          (changed)="onLineChanged(i)"
+          (unitChanged)="onLineUnitChanged(i)"
+          (designationChanged)="onLineDesignationChanged(i)"
+          (search)="onLineSearch(i)"
+          (linkProduct)="onLineLinkProduct(i, $event)"
+          (increment)="onLineIncrement(i)"
+          (decrement)="onLineDecrement(i)"
+          (quantityEnter)="onLineQuantityEnter(i)"
+          (priceEnter)="onLinePriceEnter(i)"
+          (priceSubmit)="priceSubmit.emit()"
+          (remove)="onLineRemove(i)"
+          (focused)="lineFocused.emit($event)"
+        />
       </div>
 
-      <app-invoice-line-row
-        *ngFor="let line of lines; trackBy: trackByClientLineId; let i = index"
-        [line]="line"
-        [lineSubtotal]="lineSubtotals[i] ?? null"
-        [index]="i"
-        [locked]="locked"
-        [active]="line.clientLineId === activeClientLineId"
-        [suggestions]="lineSuggestions[i] || []"
-        (changed)="onLineChanged(i)"
-        (unitChanged)="onLineUnitChanged(i)"
-        (designationChanged)="onLineDesignationChanged(i)"
-        (search)="onLineSearch(i)"
-        (linkProduct)="onLineLinkProduct(i, $event)"
-        (increment)="onLineIncrement(i)"
-        (decrement)="onLineDecrement(i)"
-        (quantityEnter)="onLineQuantityEnter(i)"
-        (priceEnter)="onLinePriceEnter(i)"
-        (priceSubmit)="priceSubmit.emit()"
-        (remove)="onLineRemove(i)"
-        (focused)="lineFocused.emit($event)"
-      />
-    </div>
+      <ng-template #emptyCart>
+        <div class="empty-cart">
+          <p>{{ 'invoices.sale_page.empty_cart' | translate }}</p>
+          <button smpButton variant="secondary" size="sm" type="button" *ngIf="emptyActionLabel" (click)="emptyAction.emit()">
+            {{ emptyActionLabel }}
+          </button>
+        </div>
+      </ng-template>
 
-    <ng-template #emptyCart>
-      <div class="empty-cart">
-        <p>{{ 'invoices.sale_page.empty_cart' | translate }}</p>
-        <button smpButton variant="secondary" type="button" *ngIf="emptyActionLabel" (click)="emptyAction.emit()">
-          {{ emptyActionLabel }}
+      <div class="line-footer">
+        <span class="tabular">{{ lines.length }} {{ 'invoices.sale_page.line_footer' | translate }}</span>
+        <button smpButton variant="secondary" size="sm" type="button" (click)="addManualLine.emit()" [disabled]="locked || addManualLineDisabled">
+          + {{ 'invoices.sale_page.add_item' | translate }}
         </button>
       </div>
-    </ng-template>
-
-    <div class="line-footer">
-      <span>{{ lines.length }} {{ 'invoices.sale_page.line_footer' | translate }}</span>
-      <button type="button" (click)="addManualLine.emit()" [disabled]="locked || addManualLineDisabled">{{ 'invoices.sale_page.add_item' | translate }}</button>
     </div>
   `,
   styles: [`
-    .line-grid { display: grid; gap: var(--smp-space-2); min-width: 0; max-width: 100%; padding-bottom: 4px; }
-    .business-items { gap: var(--smp-space-2); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+    .commercial-table-shell {
+      display: grid;
+      min-width: 0;
+      border-top: 1px solid var(--smp-border);
+      background: var(--smp-surface);
+    }
+    .line-grid { display: grid; gap: 0; min-width: 0; max-width: 100%; }
+    .business-items { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
     .business-head {
       display: grid;
-      grid-template-columns: minmax(260px, 1.45fr) minmax(150px, .72fr) minmax(120px, .52fr) minmax(160px, .72fr) 40px;
-      gap: 12px;
+      grid-template-columns: minmax(220px, 1.55fr) minmax(134px, .68fr) minmax(112px, .54fr) minmax(118px, .56fr) minmax(98px, .46fr) 36px;
+      gap: 10px;
       align-items: center;
       color: var(--smp-muted);
-      font-size: .73rem;
+      font-size: .7rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: .03em;
-      padding: 0 16px;
+      letter-spacing: .04em;
+      padding: 9px 12px;
+      background: var(--smp-surface-soft);
+      border-bottom: 1px solid var(--smp-border-strong);
     }
+    .head-num { text-align: end; }
     :host-context(html[dir="rtl"]) .business-head { direction: rtl; }
     .line-footer {
       display: flex;
       justify-content: space-between;
       gap: var(--smp-space-3);
       align-items: center;
-      border-radius: 20px;
-      padding: 14px;
-      border: 1px solid var(--smp-success);
-      background: var(--smp-success-soft);
-    }
-    .line-footer span { color: var(--smp-success); font-weight: 700; }
-    .line-footer button {
-      border: 0;
-      border-radius: var(--smp-radius-pill);
-      padding: var(--smp-space-3) var(--smp-space-4);
-      background: var(--smp-success);
-      color: white;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .line-footer button:disabled { opacity: .5; cursor: not-allowed; }
-    .empty-cart {
-      display:grid;
-      justify-items:center;
-      gap:var(--smp-space-3);
-      border: 1px dashed var(--smp-border-strong);
-      border-radius: 18px;
-      padding: 28px;
-      text-align: center;
+      padding: 9px 12px;
+      border-top: 1px solid var(--smp-border);
       background: var(--smp-surface-soft);
     }
-    .empty-cart p{margin:0}
-    @media (max-width: 980px) {
+    .line-footer span { color: var(--smp-muted); font-size: .78rem; font-weight: 600; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .empty-cart {
+      display: grid;
+      justify-items: center;
+      gap: var(--smp-space-3);
+      padding: 32px 20px;
+      text-align: center;
+      background: var(--smp-surface);
+      color: var(--smp-muted);
+      font-size: .86rem;
+    }
+    .empty-cart p { margin: 0; }
+    @media (max-width: 1180px) {
       .business-head { display: none; }
-      .line-footer { display: grid; }
+    }
+    @media (max-width: 640px) {
+      .line-footer { flex-wrap: wrap; }
     }
   `]
 })

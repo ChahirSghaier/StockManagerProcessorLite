@@ -315,9 +315,6 @@ interface LocationFormErrors {
     .policy-checks span { color:var(--smp-muted); }
     .policy-checks span.pass { color:var(--smp-success); }
 .head-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
-    .smp-action-primary { display:inline-flex; align-items:center; gap:7px; border-radius:8px; padding:11px 16px; background:var(--smp-primary,#1D4ED8); color:#fff; border:1px solid var(--smp-primary,#1D4ED8); font-weight:800; font-size:.88rem; text-decoration:none; cursor:pointer; transition:background .15s ease,border-color .15s ease,box-shadow .15s ease; }
-    .smp-action-primary::before { content:'+'; font-size:1.05rem; line-height:1; }
-    .smp-action-primary:hover { filter:brightness(1.1); box-shadow:var(--smp-shadow-soft); }
     .empty-cta { display:flex; justify-content:center; padding-top:14px; }
     .location-tree { display:grid; gap:6px; }
     .loc-row { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:var(--smp-space-3); align-items:center; border:1px solid var(--smp-border); border-radius:8px; padding:11px 13px; background:var(--smp-surface-soft); transition:border-color .15s ease,background .15s ease,box-shadow .15s ease; }

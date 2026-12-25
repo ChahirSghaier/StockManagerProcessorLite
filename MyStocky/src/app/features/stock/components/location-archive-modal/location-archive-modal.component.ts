@@ -160,9 +160,6 @@ import { TranslatePipe } from '@ngx-translate/core';
     .consequence-item{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--smp-text)}
     .item-check{color:var(--smp-success);font-weight:800;font-size:1rem}
     .modal-footer{padding:10px 18px;border-top:1px solid var(--smp-border);display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;background:var(--smp-surface-soft)}
-    .smp-action-danger{background:var(--smp-danger);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;cursor:pointer}
-    .smp-action-danger:hover:not(:disabled){background:var(--smp-danger-deep)}
-    .smp-action-danger:disabled{opacity:.6;cursor:not-allowed}
   `],
 })
 export class LocationArchiveModalComponent {

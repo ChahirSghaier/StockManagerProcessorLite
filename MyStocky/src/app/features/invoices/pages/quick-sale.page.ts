@@ -70,7 +70,7 @@ type PadTarget = 'RECEIVED' | 'QTY';
               <span class="kbd-hint"><kbd>Esc</kbd> {{ 'invoices.quick_sale.shortcut_close' | translate }}</span>
             </div>
           </div>
-          <a class="smp-action-secondary smp-action-sm" routerLink="/app/invoices/sale">
+          <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/sale">
             {{ 'invoices.quick_sale.full_sale' | translate }}
           </a>
         </header>
@@ -82,7 +82,7 @@ type PadTarget = 'RECEIVED' | 'QTY';
             <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
           <span>{{ 'invoices.sale_page.session_guard_message' | translate }}</span>
-          <a class="smp-action-primary smp-action-sm" routerLink="/app/pos-management/daily-session">
+          <a smpButton variant="primary" size="sm" routerLink="/app/pos-management/daily-session">
             {{ 'invoices.sale_page.session_guard_action' | translate }}
           </a>
         </div>
@@ -117,7 +117,9 @@ type PadTarget = 'RECEIVED' | 'QTY';
             <strong>{{ formServiceLabel() | translate }}</strong>
             <button
               type="button"
-              class="smp-action-ghost smp-action-icon smp-action-sm"
+              smpButton
+              variant="icon"
+              size="sm"
               (click)="closeServiceDialog()"
               [attr.aria-label]="'common.close' | translate"
             >
@@ -234,7 +236,10 @@ type PadTarget = 'RECEIVED' | 'QTY';
 
               <button
                 type="button"
-                class="smp-action-danger smp-action-icon smp-action-sm qs-remove-btn"
+                smpButton
+                variant="danger"
+                size="sm"
+                class="qs-remove-btn"
                 (click)="$event.stopPropagation(); removeLine(i)"
                 [disabled]="facade.saving()"
                 [attr.aria-label]="'invoices.business_item.remove_label' | translate"
@@ -257,7 +262,7 @@ type PadTarget = 'RECEIVED' | 'QTY';
             <p>{{ 'invoices.sale_page.state_pending_desc' | translate }}</p>
             <strong>{{ facade.currencySvc.format(invoice.montantTTC ?? facade.totalTTC()) }}</strong>
             <div class="qs-success-buttons">
-              <a class="smp-action-primary" [routerLink]="['/app/invoices/sale', invoice.id]">{{ 'invoices.sale_page.state_view_invoice' | translate }}</a>
+              <a smpButton variant="primary" [routerLink]="['/app/invoices/sale', invoice.id]">{{ 'invoices.sale_page.state_view_invoice' | translate }}</a>
               <button smpButton variant="secondary" type="button" (click)="reset()">{{ 'invoices.quick_sale.new_sale_btn' | translate }}</button>
             </div>
           </div>
@@ -268,7 +273,7 @@ type PadTarget = 'RECEIVED' | 'QTY';
             <p class="qs-success-total">{{ facade.currencySvc.format(facade.totalTTC()) }}</p>
             <div class="qs-success-buttons">
               <button smpButton variant="primary" (click)="reset()">{{ 'invoices.quick_sale.new_sale_btn' | translate }}</button>
-              <a class="smp-action-secondary" [routerLink]="['/app/invoices/sale', invoice.id]">{{ 'invoices.quick_sale.view_invoice' | translate }}</a>
+              <a smpButton variant="secondary" [routerLink]="['/app/invoices/sale', invoice.id]">{{ 'invoices.quick_sale.view_invoice' | translate }}</a>
             </div>
           </div>
         </ng-container>
@@ -316,12 +321,12 @@ type PadTarget = 'RECEIVED' | 'QTY';
           />
 
           <div class="quick-cash-row" *ngIf="padTarget() === 'RECEIVED' && !noOpenSession()">
-            <button type="button" class="smp-action-outline smp-action-sm" (click)="setExactReceived()" [disabled]="!hasPositiveTotal()">
+            <button type="button" smpButton variant="outline" size="sm" (click)="setExactReceived()" [disabled]="!hasPositiveTotal()">
               {{ 'invoices.quick_sale.exact_btn' | translate }}
             </button>
-            <button type="button" class="smp-action-secondary smp-action-sm" (click)="addReceivedCash(10)">+10</button>
-            <button type="button" class="smp-action-secondary smp-action-sm" (click)="addReceivedCash(20)">+20</button>
-            <button type="button" class="smp-action-secondary smp-action-sm" (click)="addReceivedCash(50)">+50</button>
+            <button type="button" smpButton variant="secondary" size="sm" (click)="addReceivedCash(10)">+10</button>
+            <button type="button" smpButton variant="secondary" size="sm" (click)="addReceivedCash(20)">+20</button>
+            <button type="button" smpButton variant="secondary" size="sm" (click)="addReceivedCash(50)">+50</button>
           </div>
 
           <div class="qs-change" *ngIf="hasChange()">

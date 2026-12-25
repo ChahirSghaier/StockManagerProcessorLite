@@ -13,21 +13,26 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AgentDailySessionRepository } from '../data/agent-daily-session.repository';
 import { AgentDailySession, AgentDailySessionFilter } from '../models/agent-daily-session.model';
 import { CurrencyService } from '../../../core/services/currency.service';
-
 import { ErrorStateComponent } from '../../../shared/ui/error-state.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
+import { SmpPaginationComponent } from '../../../shared/ui/smp-pagination.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 
 @Component({
   selector: 'app-agent-sessions-audit-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, PageHeaderComponent, KpiCardComponent, EmptyStateComponent, SkeletonListComponent, ErrorStateComponent],
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, PageHeaderComponent, KpiCardComponent, EmptyStateComponent, SkeletonListComponent, ErrorStateComponent, SmpButtonComponent, SmpPaginationComponent, StatusBadgeComponent],
   template: `
     <app-page-header
       [eyebrow]="'pos_management.session_audit.eyebrow' | translate"
       [title]="'pos_management.session_audit.title' | translate"
       [description]="'pos_management.session_audit.description' | translate"
     >
-      <button class="smp-action-secondary" type="button" (click)="load(0)">{{ 'pos_management.session_audit.refresh_btn' | translate }}</button>
+      <a smpButton variant="secondary" size="sm" routerLink="/app/sessions">{{ 'sessions_ui.workspace.tab_overview' | translate }}</a>
+      <a smpButton variant="secondary" size="sm" routerLink="/app/sessions/by-agent">{{ 'sessions_ui.filter_extra.by_agent_link' | translate }}</a>
+      <a smpButton variant="secondary" size="sm" routerLink="/app/sessions/calendar">{{ 'sessions_ui.workspace.tab_calendar' | translate }}</a>
+      <button smpButton variant="secondary" size="sm" type="button" [loading]="loading()" (click)="load(0)">{{ 'pos_management.session_audit.refresh_btn' | translate }}</button>
     </app-page-header>
 
     <section class="kpi-row">
@@ -64,7 +69,9 @@ import { ErrorStateComponent } from '../../../shared/ui/error-state.component';
         <select [(ngModel)]="filter.status" name="status">
           <option value="">{{ 'pos_management.session_audit.period_all' | translate }}</option>
           <option value="OPEN">{{ 'pos_management.session_audit.status_open' | translate }}</option>
+          <option value="SCHEDULED">{{ 'sessions_ui.status.SCHEDULED' | translate }}</option>
           <option value="CLOSED">{{ 'pos_management.session_audit.status_closed' | translate }}</option>
+          <option value="CANCELLED">{{ 'sessions_ui.status.CANCELLED' | translate }}</option>
         </select>
       </label>
       <label>
@@ -85,7 +92,7 @@ import { ErrorStateComponent } from '../../../shared/ui/error-state.component';
         <span>{{ 'pos_management.session_audit.date_to' | translate }}</span>
         <input type="date" [(ngModel)]="filter.dateTo" name="dateTo" />
       </label>
-      <button class="smp-action-primary" type="button" (click)="load(0)">{{ 'pos_management.session_audit.apply_btn' | translate }}</button>
+      <button smpButton variant="primary" size="sm" type="button" (click)="load(0)">{{ 'pos_management.session_audit.apply_btn' | translate }}</button>
     </section>
 
     <app-skeleton-list *ngIf="loading()" [rows]="6" />
@@ -126,14 +133,23 @@ import { ErrorStateComponent } from '../../../shared/ui/error-state.component';
         <strong>{{ number(session.returnCount) }}</strong>
         <strong>{{ money(session.totalRevenue) }}</strong>
         <b class="status" [ngClass]="presenceTone(session)">{{ presenceLabel(session) }}</b>
-        <a class="smp-action-secondary" [routerLink]="['/app/agent-sessions', session.id]">{{ 'pos_management.session_audit.table_details' | translate }}</a>
+        <div class="row-actions">
+          <app-status-badge *ngIf="session.autoClosed" [label]="'sessions_ui.badges.auto_closed' | translate" tone="warning" />
+          <app-status-badge *ngIf="session.cashStatus === 'SHORTAGE'" [label]="'sessions_ui.badges.variance_shortage' | translate" tone="danger" />
+          <app-status-badge *ngIf="session.cashStatus === 'SURPLUS'" [label]="'sessions_ui.badges.variance_surplus' | translate" tone="warning" />
+          <app-status-badge *ngIf="session.legacySnapshot" [label]="'sessions_ui.badges.legacy_partial' | translate" tone="secondary" />
+          <a smpButton variant="secondary" size="sm" [routerLink]="['/app/agent-sessions', session.id]">{{ 'pos_management.session_audit.table_details' | translate }}</a>
+        </div>
       </article>
 
-      <div class="pager" *ngIf="page().totalPages > 1">
-        <button type="button" [disabled]="!page().hasPrevious" (click)="load(page().page - 1)">{{ 'pos_management.session_audit.prev' | translate }}</button>
-        <span>{{ 'pos_management.session_audit.page_label' | translate:{page: page().page + 1, total: page().totalPages} }}</span>
-        <button type="button" [disabled]="!page().hasNext" (click)="load(page().page + 1)">{{ 'pos_management.session_audit.next' | translate }}</button>
-      </div>
+      <app-smp-pagination
+        *ngIf="page().totalPages > 1"
+        [page]="page().page"
+        [totalPages]="page().totalPages"
+        [totalElements]="page().totalElements"
+        [pageSize]="page().pageSize || 14"
+        (pageChange)="load($event)"
+      />
     </section>
 
     <ng-template #empty>
@@ -165,6 +181,7 @@ import { ErrorStateComponent } from '../../../shared/ui/error-state.component';
     .status.absent{background:var(--smp-warning-soft);color:var(--smp-warning)}
     .status.suspended{background:var(--smp-danger-soft);color:var(--smp-danger)}
     .status.disabled{background:var(--smp-surface);color:var(--smp-muted);border-color:var(--smp-border)}
+    .row-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
     .pager{display:flex;justify-content:flex-end;align-items:center;gap:10px;color:var(--smp-muted);font-weight:850}
     .pager button{border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface);color:var(--smp-text);padding:9px 12px;font-weight:850}
     .pager button:disabled{opacity:.5}
@@ -238,7 +255,7 @@ export class AgentSessionsAuditPage implements OnInit {
   }
 
   number(value?: number): string {
-    return Number(value ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 });
+    return Number(value ?? 0).toLocaleString(this.currencySvc.locale(), { maximumFractionDigits: 0 });
   }
 
   money(value?: number): string {
@@ -246,7 +263,7 @@ export class AgentSessionsAuditPage implements OnInit {
   }
 
   time(value?: string | null): string {
-    return value ? new Date(value).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '-';
+    return value ? new Date(value).toLocaleTimeString(this.currencySvc.locale(), { hour: '2-digit', minute: '2-digit' }) : '-';
   }
 
   statusLabel(status?: string): string {

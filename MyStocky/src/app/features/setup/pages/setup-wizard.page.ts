@@ -371,8 +371,6 @@ interface SetupDraft {
       .aisle-mark { width:8px; height:8px; border-radius:999px; background:var(--smp-primary); box-shadow:0 0 0 3px var(--smp-primary-soft); }
       .aisle-remove { background:var(--smp-danger-soft); color:var(--smp-danger); border:none; width:30px; height:30px; border-radius:10px; cursor:pointer; font-size:.85rem; display:flex; align-items:center; justify-content:center; transition:all .15s; }
       .aisle-remove:hover { background:var(--smp-danger); color:#fff; }
-      .smp-action-tertiary { align-self:flex-start; background:transparent; border:1px dashed var(--smp-primary); color:var(--smp-primary); border-radius:12px; padding:8px 14px; font-weight:800; cursor:pointer; transition:all .15s; }
-      .smp-action-tertiary:hover { background:var(--smp-primary-soft); }
       .location-tree { display:grid; gap:6px; }
       .tree-root { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:12px; background:var(--smp-surface); border:1px solid var(--smp-border); }
       .tree-root.home { border-style:dashed; }

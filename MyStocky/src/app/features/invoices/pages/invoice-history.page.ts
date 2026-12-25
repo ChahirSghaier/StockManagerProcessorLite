@@ -13,6 +13,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.component';
 import { ConfirmModalComponent } from '../../../shared/ui/confirm-modal.component';
 import { SmpPaginationComponent } from '../../../shared/ui/smp-pagination.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 import { InvoiceFacadeService } from '../services/invoice-facade.service';
 import { InvoiceSummary } from '../models/invoice.model';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -25,17 +26,17 @@ import { SessionContextBannerComponent } from '../components/session-context-ban
   selector: 'app-invoice-history-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, PageHeaderComponent, BusinessSearchToolbarComponent, BusinessContextFilterComponent, EmptyStateComponent, ErrorStateComponent, SkeletonListComponent, ConfirmModalComponent, SmpPaginationComponent, TranslatePipe, SmpEnumPipe, SessionContextBannerComponent],
+  imports: [CommonModule, RouterLink, PageHeaderComponent, BusinessSearchToolbarComponent, BusinessContextFilterComponent, EmptyStateComponent, ErrorStateComponent, SkeletonListComponent, ConfirmModalComponent, SmpPaginationComponent, SmpButtonComponent, TranslatePipe, SmpEnumPipe, SessionContextBannerComponent],
   template: `
     <app-page-header
       [eyebrow]="'invoices.history_page.header_eyebrow' | translate"
       [title]="'invoices.history_page.header_title' | translate"
       [description]="'invoices.history_page.header_desc' | translate"
     >
-      <a class="smp-action-secondary" routerLink="/app/invoices/sale">{{ 'invoices.history_page.new_sale_btn' | translate }}</a>
-      <a class="smp-action-secondary" routerLink="/app/invoices/drafts">{{ 'invoices.drafts.eyebrow' | translate }}</a>
-      <a class="smp-action-secondary" *ngIf="isAdmin()" routerLink="/app/invoices/print">{{ 'invoices.history_page.print_btn' | translate }}</a>
-      <a class="smp-action-primary" routerLink="/app/invoices/returns">{{ 'invoices.history_page.return_btn' | translate }}</a>
+      <a smpButton variant="secondary" routerLink="/app/invoices/sale">{{ 'invoices.history_page.new_sale_btn' | translate }}</a>
+      <a smpButton variant="secondary" routerLink="/app/invoices/drafts">{{ 'invoices.drafts.eyebrow' | translate }}</a>
+      <a smpButton variant="secondary" *ngIf="isAdmin()" routerLink="/app/invoices/print">{{ 'invoices.history_page.print_btn' | translate }}</a>
+      <a smpButton variant="primary" routerLink="/app/invoices/returns">{{ 'invoices.history_page.return_btn' | translate }}</a>
     </app-page-header>
 
     <app-session-context-banner />
@@ -163,7 +164,7 @@ import { SessionContextBannerComponent } from '../components/session-context-ban
             <b *ngIf="invoice.retoursActifsCount && invoice.retoursActifsCount > 0" class="returns-badge">{{ invoice.retoursActifsCount }} {{ 'invoices.history_page.returns_badge' | translate }}</b>
           </div>
           <div class="actions-cell">
-            <a [routerLink]="detailRoute(invoice)" class="smp-action-secondary">{{ 'invoices.history_page.view_btn' | translate }}</a>
+            <a [routerLink]="detailRoute(invoice)" smpButton variant="secondary" size="sm">{{ 'invoices.history_page.view_btn' | translate }}</a>
           </div>
         </div>
       </div>

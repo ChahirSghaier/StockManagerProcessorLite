@@ -1,12 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Customer } from '../../models/customer.model';
-import { InvoiceCardComponent } from './invoice-card.component';
 import { CustomerSearchSelectorComponent } from '../../../../shared/business-selectors/customer-selector/customer-search-selector.component';
 import { PaymentModeBadgeComponent } from './payment-mode-badge.component';
 import { PaymentMode } from '../../../../shared/ui/payment-summary.component';
+import { StatusBadgeComponent } from '../../../../shared/ui/status-badge.component';
 
 export interface InvoiceHeaderStockKpi {
   totalStock: number;
@@ -18,7 +19,7 @@ export interface InvoiceHeaderStockKpi {
   selector: 'app-invoice-header',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, TranslatePipe, InvoiceCardComponent, CustomerSearchSelectorComponent, PaymentModeBadgeComponent],
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, CustomerSearchSelectorComponent, PaymentModeBadgeComponent, StatusBadgeComponent],
   templateUrl: './invoice-header.component.html',
   styleUrls: ['./invoice-header.component.scss'],
 })

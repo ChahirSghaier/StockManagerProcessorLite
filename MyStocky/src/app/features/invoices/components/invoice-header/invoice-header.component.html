@@ -1,17 +1,56 @@
-<section class="ih-grid">
-  <app-invoice-card [label]="'invoices.sale_page.meta_customer' | translate">
-    <app-customer-search-selector
-      [selected]="selectedCustomer"
-      [displayLabel]="customerLabel"
-      (select)="customerSelect.emit($event)"
+<section class="ih-strip" [attr.aria-label]="'invoices.sale_page.workspace.zone_header' | translate">
+  <div class="ih-cell ih-customer">
+    <span class="ih-label">{{ 'invoices.sale_page.meta_customer' | translate }}</span>
+    <div class="ih-customer-row">
+      <app-customer-search-selector
+        class="ih-customer-picker"
+        [selected]="selectedCustomer"
+        [displayLabel]="customerLabel"
+        (select)="customerSelect.emit($event)"
+      />
+      <a
+        *ngIf="selectedCustomer?.id"
+        class="ih-profile-link"
+        routerLink="/app/admin/customers"
+        [queryParams]="{ selected: selectedCustomer?.id }"
+      >
+        {{ 'invoices.sale_page.workspace.customer_profile_link' | translate }} →
+      </a>
+    </div>
+  </div>
+
+  <div class="ih-cell ih-date">
+    <label class="ih-label" for="smp-invoice-date">{{ 'invoices.sale_page.meta_date' | translate }}</label>
+    <input
+      id="smp-invoice-date"
+      class="ih-date-input tabular"
+      type="date"
+      [ngModel]="invoiceDate"
+      (ngModelChange)="dateChange.emit($event)"
+      name="invoiceDate"
     />
-  </app-invoice-card>
+  </div>
 
-  <app-invoice-card [label]="'invoices.sale_page.meta_date' | translate">
-    <input type="date" [ngModel]="invoiceDate" (ngModelChange)="dateChange.emit($event)" name="invoiceDate" />
-  </app-invoice-card>
+  <div class="ih-cell ih-reference">
+    <span class="ih-label">{{ 'invoices.sale_page.workspace.ref_label' | translate }}</span>
+    <div class="ih-ref-row">
+      <strong class="ih-ref tabular">{{ invoiceNumber || ('invoices.sale_page.workspace.ref_draft' | translate) }}</strong>
+      <app-status-badge
+        *ngIf="statusLabel"
+        [label]="statusLabel"
+        [tone]="invoiceNumber ? 'primary' : 'secondary'"
+      />
+    </div>
+    <small class="ih-ref-meta tabular">
+      {{ 'invoices.sale_page.workspace.lines_badge' | translate:{ count: totalLines } }}
+      <ng-container *ngIf="stockKpi?.hasIssue">
+        · <span class="ih-stock-warn">{{ 'invoices.sale_page.workspace.stock_alert_count' | translate:{ count: stockKpi?.lowCount } }}</span>
+      </ng-container>
+    </small>
+  </div>
 
-  <app-invoice-card [label]="'invoices.sale_page.pay_pill' | translate">
+  <div class="ih-cell ih-payment">
+    <span class="ih-label">{{ 'invoices.sale_page.pay_pill' | translate }}</span>
     <app-payment-mode-badge [label]="paymentModeLabel" [mode]="paymentMode" />
-  </app-invoice-card>
+  </div>
 </section>

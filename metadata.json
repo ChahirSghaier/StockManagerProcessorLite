@@ -1,0 +1,5 @@
+{
+  "name": "Stock Manager Processor Lite",
+  "description": "Gestion commerciale et stock pour PME — Angular web frontend with Node.js mock API backend.",
+  "requestFramePermissions": []
+}

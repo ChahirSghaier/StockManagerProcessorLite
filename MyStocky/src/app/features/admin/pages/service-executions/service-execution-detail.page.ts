@@ -117,7 +117,6 @@ import { ServiceExecutionStatus } from '../../models/service-execution.model';
     .status-badge.done { background:#E8F5E9; color:#2E7D32; }
     .status-badge.cancelled { background:#FFEBEE; color:#C62828; }
     .actions-strip { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
-    .smp-action-danger { background:var(--smp-danger); color:white; border:1px solid var(--smp-danger); }
     @media(max-width:900px) { .info-grid { grid-template-columns:1fr; } }
   `],
 })

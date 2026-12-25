@@ -117,9 +117,6 @@ import { resolveLocationPath } from '../utils/location-path';
     .head-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
     .stock-scope-note { display:flex; align-items:flex-start; gap:9px; padding:9px 12px; border-inline-start:3px solid var(--smp-primary); border-radius:8px; background:var(--smp-primary-soft); font-size:.82rem; }
     .scope-icon { flex:0 0 18px; width:18px; height:18px; display:grid; place-items:center; border-radius:50%; color:var(--smp-primary); background:var(--smp-surface); font-size:.76rem; font-weight:900; }
-    .smp-action-primary { display:inline-flex; align-items:center; gap:7px; border-radius:8px; padding:11px 16px; background:var(--smp-primary,#1D4ED8); color:#fff; border:1px solid var(--smp-primary,#1D4ED8); font-weight:800; font-size:.88rem; text-decoration:none; cursor:pointer; transition:background .15s ease,border-color .15s ease,box-shadow .15s ease; }
-    .smp-action-primary::before { content:'+'; font-size:1.05rem; line-height:1; }
-    .smp-action-primary:hover { filter:brightness(1.1); box-shadow:var(--smp-shadow-soft); }
     .empty-cta { display:flex; justify-content:center; padding-top:14px; }
     .location-tree { display:grid; gap:8px; }
     .loc-row { position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(116px,auto) auto; grid-template-areas:'main stock actions'; gap:var(--smp-space-3); align-items:center; min-width:0; border:1px solid var(--smp-border); border-radius:12px; padding:10px 12px; background:var(--smp-surface-soft); transition:border-color .15s ease,background .15s ease,box-shadow .15s ease; }

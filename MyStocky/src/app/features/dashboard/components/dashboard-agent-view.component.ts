@@ -10,12 +10,13 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { ConfirmModalComponent } from '../../../shared/ui/confirm-modal.component';
 import { fadeSlideUp, listStagger } from '../../../shared/animations/dashboard.animations';
 import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 
 @Component({
   selector: 'app-dashboard-agent-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, TranslatePipe, EmptyStateComponent, ConfirmModalComponent, SmpEnumPipe],
+  imports: [CommonModule, RouterLink, TranslatePipe, EmptyStateComponent, ConfirmModalComponent, SmpEnumPipe, SmpButtonComponent],
   animations: [fadeSlideUp, listStagger],
   template: `
     <section class="agent-grid" [@listStagger]="activities.length">
@@ -27,13 +28,13 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
             <p>{{ 'dashboard.agent.session_desc' | translate }}</p>
           </div>
           <div class="session-actions">
-            <button class="smp-action-primary" type="button"
-              *ngIf="!dailySession" [disabled]="sessionSaving"
+            <button smpButton variant="primary" size="sm" type="button"
+              *ngIf="!dailySession" [disabled]="sessionSaving" [loading]="sessionSaving"
               (click)="openSession.emit()">
               {{ sessionSaving ? ('dashboard.agent.opening' | translate) : ('dashboard.agent.open_register' | translate) }}
             </button>
-            <button class="smp-action-secondary danger" type="button"
-              *ngIf="dailySession" [disabled]="sessionSaving"
+            <button smpButton variant="danger" size="sm" type="button"
+              *ngIf="dailySession" [disabled]="sessionSaving" [loading]="sessionSaving"
               (click)="closeSession.emit()">
               {{ sessionSaving ? ('dashboard.agent.closing' | translate) : ('dashboard.agent.close_register' | translate) }}
             </button>
@@ -62,10 +63,10 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
           </div>
         </div>
         <div class="agent-quick-links">
-          <a class="smp-action-secondary smp-action-sm" routerLink="/app/products">{{ 'dashboard.actions.catalog' | translate }}</a>
-          <a class="smp-action-secondary smp-action-sm" routerLink="/app/invoices/quick-sale" *ngIf="dailySession">{{ 'dashboard.actions.quick_sale' | translate }}</a>
-          <a class="smp-action-secondary smp-action-sm" routerLink="/app/invoices/history">{{ 'dashboard.agent.journal' | translate }}</a>
-          <a class="smp-action-secondary smp-action-sm" routerLink="/app/pos-management/daily-session">{{ 'dashboard.agent.session_cockpit' | translate }}</a>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/products">{{ 'dashboard.actions.catalog' | translate }}</a>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/quick-sale" *ngIf="dailySession">{{ 'dashboard.actions.quick_sale' | translate }}</a>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/history">{{ 'dashboard.agent.journal' | translate }}</a>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/pos-management/daily-session">{{ 'dashboard.agent.session_cockpit' | translate }}</a>
         </div>
       </article>
 
@@ -75,7 +76,7 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
             <span class="smp-pill primary">{{ 'dashboard.agent.my_activity' | translate }}</span>
             <h3>{{ 'dashboard.agent.activity_title' | translate }}</h3>
           </div>
-          <a class="smp-action-secondary smp-action-sm" routerLink="/app/invoices/history">{{ 'dashboard.agent.journal' | translate }}</a>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/history">{{ 'dashboard.agent.journal' | translate }}</a>
         </div>
 
         <div class="agent-charts-section" *ngIf="dailySession; else noSession">
@@ -136,7 +137,7 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
             <span class="smp-pill success">{{ 'dashboard.agent.stock' | translate }}</span>
             <h3>{{ 'dashboard.agent.stock_title' | translate }}</h3>
           </div>
-          <a class="smp-action-secondary smp-action-sm" routerLink="/app/products">{{ 'dashboard.actions.catalog' | translate }}</a>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/products">{{ 'dashboard.actions.catalog' | translate }}</a>
         </div>
         <div class="premium-bar-list" *ngIf="stockBars().length; else emptyStock">
           <a *ngFor="let item of stockBars(); trackBy: trackByIndex" [routerLink]="item.route" [queryParams]="item.queryParams" class="premium-bar-item">
@@ -169,8 +170,8 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
           </div>
           <div class="agent-recent-head-actions">
             <small>{{ activities.length }} {{ 'dashboard.agent.events' | translate }}</small>
-            <a class="smp-action-secondary smp-action-sm" routerLink="/app/activity">{{ 'welcome_bar.see_all_activity' | translate }}</a>
-            <a class="smp-action-secondary smp-action-sm" routerLink="/app/reports">{{ 'welcome_bar.sc_my_reports' | translate }}</a>
+            <a smpButton variant="secondary" size="sm" routerLink="/app/activity">{{ 'welcome_bar.see_all_activity' | translate }}</a>
+            <a smpButton variant="secondary" size="sm" routerLink="/app/reports">{{ 'welcome_bar.sc_my_reports' | translate }}</a>
           </div>
         </div>
         <div class="smp-activity-list" *ngIf="activities.length; else emptyActivity">

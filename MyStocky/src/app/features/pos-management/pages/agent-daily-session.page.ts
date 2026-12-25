@@ -14,12 +14,14 @@ import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.componen
 import { AgentDailySessionRepository } from '../data/agent-daily-session.repository';
 import { SessionIntentFactory } from '../services/session-intent.factory';
 import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-session.model';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 
 @Component({
   selector: 'app-agent-daily-session-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, ErrorStateComponent, SkeletonListComponent],
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, ErrorStateComponent, SkeletonListComponent, SmpButtonComponent, StatusBadgeComponent],
   template: `
     <section class="cockpit-page">
       <header class="cockpit-header">
@@ -34,10 +36,12 @@ import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-s
           <h1>{{ activeSession() ? ('sessions_ui.cockpit.title_active' | translate) : ('sessions_ui.cockpit.title_idle' | translate) }}</h1>
         </div>
         <div class="header-actions">
-          <a class="btn btn-ghost" routerLink="/app/sessions/calendar">{{ 'sessions_ui.cockpit.nav_calendar' | translate }}</a>
-          <button class="btn btn-ghost" type="button" (click)="load()">{{ 'sessions_ui.common.refresh' | translate }}</button>
-          <a *ngIf="activeSession()" class="btn btn-primary" routerLink="/app/invoices/sale">{{ 'sessions_ui.cockpit.action_new_sale' | translate }}</a>
-          <button *ngIf="!activeSession()" class="btn btn-primary" type="button" [disabled]="saving()" (click)="openSession()">
+          <a smpButton variant="secondary" size="sm" routerLink="/app/dashboard">{{ 'welcome_bar.sc_dashboard' | translate }}</a>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/sessions">{{ 'sessions_ui.filter_extra.all_sessions_link' | translate }}</a>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/sessions/calendar">{{ 'sessions_ui.cockpit.nav_calendar' | translate }}</a>
+          <button smpButton variant="secondary" size="sm" type="button" (click)="load()">{{ 'sessions_ui.common.refresh' | translate }}</button>
+          <a *ngIf="activeSession()" smpButton variant="primary" size="sm" routerLink="/app/invoices/sale/cart">{{ 'sessions_ui.cockpit.action_new_sale' | translate }}</a>
+          <button *ngIf="!activeSession()" smpButton variant="primary" size="sm" type="button" [disabled]="saving()" [loading]="saving()" (click)="openSession()">
             {{ saving() ? ('sessions_ui.cockpit.opening' | translate) : ('sessions_ui.cockpit.open_session' | translate) }}
           </button>
         </div>
@@ -67,8 +71,8 @@ import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-s
               </p>
             </div>
             <div class="state-actions">
-              <a class="btn btn-secondary" [routerLink]="detailRoute(sess.id)">{{ 'sessions_ui.common.view_detail' | translate }}</a>
-              <button class="btn btn-danger-outline" type="button" [disabled]="saving()" (click)="promptClose()">
+              <a smpButton variant="secondary" size="sm" [routerLink]="detailRoute(sess.id)">{{ 'sessions_ui.common.view_detail' | translate }}</a>
+              <button smpButton variant="danger" size="sm" type="button" [disabled]="saving()" (click)="promptClose()">
                 {{ 'sessions_ui.cockpit.close_session' | translate }}
               </button>
             </div>
@@ -83,8 +87,8 @@ import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-s
               </p>
             </div>
             <div class="state-actions">
-              <a *ngIf="isAdmin()" class="btn btn-secondary" routerLink="/app/invoices/sale">{{ 'sessions_ui.cockpit.sell_out_of_session' | translate }}</a>
-              <button class="btn btn-primary" type="button" [disabled]="saving()" (click)="openSession()">
+              <a *ngIf="isAdmin()" smpButton variant="secondary" size="sm" routerLink="/app/invoices/sale/cart">{{ 'sessions_ui.cockpit.sell_out_of_session' | translate }}</a>
+              <button smpButton variant="primary" size="sm" type="button" [disabled]="saving()" [loading]="saving()" (click)="openSession()">
                 {{ saving() ? ('sessions_ui.cockpit.opening' | translate) : ('sessions_ui.cockpit.open_new_shift' | translate) }}
               </button>
             </div>
@@ -135,7 +139,9 @@ import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-s
                     <span class="shift-sub">{{ 'sessions_ui.status.SCHEDULED' | translate }}</span>
                   </div>
                   <button
-                    class="btn btn-secondary btn-sm"
+                    smpButton
+                    variant="secondary"
+                    size="sm"
                     type="button"
                     [disabled]="saving() || !!activeSession()"
                     (click)="openScheduled(s)"
@@ -152,7 +158,7 @@ import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-s
             <section class="surface-block">
               <div class="block-head">
                 <h2>{{ 'sessions_ui.cockpit.recent_title' | translate }}</h2>
-                <a class="text-link" [routerLink]="isAdmin() ? '/app/agent-sessions' : '/app/sessions/calendar'">{{ (isAdmin() ? 'sessions_ui.cockpit.view_history' : 'sessions_ui.cockpit.open_calendar') | translate }}</a>
+                <a class="text-link" [routerLink]="isAdmin() ? '/app/agent-sessions' : '/app/sessions'">{{ (isAdmin() ? 'sessions_ui.cockpit.view_history' : 'sessions_ui.filter_extra.all_sessions_link') | translate }}</a>
               </div>
               <div class="table-wrap" *ngIf="recentSessions().length; else noRecent">
                 <table class="data-table">
@@ -171,12 +177,18 @@ import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-s
                       <td class="tabular">{{ s.sessionDate || '—' }}</td>
                       <td class="tabular">{{ formatTime(s.openedAt || s.scheduledStart) }} – {{ formatTime(s.closedAt || s.scheduledEnd) }}</td>
                       <td>
-                        <span class="status-text" [ngClass]="'st-' + (s.status || '').toLowerCase()">
-                          {{ ('sessions_ui.status.' + (s.status || 'CLOSED')) | translate }}
-                        </span>
+                        <div class="status-cell">
+                          <span class="status-text" [ngClass]="'st-' + (s.status || '').toLowerCase()">
+                            {{ ('sessions_ui.status.' + (s.status || 'CLOSED')) | translate }}
+                          </span>
+                          <app-status-badge *ngIf="s.autoClosed" [label]="'sessions_ui.badges.auto_closed' | translate" tone="warning" />
+                          <app-status-badge *ngIf="s.cashStatus === 'SHORTAGE'" [label]="'sessions_ui.badges.variance_shortage' | translate" tone="danger" />
+                          <app-status-badge *ngIf="s.cashStatus === 'SURPLUS'" [label]="'sessions_ui.badges.variance_surplus' | translate" tone="warning" />
+                          <app-status-badge *ngIf="s.legacySnapshot" [label]="'sessions_ui.badges.legacy_partial' | translate" tone="secondary" />
+                        </div>
                       </td>
-                      <td class="num tabular">{{ formatNum(s.salesInvoiceCount) }}</td>
-                      <td class="num tabular strong">{{ money(s.totalRevenue) }}</td>
+                      <td class="num tabular">{{ s.legacySnapshot && s.salesInvoiceCount == null ? 'N/D' : formatNum(s.salesInvoiceCount) }}</td>
+                      <td class="num tabular strong">{{ s.legacySnapshot && s.totalRevenue == null ? 'N/D' : money(s.totalRevenue) }}</td>
                       <td class="end">
                         <a class="text-link" [routerLink]="detailRoute(s.id)">{{ 'sessions_ui.common.view_detail' | translate }}</a>
                       </td>
@@ -264,6 +276,16 @@ import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-s
         <div class="modal-panel" (click)="$event.stopPropagation()">
           <h3>{{ 'sessions_ui.cockpit.close_modal_title' | translate }}</h3>
           <p class="modal-desc">{{ 'sessions_ui.cockpit.close_modal_desc' | translate }}</p>
+          <div class="close-recap" *ngIf="activeSession() as s">
+            <div>
+              <span>{{ 'sessions_ui.close_modal.recap_sales' | translate }}</span>
+              <strong class="tabular">{{ formatNum(s.salesInvoiceCount) }}</strong>
+            </div>
+            <div>
+              <span>{{ 'sessions_ui.close_modal.recap_collected' | translate }}</span>
+              <strong class="tabular">{{ money(s.totalRevenue) }}</strong>
+            </div>
+          </div>
           <label class="field">
             <span>{{ 'sessions_ui.cockpit.declared_cash' | translate }}</span>
             <input type="number" [(ngModel)]="declaredCash" min="0" step="0.001" [placeholder]="String(activeSession()?.totalRevenue ?? 0)" />
@@ -272,9 +294,10 @@ import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-s
             <span>{{ 'sessions_ui.cockpit.close_note' | translate }}</span>
             <textarea [(ngModel)]="closeNote" rows="2" [placeholder]="'sessions_ui.cockpit.close_note_ph' | translate"></textarea>
           </label>
+          <p class="irreversible-note" role="note">{{ 'sessions_ui.close_modal.irreversible_note' | translate }}</p>
           <div class="modal-foot">
-            <button type="button" class="btn btn-ghost" (click)="cancelClose()">{{ 'sessions_ui.common.cancel' | translate }}</button>
-            <button type="button" class="btn btn-danger" [disabled]="saving()" (click)="confirmClose()">
+            <button smpButton variant="secondary" size="sm" type="button" (click)="cancelClose()">{{ 'sessions_ui.common.cancel' | translate }}</button>
+            <button smpButton variant="danger" size="sm" type="button" [disabled]="saving()" [loading]="saving()" (click)="confirmClose()">
               {{ saving() ? ('sessions_ui.cockpit.closing' | translate) : ('sessions_ui.cockpit.confirm_close' | translate) }}
             </button>
           </div>
@@ -290,19 +313,12 @@ import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-s
     h2 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--smp-text); letter-spacing: -0.015em; }
     .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-    .btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding-inline: 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; border: 1px solid transparent; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-sm { height: 30px; padding-inline: 10px; font-size: 0.78rem; }
-    .btn-primary { background: var(--smp-primary); color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: var(--smp-primary-deep); }
-    .btn-secondary { background: var(--smp-surface); border-color: var(--smp-border-strong); color: var(--smp-text); }
-    .btn-secondary:hover:not(:disabled) { background: var(--smp-surface-soft); }
-    .btn-ghost { background: transparent; border-color: var(--smp-border); color: var(--smp-text-secondary); }
-    .btn-ghost:hover:not(:disabled) { background: var(--smp-surface-soft); color: var(--smp-text); }
-    .btn-danger-outline { background: transparent; border-color: var(--smp-danger-border); color: var(--smp-danger); }
-    .btn-danger-outline:hover:not(:disabled) { background: var(--smp-danger-soft); }
-    .btn-danger { background: var(--smp-danger); color: #fff; }
-    .btn-danger:hover:not(:disabled) { background: var(--smp-danger-deep); }
+    .status-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .close-recap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px 12px; border: 1px solid var(--smp-border); border-radius: 10px; background: var(--smp-surface-soft); }
+    .close-recap div { display: grid; gap: 2px; }
+    .close-recap span { font-size: 0.74rem; color: var(--smp-muted); font-weight: 600; }
+    .close-recap strong { font-size: 1rem; color: var(--smp-text); }
+    .irreversible-note { margin: 0; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--smp-warning); background: var(--smp-warning-soft); color: var(--smp-text); font-size: 0.78rem; line-height: 1.4; }
 
     .state-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px; border-radius: 12px; background: var(--smp-surface); border: 1px solid var(--smp-border); }
     .state-panel.state-open { background: color-mix(in srgb, var(--smp-success) 5%, var(--smp-surface)); border-color: color-mix(in srgb, var(--smp-success) 28%, var(--smp-border)); }

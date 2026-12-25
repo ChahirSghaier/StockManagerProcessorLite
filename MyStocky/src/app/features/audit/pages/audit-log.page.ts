@@ -12,6 +12,9 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/ui/error-state.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
+import { SmpPaginationComponent } from '../../../shared/ui/smp-pagination.component';
+import { StatusBadgeComponent, StatusTone } from '../../../shared/ui/status-badge.component';
 import { routeTransition } from '../../../shared/animations/dashboard.animations';
 
 @Component({
@@ -28,6 +31,9 @@ import { routeTransition } from '../../../shared/animations/dashboard.animations
     ErrorStateComponent,
     EmptyStateComponent,
     SmpDetailPanelComponent,
+    SmpButtonComponent,
+    SmpPaginationComponent,
+    StatusBadgeComponent,
   ],
   animations: [routeTransition],
   template: `
@@ -37,12 +43,22 @@ import { routeTransition } from '../../../shared/animations/dashboard.animations
         [title]="'audit_page.title' | translate"
         [description]="'audit_page.desc' | translate"
       >
-        <span class="admin-only-chip">ADMIN</span>
-        <a class="smp-action-secondary" routerLink="/app/activity">{{ 'welcome_bar.sc_activity' | translate }}</a>
-        <a class="smp-action-secondary" routerLink="/app/stock/audit">{{ 'activity_page.link_stock_movements' | translate }}</a>
-        <button class="smp-action-secondary" type="button" [disabled]="exporting()" (click)="export('CSV')">CSV</button>
-        <button class="smp-action-primary" type="button" [disabled]="exporting()" (click)="export('PDF')">PDF</button>
+        <app-status-badge label="ADMIN" tone="danger" />
+        <a smpButton variant="secondary" size="sm" routerLink="/app/activity">{{ 'welcome_bar.sc_activity' | translate }}</a>
+        <a smpButton variant="secondary" size="sm" routerLink="/app/stock/audit">{{ 'activity_page.link_stock_movements' | translate }}</a>
+        <button smpButton variant="secondary" size="sm" type="button" [disabled]="exporting()" (click)="export('CSV')">CSV</button>
+        <button smpButton variant="primary" size="sm" type="button" [disabled]="exporting()" [loading]="exporting()" (click)="export('PDF')">PDF</button>
       </app-page-header>
+
+      <!-- Register Distinction Banner -->
+      <div class="register-note" role="note">
+        <strong>Registre de contrôle (ADMIN) :</strong>
+        <span>
+          trace les événements système, accès refusés et modifications d'entités. Distinct de
+          <a routerLink="/app/activity">l'Activité du jour</a> (opérations commerciales courantes) et des
+          <a routerLink="/app/stock/audit">Mouvements de stock</a> (variations de quantités).
+        </span>
+      </div>
 
       <!-- Audit Summary KPIs -->
       <section class="summary-strip" *ngIf="summary() as sum">
@@ -107,8 +123,21 @@ import { routeTransition } from '../../../shared/animations/dashboard.animations
             </select>
           </label>
           <label class="field">
+            <span>Opération</span>
+            <select [(ngModel)]="filter.action" (change)="load(0)">
+              <option value="">{{ 'activity_page.opt_all' | translate }}</option>
+              <option value="LOGIN">LOGIN</option>
+              <option value="ACCESS_DENIED">ACCESS_DENIED</option>
+              <option value="INVOICE_CREATED">INVOICE_CREATED</option>
+              <option value="PAYMENT_RECORDED">PAYMENT_RECORDED</option>
+              <option value="SESSION_CLOSED">SESSION_CLOSED</option>
+              <option value="STOCK_ADJUSTED">STOCK_ADJUSTED</option>
+              <option value="PRODUCT_UPDATED">PRODUCT_UPDATED</option>
+            </select>
+          </label>
+          <label class="field">
             <span>{{ 'audit_page.filter_result' | translate }}</span>
-            <select [(ngModel)]="filter.result" (change)="load()">
+            <select [(ngModel)]="filter.result" (change)="load(0)">
               <option value="ALL">{{ 'activity_page.opt_all' | translate }}</option>
               <option value="SUCCESS">SUCCESS</option>
               <option value="DENIED">DENIED</option>
@@ -117,21 +146,21 @@ import { routeTransition } from '../../../shared/animations/dashboard.animations
           </label>
           <label class="field">
             <span>{{ 'audit_page.filter_user' | translate }}</span>
-            <select [(ngModel)]="filter.userId" (change)="load()">
+            <select [(ngModel)]="filter.userId" (change)="load(0)">
               <option value="">{{ 'activity_page.opt_all_actors' | translate }}</option>
               <option *ngFor="let a of actors()" [value]="a.id">{{ a.fullName }} ({{ a.role }})</option>
             </select>
           </label>
           <label class="field search-field">
             <span>{{ 'audit_page.filter_search' | translate }}</span>
-            <input type="search" [(ngModel)]="filter.q" [placeholder]="'audit_page.search_ph' | translate" (keyup.enter)="load()" />
+            <input type="search" [(ngModel)]="filter.q" [placeholder]="'audit_page.search_ph' | translate" (keyup.enter)="load(0)" />
           </label>
         </div>
         <div class="filters-footer">
           <span class="scope-note">{{ 'audit_page.integrity_note' | translate }}</span>
           <div class="filter-btns">
-            <button type="button" class="smp-action-secondary smp-action-sm" (click)="resetFilters()">{{ 'activity_page.btn_reset' | translate }}</button>
-            <button type="button" class="smp-action-primary smp-action-sm" (click)="load()">{{ 'audit_page.btn_apply' | translate }}</button>
+            <button smpButton variant="secondary" size="sm" type="button" (click)="resetFilters()">{{ 'activity_page.btn_reset' | translate }}</button>
+            <button smpButton variant="primary" size="sm" type="button" (click)="load(0)">{{ 'audit_page.btn_apply' | translate }}</button>
           </div>
         </div>
       </section>
@@ -188,7 +217,7 @@ import { routeTransition } from '../../../shared/animations/dashboard.animations
                   <small class="ref-sub" *ngIf="row.reference && row.reference !== '—'">{{ row.reference }}</small>
                 </td>
                 <td>
-                  <span [class]="'res-tag ' + resultTone(row.result || row.status)">{{ row.result || row.status || 'SUCCESS' }}</span>
+                  <app-status-badge [label]="row.result || row.status || 'SUCCESS'" [tone]="resultBadgeTone(row.result || row.status)" />
                 </td>
                 <td class="details-cell">
                   <span>{{ row.details || '—' }}</span>
@@ -198,6 +227,15 @@ import { routeTransition } from '../../../shared/animations/dashboard.animations
             </tbody>
           </table>
         </div>
+
+        <app-smp-pagination
+          *ngIf="totalPages() > 1"
+          [page]="filter.page || 0"
+          [totalPages]="totalPages()"
+          [totalElements]="totalElements()"
+          [pageSize]="filter.pageSize || 25"
+          (pageChange)="load($event)"
+        />
 
         <ng-template #emptyAudit>
           <app-empty-state
@@ -263,7 +301,7 @@ import { routeTransition } from '../../../shared/animations/dashboard.animations
         </div>
 
         <div panelFooter class="drawer-footer">
-          <button type="button" class="smp-action-secondary" (click)="selectedRow.set(null)">
+          <button smpButton variant="secondary" type="button" (click)="selectedRow.set(null)">
             {{ 'common.close' | translate }}
           </button>
         </div>
@@ -272,7 +310,10 @@ import { routeTransition } from '../../../shared/animations/dashboard.animations
   `,
   styles: [`
     .audit-workspace { display: grid; gap: 16px; }
-    .admin-only-chip { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 6px; background: var(--smp-danger-soft); color: var(--smp-danger); font-size: .74rem; font-weight: 700; letter-spacing: .04em; }
+    .register-note { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-radius: 10px; background: var(--smp-surface-soft); border: 1px solid var(--smp-border); border-inline-start: 3px solid var(--smp-primary); font-size: 0.82rem; color: var(--smp-text-secondary); }
+    .register-note strong { color: var(--smp-text); }
+    .register-note a { color: var(--smp-primary); font-weight: 700; text-decoration: none; }
+    .register-note a:hover { text-decoration: underline; }
     .summary-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; }
     .sum-card { padding: 12px 14px; border: 1px solid var(--smp-border); border-inline-start: 3px solid var(--smp-border); border-radius: 10px; background: var(--smp-surface); display: grid; gap: 4px; }
     .sum-card.primary { border-inline-start-color: var(--smp-primary); }
@@ -350,24 +391,28 @@ export class AuditLogPage implements OnInit {
   readonly summary = signal<AuditSummary | null>(null);
   readonly actors = signal<AuditActor[]>([]);
   readonly selectedRow = signal<AuditLog | null>(null);
+  readonly totalPages = signal(1);
+  readonly totalElements = signal(0);
 
   filter: AuditListFilter = {
     dateDebut: '',
     dateFin: '',
     category: 'ALL',
     entityType: 'ALL',
+    action: '',
     result: 'ALL',
     userId: '',
     q: '',
     page: 0,
-    pageSize: 50,
+    pageSize: 25,
   };
 
   ngOnInit(): void {
-    this.load();
+    this.load(0);
   }
 
-  load(): void {
+  load(page?: number): void {
+    if (typeof page === 'number') this.filter.page = Math.max(0, page);
     this.loading.set(true);
     this.error.set(null);
     const params: AuditListFilter = {
@@ -388,6 +433,8 @@ export class AuditLogPage implements OnInit {
       .subscribe((res) => {
         if (!res) return;
         this.rows.set(res.content ?? []);
+        this.totalPages.set(Math.max(1, res.totalPages ?? 1));
+        this.totalElements.set(res.totalElements ?? (res.content?.length ?? 0));
         this.summary.set(res.summary ?? null);
         this.actors.set(res.actors ?? []);
       });
@@ -399,13 +446,14 @@ export class AuditLogPage implements OnInit {
       dateFin: '',
       category: 'ALL',
       entityType: 'ALL',
+      action: '',
       result: 'ALL',
       userId: '',
       q: '',
       page: 0,
-      pageSize: 50,
+      pageSize: 25,
     };
-    this.load();
+    this.load(0);
   }
 
   selectRow(row: AuditLog): void {
@@ -453,5 +501,12 @@ export class AuditLogPage implements OnInit {
     if (r === 'DENIED') return 'denied';
     if (r === 'FAILURE' || r === 'ERROR') return 'fail';
     return 'ok';
+  }
+
+  resultBadgeTone(res?: string): StatusTone {
+    const r = String(res || 'SUCCESS').toUpperCase();
+    if (r === 'DENIED') return 'danger';
+    if (r === 'FAILURE' || r === 'ERROR') return 'warning';
+    return 'success';
   }
 }

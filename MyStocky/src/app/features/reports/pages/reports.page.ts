@@ -10,6 +10,8 @@ import { AuthSessionService } from '../../../core/services/auth-session.service'
 import { CurrencyService } from '../../../core/services/currency.service';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
+import { SmpDocumentActionBarComponent } from '../../../shared/ui/smp-document-action-bar.component';
 import { routeTransition } from '../../../shared/animations/dashboard.animations';
 import { ReportRepository } from '../data/report.repository';
 import {
@@ -50,7 +52,7 @@ const HISTORY_STORAGE_KEY = 'smp_report_history_v1';
   selector: 'app-reports-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, PageHeaderComponent, SkeletonListComponent, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterLink, PageHeaderComponent, SkeletonListComponent, SmpButtonComponent, SmpDocumentActionBarComponent, TranslatePipe],
   animations: [routeTransition],
   template: `
     <div [@routeTransition] class="reports-workspace">
@@ -62,8 +64,8 @@ const HISTORY_STORAGE_KEY = 'smp_report_history_v1';
         <span class="scope-chip" [class.personal]="!isAdmin()">
           {{ (isAdmin() ? 'welcome_bar.scope_global' : 'welcome_bar.scope_personal') | translate }}
         </span>
-        <a class="smp-action-secondary" routerLink="/app/activity">{{ 'welcome_bar.sc_activity' | translate }}</a>
-        <a class="smp-action-secondary" *ngIf="isAdmin()" routerLink="/app/audit">{{ 'welcome_bar.sc_audit' | translate }}</a>
+        <a smpButton variant="secondary" routerLink="/app/activity">{{ 'welcome_bar.sc_activity' | translate }}</a>
+        <a smpButton variant="secondary" *ngIf="isAdmin()" routerLink="/app/audit">{{ 'welcome_bar.sc_audit' | translate }}</a>
       </app-page-header>
 
       <!-- Domain Tabs -->
@@ -156,7 +158,7 @@ const HISTORY_STORAGE_KEY = 'smp_report_history_v1';
           </ng-container>
 
           <div class="filter-actions">
-            <button class="smp-action-primary" type="button" (click)="generateReport()" [disabled]="loading()">
+            <button smpButton variant="primary" type="button" (click)="generateReport()" [loading]="loading()">
               {{ 'reports.page.generate' | translate }}
             </button>
           </div>
@@ -165,34 +167,34 @@ const HISTORY_STORAGE_KEY = 'smp_report_history_v1';
 
       <div *ngIf="error()" class="error-banner no-print" role="alert">
         <span>{{ error() }}</span>
-        <button class="smp-action-secondary smp-action-sm" type="button" (click)="generateReport()">{{ 'common.retry' | translate }}</button>
+        <button smpButton variant="secondary" size="sm" type="button" (click)="generateReport()">{{ 'common.retry' | translate }}</button>
       </div>
 
       <app-skeleton-list *ngIf="loading()" [rows]="4" />
 
       <!-- Live Document Preview -->
       <section class="smp-card preview-card" *ngIf="generated() && !loading()">
-        <header class="preview-header no-print">
-          <div>
-            <div class="preview-status"><span class="status-dot"></span>{{ 'reports.page.generated' | translate }}</div>
-            <h2>{{ currentDomain().titleKey | translate }}</h2>
-            <p class="preview-meta">{{ 'reports.page.generated_on' | translate }} {{ generatedAt() | date:'medium' }} · {{ filterSummary() }}</p>
-          </div>
-          <div class="export-bar">
-            <button class="smp-action-primary smp-action-sm" type="button" [disabled]="saving()" (click)="exportFormat('PDF')">
-              {{ 'reports.page.download_pdf' | translate }}
-            </button>
-            <button class="smp-action-secondary smp-action-sm" type="button" [disabled]="saving()" (click)="exportFormat('CSV')">
-              {{ 'reports.page.download_csv' | translate }}
-            </button>
-            <button class="smp-action-secondary smp-action-sm" type="button" (click)="printReport()">
-              {{ 'reports.page.print_btn' | translate }}
-            </button>
-            <button class="smp-action-secondary smp-action-sm xlsx-preview-btn" type="button" [disabled]="saving()" (click)="exportFormat('XLSX')" [title]="'reports.page.xlsx_unavailable' | translate">
-              XLSX
-            </button>
-          </div>
-        </header>
+        <app-smp-document-action-bar
+          class="no-print"
+          [label]="'reports.page.preview' | translate"
+          [reference]="currentDomain().titleKey | translate"
+          [statusLabel]="'reports.page.generated' | translate"
+          statusTone="success"
+          [hint]="(generatedAt() | date:'medium') + ' · ' + filterSummary()"
+        >
+          <button smpButton variant="primary" size="sm" type="button" [loading]="saving()" (click)="exportFormat('PDF')">
+            {{ 'reports.page.download_pdf' | translate }}
+          </button>
+          <button smpButton variant="secondary" size="sm" type="button" [disabled]="saving()" (click)="exportFormat('CSV')">
+            {{ 'reports.page.download_csv' | translate }}
+          </button>
+          <button smpButton variant="secondary" size="sm" type="button" (click)="printReport()">
+            {{ 'reports.page.print_btn' | translate }}
+          </button>
+          <button smpButton variant="outline" size="sm" type="button" [disabled]="saving()" (click)="exportFormat('XLSX')" [title]="'reports.page.xlsx_unavailable' | translate">
+            XLSX
+          </button>
+        </app-smp-document-action-bar>
 
         <p class="xlsx-notice no-print" *ngIf="xlsxNotice()">{{ xlsxNotice() }}</p>
 
@@ -249,7 +251,7 @@ const HISTORY_STORAGE_KEY = 'smp_report_history_v1';
             <h3>{{ 'reports.page.history_title' | translate }}</h3>
             <p>{{ 'reports.page.history_desc' | translate }}</p>
           </div>
-          <button class="smp-action-secondary smp-action-sm" type="button" *ngIf="history().length" (click)="clearHistory()">
+          <button smpButton variant="secondary" size="sm" type="button" *ngIf="history().length" (click)="clearHistory()">
             {{ 'reports.page.history_clear' | translate }}
           </button>
         </div>
@@ -274,7 +276,7 @@ const HISTORY_STORAGE_KEY = 'smp_report_history_v1';
                 <td><span class="format-badge">{{ entry.format }}</span></td>
                 <td>{{ entry.metricSummary }}</td>
                 <td class="nowrap">
-                  <button class="smp-action-secondary smp-action-sm" type="button" (click)="reloadFromHistory(entry)">
+                  <button smpButton variant="secondary" size="sm" type="button" (click)="reloadFromHistory(entry)">
                     {{ 'reports.page.history_reload' | translate }}
                   </button>
                 </td>
@@ -307,13 +309,9 @@ const HISTORY_STORAGE_KEY = 'smp_report_history_v1';
     .filter-scope-note { margin: 0; color: var(--smp-muted); font-size: var(--smp-text-sm); flex: 1; }
     .filter-actions { margin-inline-start: auto; }
     .preview-card, .history-card { padding: 18px; display: grid; gap: 16px; }
-    .preview-header, .history-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-    .preview-header h2, .history-head h3 { margin: 4px 0 0; font-size: 1.15rem; font-weight: 700; }
-    .preview-meta, .history-head p { margin: 4px 0 0; color: var(--smp-muted); font-size: var(--smp-text-sm); }
-    .preview-status { color: var(--smp-success); font-size: var(--smp-text-xs); font-weight: 700; }
-    .status-dot { display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; background: currentColor; }
-    .export-bar { display: flex; flex-wrap: wrap; gap: 8px; }
-    .xlsx-preview-btn { opacity: .8; border-style: dashed; }
+    .history-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .history-head h3 { margin: 4px 0 0; font-size: 1.15rem; font-weight: 700; }
+    .history-head p { margin: 4px 0 0; color: var(--smp-muted); font-size: var(--smp-text-sm); }
     .xlsx-notice { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--smp-warning-soft); color: var(--smp-warning); font-size: var(--smp-text-sm); font-weight: 600; }
     .document-sheet { padding: 22px; border: 1px solid var(--smp-border); border-radius: 8px; background: var(--smp-surface-soft); display: grid; gap: 18px; }
     .document-heading { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 2px solid var(--smp-primary); }

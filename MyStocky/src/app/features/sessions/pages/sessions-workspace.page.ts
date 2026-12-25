@@ -12,6 +12,8 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AgentDailySessionRepository } from '../../pos-management/data/agent-daily-session.repository';
 import { AgentDailySession, AgentSessionsSummary } from '../../pos-management/models/agent-daily-session.model';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 
 interface UserOption {
   id: string;
@@ -42,7 +44,7 @@ interface AgentGroup {
   selector: 'app-sessions-workspace-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, SmpButtonComponent, StatusBadgeComponent],
   template: `
     <section class="sessions-page">
       <header class="page-head">
@@ -55,9 +57,10 @@ interface AgentGroup {
           <h1>{{ modeTitle() | translate }}</h1>
         </div>
         <div class="head-actions">
-          <a class="btn btn-ghost" routerLink="/app/pos-management/daily-session">{{ 'sessions_ui.workspace.my_cockpit' | translate }}</a>
-          <a *ngIf="isAdmin()" class="btn btn-ghost" routerLink="/app/agent-sessions">{{ 'sessions_ui.workspace.audit_table' | translate }}</a>
-          <button *ngIf="isAdmin()" class="btn btn-primary" type="button" (click)="openScheduleModal()">
+          <a smpButton variant="secondary" size="sm" routerLink="/app/dashboard">{{ 'welcome_bar.sc_dashboard' | translate }}</a>
+          <a smpButton variant="secondary" size="sm" routerLink="/app/pos-management/daily-session">{{ 'sessions_ui.workspace.my_cockpit' | translate }}</a>
+          <a *ngIf="isAdmin()" smpButton variant="secondary" size="sm" routerLink="/app/agent-sessions">{{ 'sessions_ui.workspace.audit_table' | translate }}</a>
+          <button *ngIf="isAdmin()" smpButton variant="primary" size="sm" type="button" (click)="openScheduleModal()">
             + {{ 'sessions_ui.schedule.cta' | translate }}
           </button>
         </div>
@@ -113,11 +116,27 @@ interface AgentGroup {
         </div>
 
         <div class="toolbar-right">
+          <input
+            type="search"
+            class="ctrl-input"
+            [(ngModel)]="searchQuery"
+            (ngModelChange)="applyClientFilter()"
+            [placeholder]="'sessions_ui.filter_extra.search_ph' | translate"
+          />
+          <select class="ctrl-select" [ngModel]="periodFilter()" (ngModelChange)="setPeriodFilter($event)">
+            <option value="ALL">{{ 'sessions_ui.filter_extra.period_all' | translate }}</option>
+            <option value="TODAY">{{ 'sessions_ui.filter_extra.period_today' | translate }}</option>
+            <option value="WEEK">{{ 'sessions_ui.filter_extra.period_week' | translate }}</option>
+            <option value="MONTH">{{ 'sessions_ui.filter_extra.period_month' | translate }}</option>
+            <option value="CUSTOM">{{ 'sessions_ui.filter_extra.period_custom' | translate }}</option>
+          </select>
+          <input *ngIf="periodFilter() === 'CUSTOM'" type="date" class="ctrl-select" [(ngModel)]="dateFrom" (ngModelChange)="load()" [attr.aria-label]="'sessions_ui.filter_extra.date_from' | translate" />
+          <input *ngIf="periodFilter() === 'CUSTOM'" type="date" class="ctrl-select" [(ngModel)]="dateTo" (ngModelChange)="load()" [attr.aria-label]="'sessions_ui.filter_extra.date_to' | translate" />
           <select *ngIf="isAdmin()" class="ctrl-select" [ngModel]="agentFilter()" (ngModelChange)="setAgentFilter($event)">
             <option value="">{{ 'sessions_ui.filter.all_agents' | translate }}</option>
             <option *ngFor="let u of users()" [value]="u.id">{{ u.fullName }}</option>
           </select>
-          <button type="button" class="btn btn-ghost btn-sm" (click)="load()">{{ 'sessions_ui.common.refresh' | translate }}</button>
+          <button smpButton variant="secondary" size="sm" type="button" (click)="load()">{{ 'sessions_ui.common.refresh' | translate }}</button>
         </div>
       </section>
 
@@ -140,11 +159,14 @@ interface AgentGroup {
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let s of sessions(); trackBy: trackById" (click)="selectSession(s)" [class.selected]="selectedSession()?.id === s.id" class="clickable">
+              <tr *ngFor="let s of filteredSessions(); trackBy: trackById" (click)="selectSession(s)" [class.selected]="selectedSession()?.id === s.id" class="clickable">
                 <td>
                   <div class="agent-cell">
                     <strong>{{ s.agentName || s.agentId || 'Agent' }}</strong>
-                    <span *ngIf="s.legacySnapshot" class="legacy-note">{{ 'sessions_ui.common.legacy' | translate }}</span>
+                    <app-status-badge *ngIf="s.autoClosed" [label]="'sessions_ui.badges.auto_closed' | translate" tone="warning" />
+                    <app-status-badge *ngIf="s.cashStatus === 'SHORTAGE'" [label]="'sessions_ui.badges.variance_shortage' | translate" tone="danger" />
+                    <app-status-badge *ngIf="s.cashStatus === 'SURPLUS'" [label]="'sessions_ui.badges.variance_surplus' | translate" tone="warning" />
+                    <app-status-badge *ngIf="s.legacySnapshot" [label]="'sessions_ui.badges.legacy_partial' | translate" tone="secondary" />
                   </div>
                 </td>
                 <td class="tabular">{{ s.sessionDate || '—' }}</td>
@@ -154,8 +176,8 @@ interface AgentGroup {
                     {{ ('sessions_ui.status.' + (s.status || 'CLOSED')) | translate }}
                   </span>
                 </td>
-                <td class="num tabular">{{ s.salesInvoiceCount ?? 0 }}</td>
-                <td class="num tabular strong">{{ money(s.totalRevenue) }}</td>
+                <td class="num tabular">{{ s.legacySnapshot && s.salesInvoiceCount == null ? 'N/D' : (s.salesInvoiceCount ?? 0) }}</td>
+                <td class="num tabular strong">{{ s.legacySnapshot && s.totalRevenue == null ? 'N/D' : money(s.totalRevenue) }}</td>
                 <td class="end" (click)="$event.stopPropagation()">
                   <a class="text-link" [routerLink]="detailRoute(s.id)">{{ 'sessions_ui.common.view_detail' | translate }}</a>
                 </td>
@@ -173,9 +195,9 @@ interface AgentGroup {
         <div class="cal-main surface-block">
           <div class="cal-toolbar">
             <div class="cal-nav">
-              <button type="button" class="btn btn-ghost btn-sm" (click)="shiftCursor(-1)">‹</button>
-              <button type="button" class="btn btn-ghost btn-sm" (click)="goToday()">{{ 'sessions_ui.calendar.today' | translate }}</button>
-              <button type="button" class="btn btn-ghost btn-sm" (click)="shiftCursor(1)">›</button>
+              <button smpButton variant="secondary" size="sm" type="button" (click)="shiftCursor(-1)">‹</button>
+              <button smpButton variant="secondary" size="sm" type="button" (click)="goToday()">{{ 'sessions_ui.calendar.today' | translate }}</button>
+              <button smpButton variant="secondary" size="sm" type="button" (click)="shiftCursor(1)">›</button>
               <strong class="cal-title">{{ cursorLabel() }}</strong>
             </div>
             <div class="seg-group" role="group">
@@ -277,11 +299,11 @@ interface AgentGroup {
               <div *ngIf="s.closeNote"><dt>{{ 'sessions_ui.cockpit.close_note' | translate }}</dt><dd>{{ s.closeNote }}</dd></div>
             </dl>
             <div class="drawer-actions">
-              <a class="btn btn-primary" [routerLink]="detailRoute(s.id)">{{ 'sessions_ui.common.view_detail' | translate }}</a>
-              <button *ngIf="isAdmin() && s.status === 'OPEN'" class="btn btn-danger-outline" type="button" (click)="adminClose(s)">
+              <a smpButton variant="primary" size="sm" [routerLink]="detailRoute(s.id)">{{ 'sessions_ui.common.view_detail' | translate }}</a>
+              <button *ngIf="isAdmin() && s.status === 'OPEN'" smpButton variant="danger" size="sm" type="button" (click)="adminClose(s)">
                 {{ 'sessions_ui.cockpit.close_session' | translate }}
               </button>
-              <button *ngIf="isAdmin() && s.status === 'SCHEDULED'" class="btn btn-danger-outline" type="button" (click)="adminCancel(s)">
+              <button *ngIf="isAdmin() && s.status === 'SCHEDULED'" smpButton variant="danger" size="sm" type="button" (click)="adminCancel(s)">
                 {{ 'sessions_ui.common.cancel_shift' | translate }}
               </button>
             </div>
@@ -368,8 +390,8 @@ interface AgentGroup {
             <textarea [(ngModel)]="schedNotes" rows="2"></textarea>
           </label>
           <div class="modal-foot">
-            <button type="button" class="btn btn-ghost" (click)="showScheduleModal.set(false)">{{ 'sessions_ui.common.cancel' | translate }}</button>
-            <button type="button" class="btn btn-primary" [disabled]="savingSchedule()" (click)="submitSchedule()">
+            <button smpButton variant="secondary" size="sm" type="button" (click)="showScheduleModal.set(false)">{{ 'sessions_ui.common.cancel' | translate }}</button>
+            <button smpButton variant="primary" size="sm" type="button" [disabled]="savingSchedule()" [loading]="savingSchedule()" (click)="submitSchedule()">
               {{ 'sessions_ui.schedule.submit' | translate }}
             </button>
           </div>
@@ -411,8 +433,9 @@ interface AgentGroup {
     .seg-group { display: inline-flex; flex-wrap: wrap; background: var(--smp-muted-soft); padding: 3px; border-radius: 8px; gap: 2px; }
     .seg-btn { border: none; background: transparent; color: var(--smp-text-secondary); padding: 6px 11px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .seg-btn.active { background: var(--smp-surface); color: var(--smp-text); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
-    .toolbar-right { display: flex; align-items: center; gap: 8px; }
-    .ctrl-select { height: 32px; border: 1px solid var(--smp-border-strong); border-radius: 8px; padding-inline: 10px; background: var(--smp-surface); color: var(--smp-text); font-size: 0.8rem; }
+    .toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ctrl-select, .ctrl-input { height: 32px; border: 1px solid var(--smp-border-strong); border-radius: 8px; padding-inline: 10px; background: var(--smp-surface); color: var(--smp-text); font-size: 0.8rem; }
+    .ctrl-input { min-width: 190px; }
 
     .alert-error { padding: 10px 14px; border-radius: 8px; background: var(--smp-danger-soft); border: 1px solid var(--smp-danger-border); color: var(--smp-danger); font-size: 0.84rem; font-weight: 600; }
 
@@ -529,10 +552,27 @@ export class SessionsWorkspacePage implements OnInit {
   readonly mode = signal<'overview' | 'calendar' | 'by-agent'>('overview');
   readonly calendarView = signal<'day' | 'week' | 'month'>('month');
   readonly statusFilter = signal('ALL');
+  readonly periodFilter = signal<'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'CUSTOM'>('ALL');
   readonly agentFilter = signal('');
+  searchQuery = '';
+  dateFrom = '';
+  dateTo = '';
+  readonly searchTerm = signal('');
   readonly isAdmin = computed(() => this.authSession.role() === 'ADMIN');
 
   readonly sessions = signal<AgentDailySession[]>([]);
+  readonly filteredSessions = computed(() => {
+    const q = this.searchTerm().trim().toLowerCase();
+    const list = this.sessions();
+    if (!q) return list;
+    return list.filter((s) =>
+      String(s.id || '').toLowerCase().includes(q)
+      || String(s.agentName || '').toLowerCase().includes(q)
+      || String(s.agentId || '').toLowerCase().includes(q)
+      || String(s.notes || '').toLowerCase().includes(q)
+      || String(s.closeNote || '').toLowerCase().includes(q),
+    );
+  });
   readonly summary = signal<AgentSessionsSummary>({
     total: 0, open: 0, scheduled: 0, closed: 0, cancelled: 0,
     present: 0, absent: 0, suspended: 0, autoClosed: 0,
@@ -639,7 +679,7 @@ export class SessionsWorkspacePage implements OnInit {
 
   private readonly sessionsByDate = computed(() => {
     const map = new Map<string, AgentDailySession[]>();
-    for (const s of this.sessions()) {
+    for (const s of this.filteredSessions()) {
       const key = s.sessionDate || (s.openedAt ? this.toKey(new Date(s.openedAt)) : s.scheduledStart ? this.toKey(new Date(s.scheduledStart)) : '');
       if (!key) continue;
       if (!map.has(key)) map.set(key, []);
@@ -663,6 +703,9 @@ export class SessionsWorkspacePage implements OnInit {
     const filter = {
       status: this.statusFilter() === 'ALL' ? '' : this.statusFilter(),
       agentId: this.isAdmin() ? this.agentFilter() : '',
+      period: this.periodFilter() === 'ALL' ? undefined : this.periodFilter(),
+      dateFrom: this.periodFilter() === 'CUSTOM' ? this.dateFrom || undefined : undefined,
+      dateTo: this.periodFilter() === 'CUSTOM' ? this.dateTo || undefined : undefined,
     };
     const obs$ = this.isAdmin()
       ? this.sessionRepo.getAllSessions(0, 200, filter)
@@ -696,6 +739,15 @@ export class SessionsWorkspacePage implements OnInit {
   setStatusFilter(st: string): void {
     this.statusFilter.set(st);
     this.load();
+  }
+
+  setPeriodFilter(period: 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'CUSTOM'): void {
+    this.periodFilter.set(period);
+    if (period !== 'CUSTOM') this.load();
+  }
+
+  applyClientFilter(): void {
+    this.searchTerm.set(this.searchQuery);
   }
 
   setAgentFilter(agentId: string): void {

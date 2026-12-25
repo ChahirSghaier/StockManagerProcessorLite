@@ -23,6 +23,7 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { MoneyDecimal } from '../../../core/utils/money-decimal';
 import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
 import { StatusBadgeComponent, type StatusTone } from '../../../shared/ui/status-badge.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 import { AuthSessionService } from '../../../core/services/auth-session.service';
 import { AgentDailySessionRepository } from '../../pos-management/data/agent-daily-session.repository';
 import { AgentDailySession } from '../../pos-management/models/agent-daily-session.model';
@@ -39,7 +40,7 @@ import { ToastService } from '../../../core/services/toast.service';
   imports: [
     CommonModule, RouterLink, PageHeaderComponent, EmptyStateComponent,
     ErrorStateComponent, SkeletonListComponent, ConfirmModalComponent,
-    FinancialBreakdownComponent, PaymentStatusTrackerComponent, TranslatePipe, SmpEnumPipe, StatusBadgeComponent, ProductImageCarouselComponent,
+    FinancialBreakdownComponent, PaymentStatusTrackerComponent, TranslatePipe, SmpEnumPipe, StatusBadgeComponent, SmpButtonComponent, ProductImageCarouselComponent,
   ],
   template: `
     <app-page-header
@@ -47,19 +48,19 @@ import { ToastService } from '../../../core/services/toast.service';
       [title]="pageTitle()"
       [description]="'invoices.detail_page.header_desc' | translate"
     >
-      <a class="smp-action-secondary" routerLink="/app/invoices/history">{{ 'invoices.detail_page.back_btn' | translate }}</a>
+      <a smpButton variant="secondary" routerLink="/app/invoices/history">{{ 'invoices.detail_page.back_btn' | translate }}</a>
       <ng-container *ngIf="invoice() as current">
-        <a class="smp-action-primary" *ngIf="isAdmin() && canPay(current)" [routerLink]="['/app/invoices/sale/cart']" [queryParams]="{ invoiceId: current.id }">
+        <a smpButton variant="primary" *ngIf="isAdmin() && canPay(current)" [routerLink]="['/app/invoices/sale/cart']" [queryParams]="{ invoiceId: current.id }">
           {{ current.statut === 'EN_ATTENTE' ? ('invoices.sale_page.validate_and_pay_admin' | translate) : ('invoices.detail_page.pay_btn' | translate) }}
         </a>
-        <button class="smp-action-primary" type="button" *ngIf="isAgent() && canValidate(current)" [disabled]="validating()" (click)="validatePendingInvoice(current)">
+        <button smpButton variant="primary" type="button" *ngIf="isAgent() && canValidate(current)" [loading]="validating()" (click)="validatePendingInvoice(current)">
           {{ 'invoices.detail_page.validate_btn' | translate }}
         </button>
       </ng-container>
-      <a class="smp-action-secondary" *ngIf="invoice() && canReturn(invoice())" [routerLink]="['/app/invoices/returns', invoice()?.id]">{{ 'invoices.detail_page.return_btn' | translate }}</a>
-      <a class="smp-action-secondary" *ngIf="isAdmin() && invoice() as current" [routerLink]="['/app/invoices/print', current.id]">{{ 'invoices.detail_page.print_btn' | translate }}</a>
-      <button class="smp-action-primary" type="button" *ngIf="canDownloadCurrentReceipt()" [disabled]="exporting()" (click)="downloadReceipt()">{{ 'invoices.detail_page.receipt_btn' | translate }}</button>
-      <button class="smp-action-danger" type="button" *ngIf="invoice() as current" [class.hidden-cancel]="!canCancel(current)" [disabled]="cancelling()" (click)="promptCancel(current)">{{ 'invoices.detail_page.cancel_btn' | translate }}</button>
+      <a smpButton variant="secondary" *ngIf="invoice() && canReturn(invoice())" [routerLink]="['/app/invoices/returns', invoice()?.id]">{{ 'invoices.detail_page.return_btn' | translate }}</a>
+      <a smpButton variant="secondary" *ngIf="isAdmin() && invoice() as current" [routerLink]="['/app/invoices/print', current.id]">{{ 'invoices.detail_page.print_btn' | translate }}</a>
+      <button smpButton variant="primary" type="button" *ngIf="canDownloadCurrentReceipt()" [loading]="exporting()" (click)="downloadReceipt()">{{ 'invoices.detail_page.receipt_btn' | translate }}</button>
+      <button smpButton variant="danger" type="button" *ngIf="invoice() as current" [class.hidden-cancel]="!canCancel(current)" [loading]="cancelling()" (click)="promptCancel(current)">{{ 'invoices.detail_page.cancel_btn' | translate }}</button>
     </app-page-header>
 
     <app-skeleton-list *ngIf="loading()" [rows]="6" />
@@ -90,13 +91,13 @@ import { ToastService } from '../../../core/services/toast.service';
 
         <div class="session-guard" *ngIf="isAgent() && current.statut === 'EN_ATTENTE' && !actionPolicy(current).canValidate" role="alert" aria-live="polite">
           <span>{{ actionMessageKey(current) | translate }}</span>
-          <a class="smp-action-primary" *ngIf="actionPolicy(current).validationBlockedReason === 'SESSION_REQUIRED'" routerLink="/app/pos-management/daily-session">
+          <a smpButton variant="primary" size="sm" *ngIf="actionPolicy(current).validationBlockedReason === 'SESSION_REQUIRED'" routerLink="/app/pos-management/daily-session">
             {{ 'invoices.sale_page.session_guard_action' | translate }}
           </a>
         </div>
         <div class="session-guard" *ngIf="isAgent() && current.statut !== 'EN_ATTENTE' && actionPolicy(current).paymentBlockedReason && actionPolicy(current).paymentBlockedReason !== 'NOT_PAYABLE'" role="alert" aria-live="polite">
           <span>{{ paymentMessageKey(current) | translate }}</span>
-          <a class="smp-action-primary" *ngIf="actionPolicy(current).paymentBlockedReason === 'SESSION_REQUIRED'" routerLink="/app/pos-management/daily-session">
+          <a smpButton variant="primary" size="sm" *ngIf="actionPolicy(current).paymentBlockedReason === 'SESSION_REQUIRED'" routerLink="/app/pos-management/daily-session">
             {{ 'invoices.sale_page.session_guard_action' | translate }}
           </a>
         </div>
@@ -202,7 +203,7 @@ import { ToastService } from '../../../core/services/toast.service';
             <div class="settlement-status-bar" [class.settled]="Number(current.resteAPayer ?? 0) <= 0" [class.unsettled]="Number(current.resteAPayer ?? 0) > 0">
               <span class="settle-lbl">{{ 'invoices.detail_page.remaining_to_pay' | translate }}</span>
               <strong class="settle-val">{{ money(current.resteAPayer ?? 0) }}</strong>
-              <a class="smp-action-primary settle-action" *ngIf="canPay(current)" [routerLink]="['/app/invoices/sale/cart']" [queryParams]="{ invoiceId: current.id }">
+              <a smpButton variant="primary" size="sm" class="settle-action" *ngIf="canPay(current)" [routerLink]="['/app/invoices/sale/cart']" [queryParams]="{ invoiceId: current.id }">
                 {{ 'invoices.detail_page.pay_btn' | translate }}
               </a>
             </div>
@@ -219,7 +220,7 @@ import { ToastService } from '../../../core/services/toast.service';
               </div>
               <div class="lines-actions">
                 <small>{{ current.lignes?.length || 0 }} {{ 'invoices.detail_page.lines_count' | translate }}</small>
-                <button type="button" class="smp-action-secondary sm" (click)="toggleAllDetails(current)" *ngIf="current.lignes?.length">
+                <button type="button" smpButton variant="secondary" size="sm" (click)="toggleAllDetails(current)" *ngIf="current.lignes?.length">
                   {{ (allExpanded(current) ? 'financial_breakdown.collapse_all' : 'financial_breakdown.expand_all') | translate }}
                 </button>
               </div>
@@ -345,7 +346,7 @@ import { ToastService } from '../../../core/services/toast.service';
                 <span class="smp-pill">{{ 'invoices.detail_page.returns_pill' | translate }}</span>
                 <h4>{{ 'invoices.detail_page.returns_title' | translate }}</h4>
               </div>
-              <a class="smp-action-secondary" *ngIf="canReturn(current)" [routerLink]="['/app/invoices/returns', current.id]">{{ 'invoices.detail_page.manage_btn' | translate }}</a>
+              <a smpButton variant="secondary" size="sm" *ngIf="canReturn(current)" [routerLink]="['/app/invoices/returns', current.id]">{{ 'invoices.detail_page.manage_btn' | translate }}</a>
             </div>
             <div class="mini-list" *ngIf="activeReturns(current).length; else noReturns">
               <div *ngFor="let retour of activeReturns(current); trackBy: trackByIndex">
@@ -390,16 +391,16 @@ import { ToastService } from '../../../core/services/toast.service';
           <small>{{ paymentLabel(current) }} - {{ activeReturns(current).length }} {{ 'invoices.detail_page.dock_returns' | translate }}</small>
         </div>
         <div class="dock-actions">
-          <a class="smp-action-primary" *ngIf="isAdmin() && canPay(current)" [routerLink]="['/app/invoices/sale/cart']" [queryParams]="{ invoiceId: current.id }">
+          <a smpButton variant="primary" *ngIf="isAdmin() && canPay(current)" [routerLink]="['/app/invoices/sale/cart']" [queryParams]="{ invoiceId: current.id }">
             {{ current.statut === 'EN_ATTENTE' ? ('invoices.sale_page.validate_and_pay_admin' | translate) : ('invoices.detail_page.pay_btn' | translate) }}
           </a>
-          <button class="smp-action-primary" type="button" *ngIf="isAgent() && canValidate(current)" [disabled]="validating()" (click)="validatePendingInvoice(current)">
+          <button smpButton variant="primary" type="button" *ngIf="isAgent() && canValidate(current)" [loading]="validating()" (click)="validatePendingInvoice(current)">
             {{ 'invoices.detail_page.validate_btn' | translate }}
           </button>
-          <a class="smp-action-primary" *ngIf="isAgent() && canPay(current)" [routerLink]="['/app/invoices/sale/cart']" [queryParams]="{ invoiceId: current.id }">{{ 'invoices.detail_page.pay_btn' | translate }}</a>
-          <a class="smp-action-secondary" *ngIf="canReturn(current)" [routerLink]="['/app/invoices/returns', current.id]">{{ 'invoices.detail_page.return_btn' | translate }}</a>
-          <a class="smp-action-secondary" *ngIf="isAdmin()" [routerLink]="['/app/invoices/print', current.id]">{{ 'invoices.detail_page.print_btn' | translate }}</a>
-          <button class="smp-action-primary" type="button" *ngIf="canDownloadReceipt(current)" [disabled]="exporting()" (click)="downloadReceipt()">{{ 'invoices.detail_page.receipt_btn_dock' | translate }}</button>
+          <a smpButton variant="primary" *ngIf="isAgent() && canPay(current)" [routerLink]="['/app/invoices/sale/cart']" [queryParams]="{ invoiceId: current.id }">{{ 'invoices.detail_page.pay_btn' | translate }}</a>
+          <a smpButton variant="secondary" *ngIf="canReturn(current)" [routerLink]="['/app/invoices/returns', current.id]">{{ 'invoices.detail_page.return_btn' | translate }}</a>
+          <a smpButton variant="secondary" *ngIf="isAdmin()" [routerLink]="['/app/invoices/print', current.id]">{{ 'invoices.detail_page.print_btn' | translate }}</a>
+          <button smpButton variant="primary" type="button" *ngIf="canDownloadReceipt(current)" [loading]="exporting()" (click)="downloadReceipt()">{{ 'invoices.detail_page.receipt_btn_dock' | translate }}</button>
         </div>
       </section>
 
