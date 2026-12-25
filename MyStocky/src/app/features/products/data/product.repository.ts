@@ -912,7 +912,7 @@ export class ProductRepository {
     switch (stockStatus) {
       case 'instock': return 'EN_STOCK';
       case 'out': return 'RUPTURE';
-      case 'low': return undefined;
+      case 'low': return 'STOCK_FAIBLE';
       default: return undefined;
     }
   }

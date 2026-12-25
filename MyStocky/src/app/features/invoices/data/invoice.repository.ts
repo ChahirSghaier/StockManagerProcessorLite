@@ -9,6 +9,7 @@ import { InvoiceListQuery } from '../models/invoice-list-query.model';
 import {
   InvoiceCreateRequest,
   InvoiceDetailResponse,
+  InvoiceListSummary,
   InvoicePaymentRequest,
   InvoiceReturnRequest,
   InvoiceSummary,
@@ -16,8 +17,8 @@ import {
 } from '../models/invoice.model';
 import { normalizePaymentStatus } from '../utils/payment-status.util';
 
-export type InvoicePage = PagedResponse<InvoiceSummary>;
-type InvoiceBackendPage = PagedResponse<InvoiceDetailResponse>;
+export type InvoicePage = PagedResponse<InvoiceSummary> & { summary?: InvoiceListSummary };
+type InvoiceBackendPage = PagedResponse<InvoiceDetailResponse> & { summary?: InvoiceListSummary };
 
 export interface ReceiptExportOptions {
   includeQr?: boolean;
@@ -35,6 +36,9 @@ export interface InvoiceListFilter {
   type?: string;
   nature?: string;
   source?: string;
+  origin?: string;
+  sessionId?: string;
+  agentId?: string;
   dateFrom?: string;
   dateTo?: string;
   search?: string;
@@ -172,6 +176,11 @@ export class InvoiceRepository {
       stockImpacting: invoice.stockImpacting !== false && invoice.horsStock !== true,
       hasDocument: invoice.hasDocument,
       tvaApplicable: invoice.tvaApplicable,
+      sessionId: invoice.sessionId ?? null,
+      agentId: invoice.agentId ?? null,
+      agentName: invoice.agentName ?? null,
+      origin: invoice.origin ?? (invoice.sessionId ? 'SESSION' : 'OUT_OF_SESSION'),
+      legacyUnassigned: Boolean(invoice.legacyUnassigned),
     };
   }
 

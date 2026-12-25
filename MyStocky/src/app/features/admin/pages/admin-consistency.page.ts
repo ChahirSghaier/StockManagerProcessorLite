@@ -230,9 +230,9 @@ import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.componen
   `,
   styles: [`
     .loading-text{padding:var(--smp-space-4);text-align:center;color:var(--smp-muted)}
-    .error-banner{padding:14px 20px;border-radius:16px;margin-bottom:20px;background:var(--smp-danger-soft,#fbe9e7);color:var(--smp-danger,#bf360c);font-weight:600}
+    .error-banner{padding:14px 20px;border-radius:10px;margin-bottom:20px;background:var(--smp-danger-soft,#fbe9e7);color:var(--smp-danger,#bf360c);font-weight:600}
     .empty-state{text-align:center;padding:var(--smp-space-8);color:var(--smp-muted);display:grid;gap:16px;justify-items:center}
-    .status-card{display:grid;grid-template-columns:140px 1fr auto;gap:20px;align-items:center;padding:20px;border:1px solid var(--smp-border);border-radius:20px;background:var(--smp-surface-raised);margin-bottom:20px}
+    .status-card{display:grid;grid-template-columns:140px 1fr auto;gap:20px;align-items:center;padding:20px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface-raised);margin-bottom:20px}
     .score-ring{width:120px;height:120px}
     .ring-bg{stroke:var(--smp-border-soft,#edf2f7)}
     .ring-fg{transition:stroke-dashoffset .6s ease,stroke .3s}
@@ -264,7 +264,7 @@ import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.componen
     .drift-table{display:grid;gap:2px}
     .drift-row{display:grid;grid-template-columns:minmax(120px,1fr) 80px 70px 60px 60px 60px 80px;gap:8px;align-items:center;padding:6px 8px;font-size:.875rem;line-height:1.35;border-bottom:1px solid var(--smp-border-soft,#edf2f7)}
     .drift-row.head{color:var(--smp-muted);font-weight:850;text-transform:uppercase;font-size:.72rem;border-bottom:2px solid var(--smp-border)}
-    .drift-row .num{font-family:'Courier New',monospace;text-align:right}
+    .drift-row .num{font-family:'Courier New',monospace;text-align:end}
     .drift-row .action-cell{font-size:.875rem;font-weight:700}
     .rebuild-metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
     .unresolved-summary{cursor:pointer;font-weight:700;color:var(--smp-warning,#f59e0b);padding:8px 0}

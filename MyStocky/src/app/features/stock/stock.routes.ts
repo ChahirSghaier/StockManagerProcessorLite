@@ -77,6 +77,16 @@ export const STOCK_ROUTES: Routes = [
     loadComponent: () => import('./pages/exit/exit.page').then((m) => m.StockExitPage),
   },
   {
+    path: 'adjustment',
+    canActivate: [roleGuard(['ADMIN'])],
+    loadComponent: () => import('./pages/adjustment/adjustment.page').then((m) => m.StockAdjustmentPage),
+  },
+  {
+    path: 'audit',
+    canActivate: [roleGuard(['ADMIN', 'AGENT'])],
+    loadComponent: () => import('./pages/audit/stock-audit.page').then((m) => m.StockAuditPage),
+  },
+  {
     path: 'inventory',
     children: [
       {

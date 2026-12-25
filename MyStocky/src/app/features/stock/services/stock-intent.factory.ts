@@ -7,9 +7,9 @@ import type { CreateLocationCommand } from '../models/location.model';
 import type { StockLocationUpdateRequest } from '../models/stock.model';
 
 export interface StockIntentCommand {
-  readonly kind: 'LOCATION_CREATE' | 'LOCATION_UPDATE' | 'LOCATION_ARCHIVE' | 'ENTRY' | 'EXIT' | 'INITIALIZATION' | 'TRANSFER';
+  readonly kind: 'LOCATION_CREATE' | 'LOCATION_UPDATE' | 'LOCATION_ARCHIVE' | 'ENTRY' | 'EXIT' | 'ADJUSTMENT' | 'INITIALIZATION' | 'TRANSFER';
   readonly correlationId: string;
-  readonly source: 'STOCK_CONFIG' | 'STOCK_ENTRY' | 'STOCK_EXIT' | 'STOCK_INITIALIZATION' | 'STOCK_TRANSFER';
+  readonly source: 'STOCK_CONFIG' | 'STOCK_ENTRY' | 'STOCK_EXIT' | 'STOCK_ADJUSTMENT' | 'STOCK_INITIALIZATION' | 'STOCK_TRANSFER';
   readonly resourceKey: string;
   readonly payload: Record<string, unknown>;
 }
@@ -69,6 +69,12 @@ export class StockIntentFactory {
     this.emitMovement('EXIT', 'STOCK_EXIT', `exit:${productId}`, { productId, quantity, unit, location, reason, event: 'stock_exited' });
   }
 
+  adjustment(productId: string, delta: number, unit: string, location: string, reason: string): void {
+    this.emitMovement('ADJUSTMENT', 'STOCK_ADJUSTMENT', `adj:${productId}`, {
+      productId, quantity: delta, unit, location, reason, event: 'stock_adjusted',
+    });
+  }
+
   initialize(productId: string, quantity: number, unit: string, location: string, reason?: string): void {
     this.emitMovement('INITIALIZATION', 'STOCK_INITIALIZATION', `init:${productId}`, {
       productId, quantity, unit, location, reason, event: 'stock_initialized',
@@ -76,8 +82,8 @@ export class StockIntentFactory {
   }
 
   private emitMovement(
-    kind: 'ENTRY' | 'EXIT' | 'INITIALIZATION',
-    source: 'STOCK_ENTRY' | 'STOCK_EXIT' | 'STOCK_INITIALIZATION',
+    kind: 'ENTRY' | 'EXIT' | 'ADJUSTMENT' | 'INITIALIZATION',
+    source: 'STOCK_ENTRY' | 'STOCK_EXIT' | 'STOCK_ADJUSTMENT' | 'STOCK_INITIALIZATION',
     idPrefix: string,
     payload: Record<string, unknown>
   ): void {

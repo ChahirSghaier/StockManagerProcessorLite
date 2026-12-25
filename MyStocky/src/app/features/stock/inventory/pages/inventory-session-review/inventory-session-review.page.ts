@@ -136,7 +136,7 @@ type ReviewTab = 'all' | 'positive' | 'negative' | 'zero';
       color: #1976d2;
       font-weight: 600;
     }
-    .tab-count { color: #888; margin-left: 0.25rem; }
+    .tab-count { color: #888; margin-inline-start: 0.25rem; }
     .review-actions {
       display: flex;
       gap: 0.5rem;

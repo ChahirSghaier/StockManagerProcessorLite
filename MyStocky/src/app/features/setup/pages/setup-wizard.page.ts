@@ -327,16 +327,17 @@ interface SetupDraft {
       .smp-field { display:grid; gap:6px; color:var(--smp-text); font-weight:800; font-size:.85rem; }
       .field-head { display:flex; align-items:center; gap:8px; }
       .flag-badge { font-size:1.4rem; line-height:1; filter:drop-shadow(0 1px 2px rgba(0,0,0,.15)); }
-      .smp-field input, .smp-field select { border:1px solid var(--smp-border); border-radius:15px; padding:11px 12px; background:var(--smp-surface-soft); color:var(--smp-text); font-weight:700; outline:0; font-size:.9rem; transition:border-color .2s, box-shadow .2s; cursor:pointer; -webkit-appearance:none; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; background-size:10px 6px; padding-right:36px; }
+      .smp-field input, .smp-field select { border:1px solid var(--smp-border); border-radius:10px; padding:11px 12px; background:var(--smp-surface-soft); color:var(--smp-text); font-weight:700; outline:0; font-size:.9rem; transition:border-color .2s, box-shadow .2s; cursor:pointer; -webkit-appearance:none; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; background-size:10px 6px; padding-inline-end:36px; }
+      :host-context(html[dir="rtl"]) .smp-field select { background-position:left 14px center; }
       .smp-field input:focus, .smp-field select:focus { border-color:var(--smp-primary); box-shadow:0 0 0 3px var(--smp-primary-soft); }
       .smp-field.has-error input, .smp-field.has-error select { border-color:var(--smp-danger); box-shadow:0 0 0 3px var(--smp-danger-soft); }
       .field-error { font-size:.78rem; font-weight:700; color:var(--smp-danger); display:flex; align-items:center; gap:4px; }
       .vat-wrap { position:relative; display:flex; align-items:center; }
-      .vat-wrap input { width:100%; padding-right:32px; -webkit-appearance:none; appearance:none; background-image:none; }
-      .vat-suffix { position:absolute; right:12px; font-weight:800; font-size:.9rem; color:var(--smp-muted); pointer-events:none; }
+      .vat-wrap input { width:100%; padding-inline-end:32px; -webkit-appearance:none; appearance:none; background-image:none; }
+      .vat-suffix { position:absolute; inset-inline-end:12px; font-weight:800; font-size:.9rem; color:var(--smp-muted); pointer-events:none; }
       .password-wrap { position:relative; display:flex; align-items:center; }
-      .password-wrap input { width:100%; padding-right:44px; -webkit-appearance:none; appearance:none; background-image:none; }
-      .eye-btn { position:absolute; right:10px; background:none; border:none; color:var(--smp-muted); cursor:pointer; padding:6px; border-radius:8px; display:flex; align-items:center; justify-content:center; transition:all .15s; }
+      .password-wrap input { width:100%; padding-inline-end:44px; -webkit-appearance:none; appearance:none; background-image:none; }
+      .eye-btn { position:absolute; inset-inline-end:10px; background:none; border:none; color:var(--smp-muted); cursor:pointer; padding:6px; border-radius:8px; display:flex; align-items:center; justify-content:center; transition:all .15s; }
       .eye-btn:hover { color:var(--smp-text); background:var(--smp-surface); }
       .strength-meter { display:flex; align-items:center; gap:8px; }
       .strength-bar { flex:1; height:4px; border-radius:999px; background:var(--smp-border); overflow:hidden; }
@@ -355,7 +356,7 @@ interface SetupDraft {
       .summary-row strong { color:var(--smp-text); }
       .summary-section-label { font-size:.82rem; font-weight:900; color:var(--smp-primary); text-transform:uppercase; letter-spacing:.06em; }
       .summary-divider { border:none; border-top:1px solid var(--smp-border); margin:4px 0; }
-      .summary-flag { font-size:1.25rem; line-height:1; vertical-align:middle; margin-right:4px; }
+      .summary-flag { font-size:1.25rem; line-height:1; vertical-align:middle; margin-inline-end:4px; }
       .location-card { display:grid; gap:12px; padding:16px; border:1px solid var(--smp-border); border-radius:16px; background:var(--smp-surface-soft); }
       .location-card-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
       .location-card-title { font-weight:900; font-size:.9rem; color:var(--smp-text); }
@@ -375,12 +376,12 @@ interface SetupDraft {
       .location-tree { display:grid; gap:6px; }
       .tree-root { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:12px; background:var(--smp-surface); border:1px solid var(--smp-border); }
       .tree-root.home { border-style:dashed; }
-      .tree-children { display:grid; gap:4px; padding-left:10px; }
+      .tree-children { display:grid; gap:4px; padding-inline-start:10px; }
       .tree-child { display:flex; align-items:center; gap:8px; padding:4px 10px; color:var(--smp-text); font-weight:700; font-size:.9rem; }
       .tree-connector { width:14px; height:1px; background:var(--smp-border); display:inline-block; flex:none; }
-      .error { color:var(--smp-danger); background:var(--smp-danger-soft); border-radius:14px; padding:10px 12px; font-weight:850; }
-      .waiting { color:var(--smp-primary); background:var(--smp-primary-soft); border-radius:14px; padding:10px 12px; font-weight:850; text-align:center; }
-      .spinner { animation:spin .6s linear infinite; display:inline-block; vertical-align:middle; margin-right:6px; }
+      .error { color:var(--smp-danger); background:var(--smp-danger-soft); border-radius:10px; padding:10px 12px; font-weight:850; }
+      .waiting { color:var(--smp-primary); background:var(--smp-primary-soft); border-radius:10px; padding:10px 12px; font-weight:850; text-align:center; }
+      .spinner { animation:spin .6s linear infinite; display:inline-block; vertical-align:middle; margin-inline-end:6px; }
       @keyframes spin { to { transform:rotate(360deg); } }
       :host-context(html.rtl) .setup-page { grid-template-columns:1.18fr .82fr; background:radial-gradient(circle at top left, rgba(29,78,216,.16), transparent 36%), var(--smp-bg); }
       :host-context(html.rtl) .hero { order:2; }

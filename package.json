@@ -1,0 +1,19 @@
+{
+  "name": "stock-manager-processor-lite-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "MyStocky"
+  ],
+  "scripts": {
+    "build": "npm --workspace=MyStocky run build -- --configuration production",
+    "build:frontend": "npm --workspace=MyStocky run build -- --configuration production",
+    "dev": "sh -c '[ -f MyStocky/dist/my-stocky/browser/index.html ] || npm run build:frontend' && node server.mjs",
+    "start": "node server.mjs",
+    "lint": "./MyStocky/node_modules/.bin/tsc -p MyStocky/tsconfig.app.json --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

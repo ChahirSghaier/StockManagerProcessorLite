@@ -60,7 +60,7 @@ import { SkeletonListComponent } from '../../../../shared/ui/skeleton-list.compo
   styles: [`
     .product-context { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:12px; padding:var(--smp-space-3) var(--smp-space-5); background:var(--smp-surface); border-radius:12px; border:1px solid var(--smp-border-soft) }
     .product-context strong { font-size:1.1rem }
-    .stock-badge { font-size:.82rem; color:var(--smp-muted); margin-left:auto }
+    .stock-badge { font-size:.82rem; color:var(--smp-muted); margin-inline-start:auto }
     .timeline-section { margin-top:0 }
     .context-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; padding:10px 14px; background:var(--smp-surface); border:1px solid var(--smp-border-soft); border-radius:10px }
     .context-chip { display:flex; align-items:center; gap:8px; font-size:.85rem; font-weight:600 }

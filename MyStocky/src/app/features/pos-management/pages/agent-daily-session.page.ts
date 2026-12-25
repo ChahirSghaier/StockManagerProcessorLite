@@ -5,441 +5,411 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
-import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
 import { AuthSessionService } from '../../../core/services/auth-session.service';
 import { UserContextService } from '../../../core/services/user-context.service';
+import { CurrencyService } from '../../../core/services/currency.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../shared/ui/error-state.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.component';
 import { AgentDailySessionRepository } from '../data/agent-daily-session.repository';
 import { SessionIntentFactory } from '../services/session-intent.factory';
-import { AgentDailySession } from '../models/agent-daily-session.model';
-import { CurrencyService } from '../../../core/services/currency.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { CashMovementService, CashMovement } from '../services/cash-movement.service';
+import { AgentDailySession, AgentSessionOverview } from '../models/agent-daily-session.model';
 
 @Component({
   selector: 'app-agent-daily-session-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, SmpEnumPipe, PageHeaderComponent, ErrorStateComponent, SkeletonListComponent],
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, ErrorStateComponent, SkeletonListComponent],
   template: `
-    <app-page-header
-      [eyebrow]="'pos_management.daily_session.eyebrow' | translate"
-      [title]="currentSession() ? ('pos_management.daily_session.title_active' | translate) : ('pos_management.daily_session.title_inactive' | translate)"
-      [description]="currentSession()
-        ? ('pos_management.daily_session.description_active' | translate:{date: dateLabel()})
-        : ('pos_management.daily_session.description_inactive' | translate)"
-    >
-      <button class="smp-action-secondary" type="button" (click)="load()">{{ 'pos_management.daily_session.refresh_btn' | translate }}</button>
-    </app-page-header>
-
-    <div class="smp-card" *ngIf="error()">
-      <app-error-state [title]="'error.default_title' | translate" [description]="error() ?? ''" [retryLabel]="'error.retry_btn' | translate" (retry)="load()" />
-    </div>
-
-    <app-skeleton-list *ngIf="loading()" [rows]="2" />
-
-    <ng-container *ngIf="!loading()">
-
-      <!-- ═══════ PAS DE SESSION — OUVRIR ═══════ -->
-      <section class="session-open-zone" *ngIf="!currentSession()">
-        <div class="open-card smp-card">
-          <div class="open-icon">🟢</div>
-          <h2>{{ 'pos_management.daily_session.open_zone_title' | translate }}</h2>
-          <p>{{ 'pos_management.daily_session.open_zone_desc' | translate }}</p>
-
-          <div class="session-info-strip">
-            <div><span>{{ 'pos_management.daily_session.agent_label' | translate }}</span><strong>{{ (session.role() ?? 'AGENT') | smpEnum:'role' }}</strong></div>
-            <div><span>{{ 'pos_management.daily_session.date_label' | translate }}</span><strong>{{ dateLabel() }}</strong></div>
+    <section class="cockpit-page">
+      <header class="cockpit-header">
+        <div class="header-copy">
+          <div class="meta-line">
+            <span>{{ 'sessions_ui.cockpit.eyebrow' | translate }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ roleLabel() }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ dateLabel() }}</span>
           </div>
-
-          <button
-            id="btn-open-session"
-            class="open-btn"
-            type="button"
-            [disabled]="saving()"
-            (click)="openSession()"
-          >
-            {{ saving() ? ('pos_management.daily_session.opening' | translate) : ('pos_management.daily_session.open_btn' | translate) }}
-          </button>
-
+          <h1>{{ activeSession() ? ('sessions_ui.cockpit.title_active' | translate) : ('sessions_ui.cockpit.title_idle' | translate) }}</h1>
         </div>
-      </section>
-
-      <!-- ═══════ SESSION ACTIVE ═══════ -->
-      <ng-container *ngIf="currentSession() as sess">
-
-        <!-- Bandeau statut -->
-        <section class="status-banner active">
-          <span class="status-dot"></span>
-          <strong>{{ 'pos_management.daily_session.banner_active' | translate }}</strong>
-          <span>{{ 'pos_management.daily_session.banner_since' | translate:{time: (sess.openedAt | date:'HH:mm')} }} · {{ dateLabel() }}</span>
-          <div class="spacer"></div>
-          <button
-            id="btn-close-session"
-            class="close-btn"
-            type="button"
-            [disabled]="saving()"
-            (click)="promptClose()"
-          >
-            {{ saving() ? '...' : ('pos_management.daily_session.close_btn' | translate) }}
+        <div class="header-actions">
+          <a class="btn btn-ghost" routerLink="/app/sessions/calendar">{{ 'sessions_ui.cockpit.nav_calendar' | translate }}</a>
+          <button class="btn btn-ghost" type="button" (click)="load()">{{ 'sessions_ui.common.refresh' | translate }}</button>
+          <a *ngIf="activeSession()" class="btn btn-primary" routerLink="/app/invoices/sale">{{ 'sessions_ui.cockpit.action_new_sale' | translate }}</a>
+          <button *ngIf="!activeSession()" class="btn btn-primary" type="button" [disabled]="saving()" (click)="openSession()">
+            {{ saving() ? ('sessions_ui.cockpit.opening' | translate) : ('sessions_ui.cockpit.open_session' | translate) }}
           </button>
-        </section>
+        </div>
+      </header>
 
-        <!-- KPIs session -->
-        <section class="session-kpis">
-          <div class="kpi-tile">
-            <span>{{ 'pos_management.daily_session.kpi_sales' | translate }}</span>
-            <strong>{{ number(sess.salesInvoiceCount) }}</strong>
-            <a routerLink="/app/invoices/history" [queryParams]="{ focus: 'sale' }">{{ 'pos_management.daily_session.view_link' | translate }}</a>
-          </div>
-          <div class="kpi-tile">
-            <span>{{ 'pos_management.daily_session.kpi_payments' | translate }}</span>
-            <strong>{{ number(sess.paymentCount) }}</strong>
-            <a routerLink="/app/invoices/history" [queryParams]="{ focus: 'pending' }">{{ 'pos_management.daily_session.view_link' | translate }}</a>
-          </div>
-          <div class="kpi-tile violet">
-            <span>{{ 'pos_management.daily_session.kpi_collected' | translate }}</span>
-            <strong>{{ money(sess.totalRevenue) }}</strong>
-            <a routerLink="/app/invoices/history">{{ 'pos_management.daily_session.detail_link' | translate }}</a>
-          </div>
-          <div class="kpi-tile warning">
-            <span>{{ 'pos_management.daily_session.kpi_returns' | translate }}</span>
-            <strong>{{ number(sess.returnCount) }}</strong>
-            <a routerLink="/app/invoices/returns">{{ 'pos_management.daily_session.view_link' | translate }}</a>
-          </div>
-        </section>
+      <div class="error-strip" *ngIf="error()">
+        <app-error-state [title]="'error.default_title' | translate" [description]="error() ?? ''" [retryLabel]="'error.retry_btn' | translate" (retry)="load()" />
+      </div>
 
-        <!-- ═══════ TRÉSORERIE ═══════ -->
-        <section class="treasury-section">
-          <div class="treasury-card smp-card">
-            <div class="card-head">
-              <span class="smp-pill">{{ 'pos_management.treasury.pill' | translate }}</span>
-              <h3 class="cash-section-title">
-                <img src="assets/files/caisse.svg" class="domain-icon domain-icon-sm" alt="" aria-hidden="true" />
-                {{ 'pos_management.treasury.title' | translate }}
-              </h3>
+      <app-skeleton-list *ngIf="loading()" [rows]="3" />
+
+      <ng-container *ngIf="!loading()">
+        <!-- Status Hero Strip -->
+        <section class="state-panel" [class.state-open]="!!activeSession()" [class.state-idle]="!activeSession()">
+          <ng-container *ngIf="activeSession() as sess; else idleState">
+            <div class="state-main">
+              <div class="state-kicker">{{ 'sessions_ui.status.OPEN' | translate }} · {{ sess.id }}</div>
+              <h2>{{ 'sessions_ui.cockpit.active_since' | translate:{ time: formatTime(sess.openedAt) } }}</h2>
+              <p class="state-sub">
+                <span>{{ sess.agentName || userName() }}</span>
+                <span aria-hidden="true">·</span>
+                <span class="tabular">{{ durationLabel(sess.durationMinutes) }}</span>
+                <ng-container *ngIf="sess.expectedCloseAt">
+                  <span aria-hidden="true">·</span>
+                  <span>{{ 'sessions_ui.cockpit.expected_end' | translate:{ time: formatTime(sess.expectedCloseAt) } }}</span>
+                </ng-container>
+              </p>
             </div>
-
-            <div class="treasury-summary">
-              <div class="ts-item">
-                <span>{{ 'pos_management.treasury.collected' | translate }}</span>
-                <strong>{{ money(sess.totalRevenue) }}</strong>
-              </div>
-              <div class="ts-item in">
-                <span>{{ 'pos_management.treasury.cash_in' | translate }}</span>
-                <strong>{{ money(cashInTotal()) }}</strong>
-              </div>
-              <div class="ts-item out">
-                <span>{{ 'pos_management.treasury.cash_out' | translate }}</span>
-                <strong>{{ money(cashOutTotal()) }}</strong>
-              </div>
-              <div class="ts-item net" [class.positive]="netCash() >= 0" [class.negative]="netCash() < 0">
-                <span>{{ 'pos_management.treasury.net' | translate }}</span>
-                <strong>{{ money(netCash()) }}</strong>
-              </div>
-            </div>
-
-            <!-- Cash in/out deferred — see cash-movement.service.ts -->
-            <!--
-            <div class="treasury-actions">
-              <button id="btn-cash-in" class="ts-btn in" type="button" (click)="openCashIn()">
-                + {{ 'pos_management.treasury.cash_in_btn' | translate }}
-              </button>
-              <button id="btn-cash-out" class="ts-btn out" type="button" (click)="openCashOut()">
-                − {{ 'pos_management.treasury.cash_out_btn' | translate }}
+            <div class="state-actions">
+              <a class="btn btn-secondary" [routerLink]="detailRoute(sess.id)">{{ 'sessions_ui.common.view_detail' | translate }}</a>
+              <button class="btn btn-danger-outline" type="button" [disabled]="saving()" (click)="promptClose()">
+                {{ 'sessions_ui.cockpit.close_session' | translate }}
               </button>
             </div>
-            -->
+          </ng-container>
 
-            <div class="treasury-ledger" *ngIf="movements().length">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">{{ 'pos_management.treasury.ledger_type' | translate }}</th>
-                    <th scope="col">{{ 'pos_management.treasury.ledger_amount' | translate }}</th>
-                    <th scope="col">{{ 'pos_management.treasury.ledger_reason' | translate }}</th>
-                    <th scope="col">{{ 'pos_management.treasury.ledger_time' | translate }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngFor="let m of movements().slice(-5).reverse(); trackBy: trackById">
-                    <td><span class="movement-badge" [class.in]="m.eventType==='CASH_IN'" [class.out]="m.eventType==='CASH_OUT'">{{ m.eventType === 'CASH_IN' ? ('pos_management.treasury.badge_in' | translate) : ('pos_management.treasury.badge_out' | translate) }}</span></td>
-                    <td class="amount">{{ money(m.amount) }}</td>
-                    <td>{{ m.details || '—' }}</td>
-                    <td>{{ m.timestamp | date:'HH:mm' }}</td>
-                  </tr>
-                </tbody>
-              </table>
+          <ng-template #idleState>
+            <div class="state-main">
+              <div class="state-kicker">{{ 'sessions_ui.cockpit.status_none' | translate }}</div>
+              <h2>{{ isAdmin() ? ('sessions_ui.cockpit.idle_admin_title' | translate) : ('sessions_ui.cockpit.idle_agent_title' | translate) }}</h2>
+              <p class="state-sub">
+                {{ isAdmin() ? ('sessions_ui.cockpit.idle_admin_desc' | translate) : ('sessions_ui.cockpit.idle_agent_desc' | translate) }}
+              </p>
             </div>
+            <div class="state-actions">
+              <a *ngIf="isAdmin()" class="btn btn-secondary" routerLink="/app/invoices/sale">{{ 'sessions_ui.cockpit.sell_out_of_session' | translate }}</a>
+              <button class="btn btn-primary" type="button" [disabled]="saving()" (click)="openSession()">
+                {{ saving() ? ('sessions_ui.cockpit.opening' | translate) : ('sessions_ui.cockpit.open_new_shift' | translate) }}
+              </button>
+            </div>
+          </ng-template>
+        </section>
 
-            <p class="treasury-hint" *ngIf="!movements().length">{{ 'pos_management.treasury.empty_hint' | translate }}</p>
+        <!-- KPI Summary Row (from backend overview, pagination-independent) -->
+        <section class="kpi-strip">
+          <div class="kpi-cell">
+            <span class="kpi-label">{{ 'sessions_ui.cockpit.kpi_today_sales' | translate }}</span>
+            <strong class="kpi-val tabular">{{ formatNum(overview()?.todaySales?.count) }}</strong>
+            <span class="kpi-hint">{{ 'sessions_ui.cockpit.kpi_today_hint' | translate }}</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">{{ 'sessions_ui.cockpit.kpi_collected' | translate }}</span>
+            <strong class="kpi-val tabular accent-success">{{ money(activeSession() ? activeSession()?.totalRevenue : overview()?.todaySales?.revenue) }}</strong>
+            <span class="kpi-hint">{{ activeSession() ? ('sessions_ui.cockpit.kpi_current_session' | translate) : ('sessions_ui.cockpit.kpi_today_hint' | translate) }}</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">{{ 'sessions_ui.cockpit.kpi_upcoming' | translate }}</span>
+            <strong class="kpi-val tabular">{{ formatNum(upcomingSessions().length) }}</strong>
+            <span class="kpi-hint">{{ 'sessions_ui.cockpit.kpi_scheduled_hint' | translate }}</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">{{ 'sessions_ui.cockpit.kpi_total_sessions' | translate }}</span>
+            <strong class="kpi-val tabular">{{ formatNum(overview()?.summary?.total) }}</strong>
+            <span class="kpi-hint">{{ formatNum(overview()?.summary?.closed) }} {{ 'sessions_ui.status.CLOSED' | translate }}</span>
           </div>
         </section>
 
-        <!-- ═══════ RACCOURCIS OPÉRATIONNELS ═══════ -->
-        <section class="quick-actions">
-          <h3>{{ 'pos_management.daily_session.quick_actions' | translate }}</h3>
-          <div class="actions-grid">
-            <a id="btn-new-sale" class="action-card primary" routerLink="/app/invoices/sale">
-              <b>🛒</b>
-              <span>{{ 'pos_management.daily_session.action_new_sale' | translate }}</span>
-            </a>
-            <a id="btn-quick-sale" class="action-card success" routerLink="/app/invoices/quick-sale">
-              <b>⚡</b>
-              <span>{{ 'invoices.quick_sale.title' | translate }}</span>
-            </a>
-            <a id="btn-new-return" class="action-card warning" routerLink="/app/invoices/returns">
-              <b>↩️</b>
-              <span>{{ 'pos_management.daily_session.action_process_return' | translate }}</span>
-            </a>
-            <a id="btn-invoice-history" class="action-card" routerLink="/app/invoices/history">
-              <b>📄</b>
-              <span>{{ 'pos_management.daily_session.action_my_invoices' | translate }}</span>
-            </a>
-            <a id="btn-stock-check" class="action-card success" routerLink="/app/products">
-              <b>📦</b>
-              <span>{{ 'pos_management.daily_session.action_check_stock' | translate }}</span>
-            </a>
-          </div>
-        </section>
+        <!-- Main Operational Split -->
+        <div class="workspace-grid">
+          <!-- Left: Upcoming scheduled shifts + Recent sessions -->
+          <div class="main-col">
+            <section class="surface-block">
+              <div class="block-head">
+                <h2>{{ 'sessions_ui.cockpit.upcoming_title' | translate }}</h2>
+                <a class="text-link" routerLink="/app/sessions/calendar">{{ 'sessions_ui.cockpit.open_calendar' | translate }}</a>
+              </div>
+              <div class="row-list" *ngIf="upcomingSessions().length; else noUpcoming">
+                <div class="shift-row" *ngFor="let s of upcomingSessions(); trackBy: trackById">
+                  <div class="shift-date tabular">
+                    <strong>{{ s.sessionDate }}</strong>
+                    <span>{{ formatTime(s.scheduledStart) }} – {{ formatTime(s.scheduledEnd) }}</span>
+                  </div>
+                  <div class="shift-meta">
+                    <span class="shift-title">{{ s.notes || ('sessions_ui.cockpit.assigned_shift' | translate) }}</span>
+                    <span class="shift-sub">{{ 'sessions_ui.status.SCHEDULED' | translate }}</span>
+                  </div>
+                  <button
+                    class="btn btn-secondary btn-sm"
+                    type="button"
+                    [disabled]="saving() || !!activeSession()"
+                    (click)="openScheduled(s)"
+                  >
+                    {{ 'sessions_ui.cockpit.start_shift' | translate }}
+                  </button>
+                </div>
+              </div>
+              <ng-template #noUpcoming>
+                <p class="empty-line">{{ 'sessions_ui.cockpit.no_upcoming' | translate }}</p>
+              </ng-template>
+            </section>
 
-        <!-- Détails session -->
-        <section class="session-detail smp-card">
-          <div class="card-head">
-            <span class="smp-pill">{{ 'pos_management.daily_session.pill_info' | translate }}</span>
-            <h3>{{ 'pos_management.daily_session.section_detail' | translate }}</h3>
+            <section class="surface-block">
+              <div class="block-head">
+                <h2>{{ 'sessions_ui.cockpit.recent_title' | translate }}</h2>
+                <a class="text-link" [routerLink]="isAdmin() ? '/app/agent-sessions' : '/app/sessions/calendar'">{{ (isAdmin() ? 'sessions_ui.cockpit.view_history' : 'sessions_ui.cockpit.open_calendar') | translate }}</a>
+              </div>
+              <div class="table-wrap" *ngIf="recentSessions().length; else noRecent">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ 'sessions_ui.table.date' | translate }}</th>
+                      <th scope="col">{{ 'sessions_ui.table.window' | translate }}</th>
+                      <th scope="col">{{ 'sessions_ui.table.status' | translate }}</th>
+                      <th scope="col" class="num">{{ 'sessions_ui.table.invoices' | translate }}</th>
+                      <th scope="col" class="num">{{ 'sessions_ui.table.collected' | translate }}</th>
+                      <th scope="col" class="end"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let s of recentSessions(); trackBy: trackById">
+                      <td class="tabular">{{ s.sessionDate || '—' }}</td>
+                      <td class="tabular">{{ formatTime(s.openedAt || s.scheduledStart) }} – {{ formatTime(s.closedAt || s.scheduledEnd) }}</td>
+                      <td>
+                        <span class="status-text" [ngClass]="'st-' + (s.status || '').toLowerCase()">
+                          {{ ('sessions_ui.status.' + (s.status || 'CLOSED')) | translate }}
+                        </span>
+                      </td>
+                      <td class="num tabular">{{ formatNum(s.salesInvoiceCount) }}</td>
+                      <td class="num tabular strong">{{ money(s.totalRevenue) }}</td>
+                      <td class="end">
+                        <a class="text-link" [routerLink]="detailRoute(s.id)">{{ 'sessions_ui.common.view_detail' | translate }}</a>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <ng-template #noRecent>
+                <p class="empty-line">{{ 'sessions_ui.cockpit.no_recent' | translate }}</p>
+              </ng-template>
+            </section>
           </div>
-          <div class="detail-grid">
-            <div><span>{{ 'pos_management.daily_session.id_session' | translate }}</span><strong>{{ sess.id || '—' }}</strong></div>
-            <div><span>{{ 'pos_management.daily_session.opened_at' | translate }}</span><strong>{{ sess.openedAt | date:'HH:mm:ss' }}</strong></div>
-            <div><span>{{ 'pos_management.session_detail.label_date' | translate }}</span><strong>{{ sess.sessionDate }}</strong></div>
-            <div><span>{{ 'pos_management.session_cash_audit.status_label' | translate }}</span><strong class="badge-open">{{ sess.status | smpEnum:'common' }}</strong></div>
-          </div>
-        </section>
 
+          <!-- Right: Operational shortcuts -->
+          <aside class="side-col">
+            <section class="surface-block">
+              <div class="block-head">
+                <h2>{{ 'sessions_ui.cockpit.shortcuts_title' | translate }}</h2>
+              </div>
+              <nav class="shortcut-list">
+                <a *ngIf="canStartSale()" class="shortcut-item" routerLink="/app/invoices/sale">
+                  <div>
+                    <strong>{{ 'sessions_ui.cockpit.action_new_sale' | translate }}</strong>
+                    <span>{{ 'sessions_ui.cockpit.action_new_sale_desc' | translate }}</span>
+                  </div>
+                  <span class="arrow" aria-hidden="true">→</span>
+                </a>
+                <button *ngIf="!canStartSale()" type="button" class="shortcut-item shortcut-blocked" (click)="promptOpenForSale()">
+                  <div>
+                    <strong>{{ 'sessions_ui.cockpit.action_new_sale' | translate }}</strong>
+                    <span>{{ 'sessions_ui.cockpit.session_required_hint' | translate }}</span>
+                  </div>
+                  <span class="arrow" aria-hidden="true">→</span>
+                </button>
+                <a *ngIf="canStartSale()" class="shortcut-item" routerLink="/app/invoices/quick-sale">
+                  <div>
+                    <strong>{{ 'sessions_ui.cockpit.action_quick_sale' | translate }}</strong>
+                    <span>{{ 'sessions_ui.cockpit.action_quick_sale_desc' | translate }}</span>
+                  </div>
+                  <span class="arrow" aria-hidden="true">→</span>
+                </a>
+                <button *ngIf="!canStartSale()" type="button" class="shortcut-item shortcut-blocked" (click)="promptOpenForSale()">
+                  <div>
+                    <strong>{{ 'sessions_ui.cockpit.action_quick_sale' | translate }}</strong>
+                    <span>{{ 'sessions_ui.cockpit.session_required_hint' | translate }}</span>
+                  </div>
+                  <span class="arrow" aria-hidden="true">→</span>
+                </button>
+                <a class="shortcut-item" routerLink="/app/invoices/history">
+                  <div>
+                    <strong>{{ 'sessions_ui.cockpit.action_invoices' | translate }}</strong>
+                    <span>{{ 'sessions_ui.cockpit.action_invoices_desc' | translate }}</span>
+                  </div>
+                  <span class="arrow" aria-hidden="true">→</span>
+                </a>
+                <a class="shortcut-item" routerLink="/app/invoices/returns">
+                  <div>
+                    <strong>{{ 'sessions_ui.cockpit.action_returns' | translate }}</strong>
+                    <span>{{ 'sessions_ui.cockpit.action_returns_desc' | translate }}</span>
+                  </div>
+                  <span class="arrow" aria-hidden="true">→</span>
+                </a>
+                <a class="shortcut-item" [routerLink]="isAdmin() ? '/app/stock/entry' : '/app/stock/exit'">
+                  <div>
+                    <strong>{{ (isAdmin() ? 'workspaces.stock.nav.movements' : 'workspaces.stock.nav.exits') | translate }}</strong>
+                    <span>{{ 'sessions_ui.cockpit.action_stock_desc' | translate }}</span>
+                  </div>
+                  <span class="arrow" aria-hidden="true">→</span>
+                </a>
+                <a class="shortcut-item" routerLink="/app/stock/inventory">
+                  <div>
+                    <strong>{{ 'workspaces.stock.nav.inventory' | translate }}</strong>
+                    <span>{{ 'sessions_ui.cockpit.action_inventory_desc' | translate }}</span>
+                  </div>
+                  <span class="arrow" aria-hidden="true">→</span>
+                </a>
+              </nav>
+            </section>
+          </aside>
+        </div>
       </ng-container>
 
-      <!-- ═══════ MODALE CLÔTURE ═══════ -->
-      <div class="modal-overlay" *ngIf="showCloseModal()" (click)="cancelClose()" role="alertdialog" aria-modal="true" aria-labelledby="close-modal-title">
-        <div class="modal-box" (click)="$event.stopPropagation()">
-          <h3 id="close-modal-title">{{ 'pos_management.daily_session.modal_title' | translate }}</h3>
-          <p>{{ 'pos_management.daily_session.modal_desc' | translate }}</p>
-          <details class="close-note-details">
-            <summary>{{ 'pos_management.daily_session.modal_note_toggle' | translate }}</summary>
-            <textarea
-              id="close-note"
-              [(ngModel)]="closeNote"
-              rows="2"
-              [placeholder]="'pos_management.daily_session.modal_note_ph' | translate"
-            ></textarea>
-          </details>
-          <label>{{ 'pos_management.daily_session.declared_cash_label' | translate }}</label>
-          <input id="declared-cash" class="cash-input" type="number" [(ngModel)]="declaredCash" min="0" step="0.001" [placeholder]="'pos_management.daily_session.declared_cash_ph' | translate" />
-          <div class="modal-actions">
-            <button type="button" class="smp-action-secondary" (click)="cancelClose()">{{ 'pos_management.daily_session.modal_cancel' | translate }}</button>
-            <button type="button" class="close-confirm-btn" [disabled]="saving()" (click)="confirmClose()">
-              {{ saving() ? ('pos_management.daily_session.modal_closing' | translate) : ('pos_management.daily_session.modal_confirm' | translate) }}
+      <!-- Close Session Modal -->
+      <div class="modal-backdrop" *ngIf="showCloseModal()" (click)="cancelClose()" role="alertdialog" aria-modal="true">
+        <div class="modal-panel" (click)="$event.stopPropagation()">
+          <h3>{{ 'sessions_ui.cockpit.close_modal_title' | translate }}</h3>
+          <p class="modal-desc">{{ 'sessions_ui.cockpit.close_modal_desc' | translate }}</p>
+          <label class="field">
+            <span>{{ 'sessions_ui.cockpit.declared_cash' | translate }}</span>
+            <input type="number" [(ngModel)]="declaredCash" min="0" step="0.001" [placeholder]="String(activeSession()?.totalRevenue ?? 0)" />
+          </label>
+          <label class="field">
+            <span>{{ 'sessions_ui.cockpit.close_note' | translate }}</span>
+            <textarea [(ngModel)]="closeNote" rows="2" [placeholder]="'sessions_ui.cockpit.close_note_ph' | translate"></textarea>
+          </label>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-ghost" (click)="cancelClose()">{{ 'sessions_ui.common.cancel' | translate }}</button>
+            <button type="button" class="btn btn-danger" [disabled]="saving()" (click)="confirmClose()">
+              {{ saving() ? ('sessions_ui.cockpit.closing' | translate) : ('sessions_ui.cockpit.confirm_close' | translate) }}
             </button>
           </div>
         </div>
       </div>
-
-      <!-- ═══════ MODALE ENCAISSEMENT ═══════ -->
-      <div class="modal-overlay" *ngIf="showCashInModal()" (click)="closeCashIn()" role="alertdialog" aria-modal="true" aria-labelledby="cash-in-modal-title">
-        <div class="modal-box" (click)="$event.stopPropagation()">
-          <h3 id="cash-in-modal-title">{{ 'pos_management.treasury.in_modal_title' | translate }}</h3>
-          <p>{{ 'pos_management.treasury.in_modal_desc' | translate }}</p>
-          <label>{{ 'pos_management.treasury.modal_amount' | translate }}</label>
-          <input id="ci-amount" class="cash-input" type="number" [(ngModel)]="cashAmount" min="0" step="0.001" autofocus />
-          <label>{{ 'pos_management.treasury.modal_reason' | translate }}</label>
-          <input id="ci-reason" class="cash-input" type="text" [(ngModel)]="cashReason" [placeholder]="'pos_management.treasury.in_modal_ph' | translate" />
-          <div class="modal-actions">
-            <button type="button" class="smp-action-secondary" (click)="closeCashIn()">{{ 'pos_management.treasury.modal_cancel' | translate }}</button>
-            <button type="button" class="ts-confirm-btn in" [disabled]="!cashAmount || cashAmount <= 0" (click)="confirmCashIn()">{{ 'pos_management.treasury.in_confirm' | translate }}</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- ═══════ MODALE DÉCAISSEMENT ═══════ -->
-      <div class="modal-overlay" *ngIf="showCashOutModal()" (click)="closeCashOut()" role="alertdialog" aria-modal="true" aria-labelledby="cash-out-modal-title">
-        <div class="modal-box" (click)="$event.stopPropagation()">
-          <h3 id="cash-out-modal-title">{{ 'pos_management.treasury.out_modal_title' | translate }}</h3>
-          <p>{{ 'pos_management.treasury.out_modal_desc' | translate }}</p>
-          <label>{{ 'pos_management.treasury.modal_amount' | translate }}</label>
-          <input id="co-amount" class="cash-input" type="number" [(ngModel)]="cashAmount" min="0" step="0.001" autofocus />
-          <label>{{ 'pos_management.treasury.modal_reason' | translate }}</label>
-          <input id="co-reason" class="cash-input" type="text" [(ngModel)]="cashReason" [placeholder]="'pos_management.treasury.out_modal_ph' | translate" />
-          <div class="modal-actions">
-            <button type="button" class="smp-action-secondary" (click)="closeCashOut()">{{ 'pos_management.treasury.modal_cancel' | translate }}</button>
-            <button type="button" class="ts-confirm-btn out" [disabled]="!cashAmount || cashAmount <= 0 || !cashReason" (click)="confirmCashOut()">{{ 'pos_management.treasury.out_confirm' | translate }}</button>
-          </div>
-        </div>
-      </div>
-
-    </ng-container>
+    </section>
   `,
   styles: [`
-    /* ── OPEN ZONE ── */
-    .session-open-zone { display:grid; place-items:center; min-height:60vh; padding:24px 0; }
-    .open-card { max-width:560px; width:100%; padding:36px; text-align:center; display:grid; gap:var(--smp-space-5); }
-    .open-icon { font-size:3.2rem; }
-    h2 { margin:0; font-size:1.8rem; letter-spacing:-.04em; }
-    .open-card p { margin:0; color:var(--smp-muted); line-height:1.6; }
-    .session-info-strip { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-    .session-info-strip div { border:1px solid var(--smp-border); border-radius:14px; padding:var(--smp-space-3); background:var(--smp-surface-soft); display:grid; gap:var(--smp-space-1); }
-    .session-info-strip span { color:var(--smp-muted); font-size:.75rem; font-weight:850; }
-    .open-btn { width:100%; padding:var(--smp-space-4); border:none; border-radius:18px; background:linear-gradient(135deg,var(--smp-primary),var(--smp-success)); color:#fff; font-size:var(--smp-text-md); font-weight:900; letter-spacing:.01em; cursor:pointer; transition:transform .2s,box-shadow .2s; box-shadow:0 4px 18px rgba(0,0,0,.15); }
-    :host-context(html[dir="rtl"]) .open-btn { background: linear-gradient(225deg,var(--smp-primary),var(--smp-success)); }
-    .open-btn:hover:not(:disabled) { transform:translateY(-2px); box-shadow:0 8px 28px rgba(0,0,0,.2); }
-    .open-btn:disabled { opacity:.6; cursor:not-allowed; }
-    .hint { font-size:.82rem; color:var(--smp-muted); }
+    .cockpit-page { display: grid; gap: 18px; max-width: 1480px; margin-inline: auto; }
+    .cockpit-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+    .meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--smp-muted); font-size: 0.8rem; font-weight: 500; margin-bottom: 4px; }
+    h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; color: var(--smp-text); }
+    h2 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--smp-text); letter-spacing: -0.015em; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-    /* ── STATUS BANNER ── */
-    .status-banner { display:flex; align-items:center; gap:var(--smp-space-3); padding:14px 20px; border-radius:18px; border:1px solid var(--smp-border); margin-bottom:18px; background:var(--smp-surface-raised); }
-    .status-banner.active { border-color:var(--smp-success); background:var(--smp-success-soft); }
-    .status-dot { width:10px; height:10px; border-radius:50%; background:var(--smp-success); animation:pulse 2s infinite; flex-shrink:0; }
-    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(1.3)} }
-    .status-banner strong { font-size:var(--smp-text-md); font-weight:900; color:var(--smp-success); }
-    .status-banner span { color:var(--smp-muted); font-size:var(--smp-text-base); }
-    .spacer { flex:1; }
-    .close-btn { border:1px solid var(--smp-danger); border-radius:12px; padding:9px 16px; background:transparent; color:var(--smp-danger); font-weight:900; cursor:pointer; transition:background .15s; }
-    .close-btn:hover:not(:disabled) { background:var(--smp-danger-soft); }
-    .close-btn:disabled { opacity:.5; cursor:not-allowed; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding-inline: 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; border: 1px solid transparent; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { height: 30px; padding-inline: 10px; font-size: 0.78rem; }
+    .btn-primary { background: var(--smp-primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--smp-primary-deep); }
+    .btn-secondary { background: var(--smp-surface); border-color: var(--smp-border-strong); color: var(--smp-text); }
+    .btn-secondary:hover:not(:disabled) { background: var(--smp-surface-soft); }
+    .btn-ghost { background: transparent; border-color: var(--smp-border); color: var(--smp-text-secondary); }
+    .btn-ghost:hover:not(:disabled) { background: var(--smp-surface-soft); color: var(--smp-text); }
+    .btn-danger-outline { background: transparent; border-color: var(--smp-danger-border); color: var(--smp-danger); }
+    .btn-danger-outline:hover:not(:disabled) { background: var(--smp-danger-soft); }
+    .btn-danger { background: var(--smp-danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: var(--smp-danger-deep); }
 
-    /* ── SESSION KPIs ── */
-    .session-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
-    .kpi-tile { border:1px solid var(--smp-border); border-radius:18px; background:var(--smp-surface-raised); padding:18px; display:grid; gap:var(--smp-space-2); box-shadow:var(--smp-shadow-soft); }
-    .kpi-tile span { color:var(--smp-muted); font-size:var(--smp-text-sm); font-weight:850; }
-    .kpi-tile strong { font-size:1.7rem; letter-spacing:-.05em; font-weight:900; }
-    .kpi-tile a { color:var(--smp-primary); font-weight:850; text-decoration:none; font-size:.82rem; }
-    .kpi-tile.violet { border-color:var(--smp-violet); }
-    .kpi-tile.violet strong { color:var(--smp-violet); }
-    .kpi-tile.warning { border-color:var(--smp-warning); }
-    .kpi-tile.warning strong { color:var(--smp-warning); }
+    .state-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px; border-radius: 12px; background: var(--smp-surface); border: 1px solid var(--smp-border); }
+    .state-panel.state-open { background: color-mix(in srgb, var(--smp-success) 5%, var(--smp-surface)); border-color: color-mix(in srgb, var(--smp-success) 28%, var(--smp-border)); }
+    .state-main { display: grid; gap: 4px; max-width: 72ch; }
+    .state-kicker { font-size: 0.78rem; font-weight: 600; color: var(--smp-muted); }
+    .state-open .state-kicker { color: var(--smp-success-deep); }
+    .state-sub { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--smp-text-secondary); font-size: 0.875rem; line-height: 1.45; }
+    .state-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-    /* ── QUICK ACTIONS ── */
-    .quick-actions { margin-bottom:18px; }
-    .quick-actions h3 { margin:0 0 12px; font-size:1.1rem; font-weight:900; }
-    .actions-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--smp-space-3); }
-    .action-card { display:flex; flex-direction:column; align-items:center; gap:10px; padding:var(--smp-space-5) var(--smp-space-3); border:2px solid var(--smp-border); border-radius:18px; background:var(--smp-surface-raised); text-decoration:none; color:var(--smp-text); font-weight:850; font-size:var(--smp-text-base); cursor:pointer; transition:all .2s; box-shadow:var(--smp-shadow-soft); }
-    .action-card:hover { transform:translateY(-3px); box-shadow:0 8px 24px rgba(0,0,0,.12); }
-    .action-card b { width:48px; height:48px; display:grid; place-items:center; border-radius:16px; font-size:1.5rem; background:var(--smp-surface-soft); }
-    .action-card.primary { border-color:var(--smp-primary); }
-    .action-card.primary b { background:var(--smp-primary-soft); }
-    .action-card.warning { border-color:var(--smp-warning); }
-    .action-card.warning b { background:var(--smp-warning-soft); }
-    .action-card.success { border-color:var(--smp-success); }
-    .action-card.success b { background:var(--smp-success-soft); }
+    .kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--smp-surface); border: 1px solid var(--smp-border); border-radius: 12px; overflow: hidden; }
+    .kpi-cell { display: grid; gap: 4px; padding: 16px 18px; border-inline-end: 1px solid var(--smp-border-soft); }
+    .kpi-cell:last-child { border-inline-end: none; }
+    .kpi-label { font-size: 0.78rem; font-weight: 500; color: var(--smp-muted); }
+    .kpi-val { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.03em; color: var(--smp-text); }
+    .kpi-val.accent-success { color: var(--smp-success-deep); }
+    .kpi-hint { font-size: 0.75rem; color: var(--smp-text-tertiary); }
 
-    /* ── TRÉSORERIE ── */
-    .treasury-section { margin-bottom:18px; }
-    .treasury-card { padding:var(--smp-space-5); }
-    .cash-section-title { display:flex; align-items:center; gap:8px; }
-    .treasury-summary { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
-    .ts-item { border:1px solid var(--smp-border); border-radius:14px; padding:var(--smp-space-3); background:var(--smp-surface-soft); display:grid; gap:2px; }
-    .ts-item span { color:var(--smp-muted); font-size:var(--smp-text-xs); font-weight:850; }
-    .ts-item strong { font-size:1.2rem; letter-spacing:-.04em; font-weight:900; }
-    .ts-item.in strong { color:var(--smp-success); }
-    .ts-item.out strong { color:var(--smp-danger); }
-    .ts-item.net.positive strong { color:var(--smp-success); }
-    .ts-item.net.negative strong { color:var(--smp-danger); }
-    .treasury-actions { display:flex; gap:10px; margin-bottom:14px; }
-    .ts-btn { flex:1; border:none; border-radius:12px; padding:11px 16px; font-weight:900; font-size:.85rem; cursor:pointer; transition:opacity .15s; color:#fff; }
-    .ts-btn:hover { opacity:.85; }
-    .ts-btn.in { background:var(--smp-success); }
-    .ts-btn.out { background:var(--smp-danger); }
-    .treasury-ledger { overflow-x:auto; }
-    .treasury-ledger table { width:100%; border-collapse:collapse; font-size:.82rem; }
-    .treasury-ledger th { text-align:start; padding:8px 6px 4px; color:var(--smp-muted); font-size:.7rem; font-weight:850; border-bottom:1px solid var(--smp-border); }
-    .treasury-ledger td { padding:6px; }
-    .movement-badge { display:inline-block; border-radius:999px; padding:2px 8px; font-size:var(--smp-text-xs); font-weight:850; }
-    .movement-badge.in { background:var(--smp-success-soft); color:var(--smp-success); }
-    .movement-badge.out { background:var(--smp-danger-soft); color:var(--smp-danger); }
-    .treasury-ledger .amount { font-weight:900; }
-    .treasury-hint { color:var(--smp-muted); font-size:.82rem; margin:0; }
-    .cash-input { border:1px solid var(--smp-border); border-radius:14px; padding:var(--smp-space-3); background:var(--smp-surface-soft); color:var(--smp-text); font-family:inherit; font-size:var(--smp-text-md); }
-    .cash-input:focus { outline:none; border-color:var(--smp-primary); box-shadow:0 0 0 3px var(--smp-primary-soft); }
-    .ts-confirm-btn { border:none; border-radius:12px; padding:10px 20px; font-weight:900; cursor:pointer; color:#fff; }
-    .ts-confirm-btn.in { background:var(--smp-success); }
-    .ts-confirm-btn.out { background:var(--smp-danger); }
-    .ts-confirm-btn:disabled { opacity:.5; cursor:not-allowed; }
+    .workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+    .main-col { display: grid; gap: 16px; min-width: 0; }
+    .side-col { display: grid; gap: 16px; min-width: 0; }
+    .surface-block { background: var(--smp-surface); border: 1px solid var(--smp-border); border-radius: 12px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+    .block-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .text-link { color: var(--smp-primary); font-size: 0.82rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .text-link:hover { text-decoration: underline; }
+    .empty-line { margin: 0; color: var(--smp-muted); font-size: 0.85rem; }
 
-    /* ── SESSION DETAIL ── */
-    .session-detail { margin-bottom:18px; }
-    .card-head { display:grid; gap:6px; margin-bottom:14px; }
-    h3 { margin:0; font-size:var(--smp-text-xl); letter-spacing:-.04em; }
-    .detail-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
-    .detail-grid div { border:1px solid var(--smp-border); border-radius:14px; padding:var(--smp-space-3); background:var(--smp-surface-soft); display:grid; gap:var(--smp-space-1); }
-    .detail-grid span { color:var(--smp-muted); font-size:.75rem; font-weight:850; }
-    .badge-open { display:inline-block; background:var(--smp-success-soft); color:var(--smp-success); border-radius:999px; padding:4px 10px; font-size:.8rem; }
+    .row-list { display: grid; }
+    .shift-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding-block: 12px; border-top: 1px solid var(--smp-border-soft); }
+    .shift-date { display: grid; gap: 2px; font-size: 0.82rem; }
+    .shift-date strong { color: var(--smp-text); font-weight: 600; }
+    .shift-date span { color: var(--smp-muted); }
+    .shift-meta { display: grid; gap: 2px; min-width: 0; }
+    .shift-title { font-size: 0.875rem; font-weight: 600; color: var(--smp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shift-sub { font-size: 0.78rem; color: var(--smp-muted); }
 
-    /* ── MODAL ── */
-    .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); backdrop-filter:blur(4px); display:grid; place-items:center; z-index:1000; padding:16px; }
-    .modal-box { box-sizing:border-box; background:var(--smp-surface-raised); border:1px solid var(--smp-border); border-radius:18px; padding:18px; max-width:460px; width:min(100%, calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow-y:auto; display:grid; gap:var(--smp-space-3); box-shadow:0 20px 60px rgba(0,0,0,.3); }
-    .modal-box h3 { margin:0; font-size:1.25rem; line-height:1.3; }
-    .modal-box p { margin:0; color:var(--smp-muted); font-size:var(--smp-density-text-body); line-height:1.45; }
-    .modal-box label { font-weight:850; font-size:var(--smp-density-text-body); color:var(--smp-muted); }
-    .close-note-details summary { cursor: pointer; color: var(--smp-muted); font-weight: 850; font-size: .82rem; padding: 4px 0; }
-    .close-note-details summary:hover { color: var(--smp-text); }
-    .close-note-details textarea { box-sizing:border-box; width:100%; min-height:var(--smp-density-control-height); margin-top:6px; border:1px solid var(--smp-border); border-radius:10px; padding:8px 10px; background:var(--smp-surface-soft); color:var(--smp-text); font:inherit; font-size:var(--smp-density-text-body); resize:vertical; }
-    .close-note-details textarea:focus { outline: none; border-color: var(--smp-primary); box-shadow: 0 0 0 3px var(--smp-primary-soft); }
-    .modal-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
-    .close-confirm-btn { min-height:var(--smp-density-control-height); border:none; border-radius:10px; padding:8px 14px; background:var(--smp-danger); color:#fff; font-weight:900; cursor:pointer; }
-    .close-confirm-btn:hover:not(:disabled) { opacity:.9; }
-    .close-confirm-btn:disabled { opacity:.5; cursor:not-allowed; }
-    @media(max-width:860px){.close-confirm-btn{min-height:var(--smp-density-touch-target)}}
+    .table-wrap { overflow-x: auto; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    .data-table th { text-align: start; padding: 8px 10px; font-size: 0.74rem; font-weight: 600; color: var(--smp-muted); border-bottom: 1px solid var(--smp-border); white-space: nowrap; }
+    .data-table td { padding: 10px; border-bottom: 1px solid var(--smp-border-soft); color: var(--smp-text-secondary); white-space: nowrap; }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .data-table .num { text-align: end; }
+    .data-table .end { text-align: end; }
+    .data-table .strong { font-weight: 600; color: var(--smp-text); }
+    .status-text { font-weight: 600; font-size: 0.8rem; }
+    .status-text.st-open { color: var(--smp-success-deep); }
+    .status-text.st-scheduled { color: var(--smp-primary); }
+    .status-text.st-closed { color: var(--smp-text-secondary); }
+    .status-text.st-cancelled { color: var(--smp-danger); }
 
-    /* ── RESPONSIVE ── */
-    @media (max-width:900px) {
-      .session-kpis, .actions-grid { grid-template-columns:repeat(2,1fr); }
-      .detail-grid { grid-template-columns:1fr; }
-      .session-info-strip { grid-template-columns:1fr; }
+    .shortcut-list { display: grid; }
+    .shortcut-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding-block: 11px; padding-inline: 0; border: 0; border-top: 1px solid var(--smp-border-soft); background: transparent; text-align: start; font: inherit; text-decoration: none; color: var(--smp-text); cursor: pointer; transition: color 140ms ease; }
+    .shortcut-item:hover { color: var(--smp-primary); }
+    .shortcut-blocked strong { color: var(--smp-text-secondary); }
+    .shortcut-blocked span { color: var(--smp-warning-deep, #b45309); }
+    .shortcut-item div { display: grid; gap: 2px; min-width: 0; }
+    .shortcut-item strong { font-size: 0.86rem; font-weight: 600; }
+    .shortcut-item span { font-size: 0.76rem; color: var(--smp-muted); }
+    .shortcut-item .arrow { color: var(--smp-muted); font-size: 0.95rem; }
+    :host-context(html[dir="rtl"]) .shortcut-item .arrow { display: inline-block; transform: scaleX(-1); }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: grid; place-items: center; z-index: 1000; padding: 16px; }
+    .modal-panel { width: min(100%, 440px); background: var(--smp-surface); border: 1px solid var(--smp-border); border-radius: 12px; padding: 20px; display: grid; gap: 14px; }
+    .modal-panel h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--smp-text); }
+    .modal-desc { margin: 0; font-size: 0.84rem; color: var(--smp-muted); }
+    .field { display: grid; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--smp-text-secondary); }
+    .field input, .field textarea { border: 1px solid var(--smp-border-strong); border-radius: 8px; padding: 9px 11px; background: var(--smp-surface); color: var(--smp-text); font: inherit; font-weight: 400; }
+    .field input:focus, .field textarea:focus { outline: none; border-color: var(--smp-primary); box-shadow: 0 0 0 3px var(--smp-primary-soft); }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
+
+    @media (max-width: 1100px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi-cell:nth-child(2) { border-inline-end: none; }
+      .kpi-cell:nth-child(1), .kpi-cell:nth-child(2) { border-bottom: 1px solid var(--smp-border-soft); }
     }
-    @media (max-width:560px) {
-      .session-kpis { grid-template-columns:1fr 1fr; }
-      .actions-grid { grid-template-columns:1fr 1fr; }
-      .open-card { padding:var(--smp-space-5); }
+    @media (max-width: 640px) {
+      .shift-row { grid-template-columns: 1fr; }
     }
   `],
 })
 export class AgentDailySessionPage implements OnInit {
-  readonly trackByIndex = (i: number) => i;
-  readonly trackById = (_: number, item: { id: string }) => item.id;
+  protected readonly String = String;
+  readonly trackById = (_: number, item: AgentDailySession) => item.id ?? '';
   readonly session = inject(AuthSessionService);
   readonly userContext = inject(UserContextService);
   private readonly repo = inject(AgentDailySessionRepository);
   private readonly sessionIntentFactory = inject(SessionIntentFactory);
-  private readonly cashMovSvc = inject(CashMovementService);
   private readonly destroyRef = inject(DestroyRef);
   readonly currencySvc = inject(CurrencyService);
   private readonly toast = inject(ToastService);
   private readonly translate = inject(TranslateService);
 
-  readonly error = signal<string | null>(null);
-  readonly currentSession = signal<AgentDailySession | null>(null);
+  readonly overview = signal<AgentSessionOverview | null>(null);
+  readonly activeSession = computed(() => this.overview()?.activeSession ?? null);
+  readonly upcomingSessions = computed(() => this.overview()?.upcomingSessions ?? []);
+  readonly recentSessions = computed(() => this.overview()?.recentSessions ?? []);
+  readonly isAdmin = computed(() => this.session.role() === 'ADMIN');
+  readonly canStartSale = computed(() => this.isAdmin() || !!this.activeSession());
+  readonly userName = computed(() => this.session.user()?.fullName || 'Agent');
   readonly loading = signal(false);
   readonly saving = signal(false);
+  readonly error = signal<string | null>(null);
   readonly showCloseModal = signal(false);
   closeNote = '';
   declaredCash: number | null = null;
-
-  readonly hasSession = computed(() => !!this.currentSession());
-
-  // Trésorerie
-  readonly movements = signal<CashMovement[]>([]);
-  readonly showCashInModal = signal(false);
-  readonly showCashOutModal = signal(false);
-  cashAmount: number | null = null;
-  cashReason = '';
-
-  readonly cashInTotal = computed(() =>
-    this.movements().filter((m) => m.eventType === 'CASH_IN').reduce((s, m) => s + (m.amount ?? 0), 0));
-  readonly cashOutTotal = computed(() =>
-    this.movements().filter((m) => m.eventType === 'CASH_OUT').reduce((s, m) => s + (m.amount ?? 0), 0));
-  readonly netCash = computed(() =>
-    (this.currentSession()?.totalRevenue ?? 0) + this.cashInTotal() - this.cashOutTotal());
 
   ngOnInit(): void {
     this.load();
@@ -448,42 +418,50 @@ export class AgentDailySessionPage implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.repo.getCurrentSession()
-      .pipe(catchError((err) => { this.error.set(err.status ? `Erreur ${err.status}` : 'Erreur de connexion'); return of(null); }), takeUntilDestroyed(this.destroyRef))
-      .subscribe((sess) => {
-        this.currentSession.set(sess);
-        this.syncShellContext(sess);
+    this.repo.getOverview()
+      .pipe(
+        catchError((err) => {
+          this.error.set(err?.error?.message || (err?.status ? `Erreur ${err.status}` : 'Erreur de connexion'));
+          return of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((ov) => {
+        this.overview.set(ov);
+        this.syncShellContext(ov?.activeSession ?? null);
         this.loading.set(false);
-        if (sess) { this.loadMovements(); }
       });
   }
 
-  private loadMovements(): void {
-    this.cashMovSvc.getMovements()
-      .pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef))
-      .subscribe((movements) => this.movements.set(movements));
-  }
-
-  openSession(): void {
+  openSession(scheduledSessionId?: string): void {
     this.saving.set(true);
     this.error.set(null);
     this.sessionIntentFactory.open();
-    this.repo.openSession({})
-      .pipe(catchError((err) => { this.error.set(err.status ? `Erreur ${err.status}` : 'Erreur de connexion'); return of(null); }), takeUntilDestroyed(this.destroyRef))
+    this.repo.openSession(scheduledSessionId ? { scheduledSessionId } : {})
+      .pipe(
+        catchError((err) => {
+          this.error.set(err?.error?.message || (err?.status ? `Erreur ${err.status}` : 'Erreur de connexion'));
+          return of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe((sess) => {
         if (sess) {
-          this.currentSession.set(sess);
-          this.syncShellContext(sess);
-          this.loadMovements();
-          this.toast.success(this.translate.instant('pos_management.daily_session.session_opened'));
+          this.toast.success(this.translate.instant('sessions_ui.cockpit.session_opened'));
+          this.load();
         }
         this.saving.set(false);
       });
   }
 
+  openScheduled(s: AgentDailySession): void {
+    if (!s.id) return;
+    this.openSession(s.id);
+  }
+
   promptClose(): void {
     this.closeNote = '';
-    this.declaredCash = null;
+    this.declaredCash = this.activeSession()?.totalRevenue ?? null;
     this.showCloseModal.set(true);
   }
 
@@ -502,76 +480,71 @@ export class AgentDailySessionPage implements OnInit {
       closeNote: this.closeNote || undefined,
       declaredCash: this.declaredCash ?? undefined,
     })
-      .pipe(catchError((err) => { this.error.set(err.status ? `Erreur ${err.status}` : 'Erreur de connexion'); return of(null); }), takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        catchError((err) => {
+          this.error.set(err?.error?.message || (err?.status ? `Erreur ${err.status}` : 'Erreur de connexion'));
+          return of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe((sess) => {
         if (sess) {
-          this.currentSession.set(null);
-          this.movements.set([]);
-          this.syncShellContext(null);
           this.showCloseModal.set(false);
+          this.toast.success(this.translate.instant('sessions_ui.cockpit.session_closed'));
+          this.load();
         }
         this.saving.set(false);
       });
   }
 
-  openCashIn(): void {
-    this.cashAmount = null;
-    this.cashReason = '';
-    this.showCashInModal.set(true);
+  promptOpenForSale(): void {
+    this.toast.info(this.translate.instant('sessions_ui.cockpit.session_required_hint'));
   }
 
-  closeCashIn(): void {
-    this.showCashInModal.set(false);
+  detailRoute(sessionId?: string): string[] {
+    if (!sessionId) return ['/app/sessions'];
+    return this.isAdmin() ? ['/app/agent-sessions', sessionId] : ['/app/sessions', sessionId];
   }
 
-  confirmCashIn(): void {
-    if (!this.cashAmount || this.cashAmount <= 0) return;
-    this.error.set(null);
-    this.cashMovSvc.recordMovement({ type: 'IN', amount: this.cashAmount, reason: this.cashReason || undefined })
-      .pipe(catchError((err) => { this.error.set('Échec encaissement'); return of(null as unknown as CashMovement[]); }), takeUntilDestroyed(this.destroyRef))
-      .subscribe((movements) => {
-        if (movements) { this.movements.set(movements); }
-        this.closeCashIn();
-      });
-  }
-
-  openCashOut(): void {
-    this.cashAmount = null;
-    this.cashReason = '';
-    this.showCashOutModal.set(true);
-  }
-
-  closeCashOut(): void {
-    this.showCashOutModal.set(false);
-  }
-
-  confirmCashOut(): void {
-    if (!this.cashAmount || this.cashAmount <= 0 || !this.cashReason) return;
-    this.error.set(null);
-    this.cashMovSvc.recordMovement({ type: 'OUT', amount: this.cashAmount, reason: this.cashReason })
-      .pipe(catchError((err) => { this.error.set('Échec décaissement'); return of(null as unknown as CashMovement[]); }), takeUntilDestroyed(this.destroyRef))
-      .subscribe((movements) => {
-        if (movements) { this.movements.set(movements); }
-        this.closeCashOut();
-      });
+  locale(): string {
+    const lang = this.translate.currentLang || 'fr';
+    if (lang === 'ar') return 'ar-TN';
+    if (lang === 'en') return 'en-GB';
+    return 'fr-FR';
   }
 
   dateLabel(): string {
-    return new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+    return new Date().toLocaleDateString(this.locale(), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
   }
 
-  number(value?: number): string {
-    return Number(value ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 });
+  formatTime(value?: string | null): string {
+    if (!value) return '—';
+    return new Date(value).toLocaleTimeString(this.locale(), { hour: '2-digit', minute: '2-digit' });
   }
 
-  money(value?: number): string {
-    return this.currencySvc.format(value);
+  formatNum(value?: number | null): string {
+    return Number(value ?? 0).toLocaleString(this.locale(), { maximumFractionDigits: 0 });
+  }
+
+  durationLabel(minutes?: number | null): string {
+    const m = Math.max(0, Number(minutes ?? 0));
+    const h = Math.floor(m / 60);
+    const rest = m % 60;
+    return h > 0 ? `${h}h ${rest}m` : `${rest}m`;
+  }
+
+  money(value?: number | null): string {
+    return this.currencySvc.format(value ?? 0);
+  }
+
+  roleLabel(): string {
+    return this.session.role() === 'ADMIN' ? 'Admin' : 'Agent';
   }
 
   private syncShellContext(session: AgentDailySession | null): void {
     this.userContext.updateContext({
       cash: session
-        ? { status: 'OUVERTE', sessionId: session.id, registerName: 'Session jour', openedAt: session.openedAt }
+        ? { status: 'OUVERTE', sessionId: session.id, registerName: 'Session jour', openedAt: session.openedAt ?? undefined }
         : { status: 'AUCUNE' },
       dailySales: session?.salesInvoiceCount ?? 0,
       dailyPayments: session?.paymentCount ?? 0,

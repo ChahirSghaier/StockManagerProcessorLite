@@ -240,7 +240,7 @@ import { MoneyDecimal } from '../../../core/utils/money-decimal';
     .line-cell input { width:100%; min-width:0; padding:9px 10px; border:1px solid var(--smp-border); border-radius:8px; font-size:.88rem; font-weight:600; background:var(--smp-surface); color:var(--smp-text); box-sizing:border-box; }
     .line-cell input:focus { outline:none; border-color:var(--smp-primary); box-shadow:0 0 0 3px var(--smp-primary-soft); }
     .line-cell.has-error input { border-color:var(--smp-danger); box-shadow:0 0 0 3px var(--smp-danger-soft); }
-    .total-cell { font-weight:700; font-size:.85rem; color:var(--smp-text); text-align:right; }
+    .total-cell { font-weight:700; font-size:.85rem; color:var(--smp-text); text-align:end; }
     .btn-remove { background:none; border:none; color:var(--smp-danger); font-size:1.2rem; cursor:pointer; padding:4px 8px; border-radius:8px; }
     .btn-remove:hover { background:var(--smp-danger-soft); }
     .btn-add { justify-self:start; }

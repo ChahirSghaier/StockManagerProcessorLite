@@ -13,7 +13,11 @@ export class LocalConfigService {
   readonly config = this.configSignal.asReadonly();
   readonly hasConfig = computed(() => this.configSignal() !== null);
   readonly apiBaseUrl = computed(() => {
+    const isElectron = typeof window !== 'undefined' && !!(window as any).electronAPI;
     const cfg = this.configSignal();
+    if (!isElectron) {
+      return '/api';
+    }
     if (cfg?.server) {
       const protocol = cfg.server.secure ? 'https' : 'http';
       return `${protocol}://${cfg.server.host}:${cfg.server.port}/api`;
@@ -22,10 +26,13 @@ export class LocalConfigService {
   });
 
   markSetupCompleted(opts?: { country?: string; currency?: string; language?: string; vatRate?: number }): void {
+    const isElectron = typeof window !== 'undefined' && !!(window as any).electronAPI;
     const country = opts?.country ?? 'TN';
     const currency = opts?.currency ?? currencyForCountry(country);
     const config: LocalAppConfig = {
-      server: { host: '127.0.0.1', port: this.backendPort(), secure: false },
+      server: isElectron
+        ? { host: '127.0.0.1', port: this.backendPort(), secure: false }
+        : { host: 'relative', port: 0, secure: false },
       pack: '',
       enabledModules: defaultModulesForPack(),
       configuredAt: new Date().toISOString(),

@@ -118,7 +118,7 @@ import { parseError } from '../../../core/utils/store-error.util';
     .balance-row, .movement-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 12px; align-items: center; padding: 10px 14px; border: 1px solid var(--smp-border); border-radius: 12px; background: var(--smp-surface-soft); }
     .balance-row.head, .movement-row.head { background: transparent; border-color: transparent; font-size: .78rem; color: var(--smp-muted); }
     .product-cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .qty-cell { white-space: nowrap; text-align: right; }
+    .qty-cell { white-space: nowrap; text-align: end; }
     .qty-cell small { font-weight: 400; color: var(--smp-muted); }
     .date-cell { font-size: .8rem; color: var(--smp-muted); }
     .product-link { color: var(--smp-primary); text-decoration: none; }

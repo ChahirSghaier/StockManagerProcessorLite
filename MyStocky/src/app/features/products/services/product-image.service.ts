@@ -2,23 +2,17 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { ApiUrlService } from '../../../core/services/api-url.service';
+import { ProductImageMeta } from '../models/product-image.model';
 import { ProductSummary } from '../models/product.model';
 
-export interface ProductImageMeta {
-  id: string;
-  produitId?: string;
-  fileName?: string;
-  contentType?: string;
-  sizeBytes?: number;
-  uploadedAt?: string;
-}
+export type { ProductImageMeta } from '../models/product-image.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProductImageService {
   private readonly http = inject(HttpClient);
   private readonly api = inject(ApiUrlService);
   private readonly cache = new Map<string, Observable<string | null>>();
-  private readonly objectUrls = new Set<string>();
+  private readonly objectUrlsByKey = new Map<string, string>();
   readonly defaultAsset = 'assets/product/produit.svg';
 
   thumbnail$(product: ProductSummary | null | undefined, size = 260): Observable<string | null> {
@@ -35,42 +29,31 @@ export class ProductImageService {
       return of(null);
     }
 
-    const key = `thumb:${product.id}:${imageId}:${size}`;
-    const cached = this.cache.get(key);
-    if (cached) {
-      return cached;
-    }
-
-    const url = this.api.url(
-      `/produits/${encodeURIComponent(product.id)}/images/${encodeURIComponent(imageId)}/thumbnail?size=${size}`,
-    );
-    const request$ = this.http.get(url, { responseType: 'blob' }).pipe(
-      map((blob) => this.createObjectUrl(blob)),
-      catchError(() => of(null)),
-      shareReplay({ bufferSize: 1, refCount: false }),
-    );
-
-    this.cache.set(key, request$);
-    return request$;
+    return this.thumbnailById$(product.id, imageId, size);
   }
 
   thumbnailById$(productId: string, imageId: string, size = 260): Observable<string | null> {
-    if (!productId.trim() || !imageId.trim()) {
+    const pid = productId.trim();
+    const iid = imageId.trim();
+    if (!pid || !iid) {
       return of(null);
     }
 
-    const key = `thumb:${productId}:${imageId}:${size}`;
+    const key = `thumb:${pid}:${iid}:${size}`;
     const cached = this.cache.get(key);
     if (cached) {
       return cached;
     }
 
     const url = this.api.url(
-      `/produits/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}/thumbnail?size=${size}`,
+      `/produits/${encodeURIComponent(pid)}/images/${encodeURIComponent(iid)}/thumbnail?size=${size}`,
     );
     const request$ = this.http.get(url, { responseType: 'blob' }).pipe(
-      map((blob) => this.createObjectUrl(blob)),
-      catchError(() => of(null)),
+      map((blob) => this.createObjectUrl(key, blob)),
+      catchError(() => {
+        this.cache.delete(key);
+        return of(null);
+      }),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
 
@@ -98,8 +81,14 @@ export class ProductImageService {
     }
 
     const request$ = this.list(normalizedProductId).pipe(
-      switchMap((images) => (images[0]?.id ? this.thumbnailById$(normalizedProductId, images[0].id, size) : of(null))),
-      catchError(() => of(null)),
+      switchMap((images) => {
+        const primary = images.find((img) => img.isPrimary) ?? images[0];
+        return primary?.id ? this.thumbnailById$(normalizedProductId, primary.id, size) : of(null);
+      }),
+      catchError(() => {
+        this.cache.delete(key);
+        return of(null);
+      }),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
 
@@ -132,20 +121,49 @@ export class ProductImageService {
           }
           return response.body as ProductImageMeta[];
         }),
-        tap(() => this.clearCache()),
+        tap(() => this.invalidateProduct(productId)),
       );
+  }
+
+  setPrimary(productId: string, imageId: string): Observable<ProductImageMeta[]> {
+    return this.http
+      .put<ProductImageMeta[]>(
+        this.api.url(`/produits/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}/primary`),
+        {},
+      )
+      .pipe(tap(() => this.invalidateProductPrimaryCache(productId)));
+  }
+
+  reorder(productId: string, imageIds: string[]): Observable<ProductImageMeta[]> {
+    return this.http
+      .put<ProductImageMeta[]>(
+        this.api.url(`/produits/${encodeURIComponent(productId)}/images/order`),
+        { imageIds },
+      )
+      .pipe(tap(() => this.invalidateProductPrimaryCache(productId)));
+  }
+
+  replace(productId: string, imageId: string, file: File): Observable<ProductImageMeta> {
+    const body = new FormData();
+    body.append('files', file);
+    return this.http
+      .put<ProductImageMeta>(
+        this.api.url(`/produits/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}/replace`),
+        body,
+      )
+      .pipe(tap(() => this.invalidateProductImage(productId, imageId)));
   }
 
   delete(productId: string, imageId: string): Observable<void> {
     return this.http
       .delete<void>(this.api.url(`/produits/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}`))
-      .pipe(tap(() => this.clearCache()));
+      .pipe(tap(() => this.invalidateProductImage(productId, imageId)));
   }
 
   getById(productId: string, imageId: string): Observable<ProductImageMeta | null> {
     if (!productId.trim() || !imageId.trim()) return of(null);
     return this.http
-      .get<ProductImageMeta>(this.api.url(`/produits/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}`))
+      .get<ProductImageMeta>(this.api.url(`/produits/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}?meta=1`))
       .pipe(catchError(() => of(null)));
   }
 
@@ -153,16 +171,61 @@ export class ProductImageService {
     return Boolean(product?.imageUrl || product?.imageIds?.length);
   }
 
-  clearCache(): void {
-    this.cache.clear();
-    for (const objectUrl of this.objectUrls) URL.revokeObjectURL(objectUrl);
-    this.objectUrls.clear();
+  invalidateProduct(productId: string): void {
+    const pid = productId.trim();
+    this.invalidateProductPrimaryCache(pid);
+    for (const key of Array.from(this.cache.keys())) {
+      if (key.startsWith(`thumb:${pid}:`)) {
+        this.cache.delete(key);
+        this.revokeKeyUrl(key);
+      }
+    }
   }
 
-  private createObjectUrl(blob: Blob): string {
+  invalidateProductImage(productId: string, imageId: string): void {
+    const pid = productId.trim();
+    const iid = imageId.trim();
+    this.invalidateProductPrimaryCache(pid);
+    const prefix = `thumb:${pid}:${iid}:`;
+    for (const key of Array.from(this.cache.keys())) {
+      if (key.startsWith(prefix)) {
+        this.cache.delete(key);
+        this.revokeKeyUrl(key);
+      }
+    }
+  }
+
+  private invalidateProductPrimaryCache(productId: string): void {
+    const pid = productId.trim();
+    const prefix = `thumb:first:${pid}:`;
+    for (const key of Array.from(this.cache.keys())) {
+      if (key.startsWith(prefix)) {
+        this.cache.delete(key);
+      }
+    }
+  }
+
+  clearCache(): void {
+    this.cache.clear();
+    for (const objectUrl of this.objectUrlsByKey.values()) {
+      URL.revokeObjectURL(objectUrl);
+    }
+    this.objectUrlsByKey.clear();
+  }
+
+  private createObjectUrl(key: string, blob: Blob): string {
+    this.revokeKeyUrl(key);
     const objectUrl = URL.createObjectURL(blob);
-    this.objectUrls.add(objectUrl);
+    this.objectUrlsByKey.set(key, objectUrl);
     return objectUrl;
+  }
+
+  private revokeKeyUrl(key: string): void {
+    const existing = this.objectUrlsByKey.get(key);
+    if (existing) {
+      URL.revokeObjectURL(existing);
+      this.objectUrlsByKey.delete(key);
+    }
   }
 
   private firstImageId(product: ProductSummary): string | undefined {

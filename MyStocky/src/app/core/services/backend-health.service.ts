@@ -90,7 +90,7 @@ export class BackendHealthService {
   }
 
   private toApiBaseUrl(server?: LocalServerConfig): string {
-    if (!server) {
+    if (!server || server.host === 'relative' || server.port === 0) {
       return this.localConfig.apiBaseUrl();
     }
     const protocol = server.secure ? 'https' : 'http';

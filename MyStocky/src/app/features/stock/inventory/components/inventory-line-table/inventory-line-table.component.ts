@@ -59,7 +59,7 @@ import { RecordCountRequest } from '../../models/inventory-session.model';
     }
     .line-info { min-width: 0; overflow-wrap: anywhere; }
     .line-label { font-weight: 500; }
-    .line-sku { font-size: 0.8rem; color: #666; margin-left: 0.5rem; }
+    .line-sku { font-size: 0.8rem; color: #666; margin-inline-start: 0.5rem; }
     .line-loc-pill {
       font-size: 0.72rem;
       font-weight: 600;
@@ -67,11 +67,11 @@ import { RecordCountRequest } from '../../models/inventory-session.model';
       border-radius: 4px;
       background: var(--smp-bg-subtle, #f1f5f9);
       color: var(--smp-muted, #64748b);
-      margin-left: 0.5rem;
+      margin-inline-start: 0.5rem;
       border: 1px solid var(--smp-border, #e2e8f0);
     }
     .line-unit, .line-expected, .line-counted-value { text-align: center; }
-    .line-diff { text-align: right; }
+    .line-diff { text-align: end; }
     .card-mode .line-row { grid-template-columns: 1fr; }
     @media (max-width: 680px) {
       .line-row { grid-template-columns: minmax(0, 1fr) minmax(90px, 110px); grid-template-areas: "info counted" "unit expected" "diff diff"; gap: 8px 12px; padding: 12px 0; }

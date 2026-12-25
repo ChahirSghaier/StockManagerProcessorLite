@@ -403,7 +403,7 @@ import { CATEGORY_ICON_CATALOG } from '../presentation/category-icon-catalog';
     `
       .kpi-row { display:grid; grid-template-columns:repeat(2,1fr); gap:var(--smp-space-3); margin-bottom:var(--smp-space-4); }
       .categories-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:var(--smp-space-3); }
-      .category-card { border:1px solid var(--smp-border); border-radius:18px; background:var(--smp-surface-soft); padding:var(--smp-space-4); cursor:pointer; transition:border-color .2s, box-shadow .2s, background .2s; display:grid; gap:var(--smp-space-3); min-width:0; }
+      .category-card { border:1px solid var(--smp-border); border-radius:12px; background:var(--smp-surface-soft); padding:var(--smp-space-4); cursor:pointer; transition:border-color .2s, box-shadow .2s, background .2s; display:grid; gap:var(--smp-space-3); min-width:0; }
       .category-card:hover { border-color:var(--smp-primary-soft); box-shadow:var(--smp-shadow-soft); }
       .category-card.active { border-color:var(--smp-primary); background:var(--smp-primary-soft); box-shadow:0 0 0 2px var(--smp-primary-soft); }
       .category-header { display:flex; align-items:center; gap:var(--smp-space-3); }
@@ -431,11 +431,11 @@ import { CATEGORY_ICON_CATALOG } from '../presentation/category-icon-catalog';
       .drawer-header h3 { margin:8px 0 4px; font-size:1.15rem; letter-spacing:-.04em; }
       .drawer-header p { margin:0; color:var(--smp-muted); line-height:1.4; font-size:.9rem; }
       .drawer-stats { display:grid; grid-template-columns:1fr 1fr; gap:var(--smp-space-2); }
-      .stat-item { border:1px solid var(--smp-border); border-radius:16px; padding:var(--smp-space-3); display:grid; gap:4px; background:var(--smp-surface-soft); }
+      .stat-item { border:1px solid var(--smp-border); border-radius:10px; padding:var(--smp-space-3); display:grid; gap:4px; background:var(--smp-surface-soft); }
       .stat-item span { font-size:.8rem; color:var(--smp-muted); font-weight:700; }
       .stat-item strong { font-size:1.3rem; letter-spacing:-.04em; }
-      .assign-panel { border:1px solid var(--smp-border); border-radius:20px; background:var(--smp-surface-soft); padding:var(--smp-space-4); display:grid; gap:var(--smp-space-3); }
-      .assign-card { display:flex; align-items:center; gap:var(--smp-space-3); padding:var(--smp-space-3); border:1px solid var(--smp-border); border-radius:16px; background:var(--smp-surface); }
+      .assign-panel { border:1px solid var(--smp-border); border-radius:12px; background:var(--smp-surface-soft); padding:var(--smp-space-4); display:grid; gap:var(--smp-space-3); }
+      .assign-card { display:flex; align-items:center; gap:var(--smp-space-3); padding:var(--smp-space-3); border:1px solid var(--smp-border); border-radius:10px; background:var(--smp-surface); }
       .assign-card .thumb { width:48px; height:48px; border-radius:12px; background:var(--smp-primary-soft); display:grid; place-items:center; font-weight:900; font-size:.85rem; color:var(--smp-primary); overflow:hidden; flex-shrink:0; }
       .assign-card .thumb img { width:100%; height:100%; object-fit:cover; }
       .assign-card div { flex:1; min-width:0; }
@@ -502,7 +502,7 @@ import { CATEGORY_ICON_CATALOG } from '../presentation/category-icon-catalog';
       .category-modal.open { visibility:visible; }
       .modal-backdrop { position:absolute; inset:0; background:rgba(0,0,0,.35); backdrop-filter:blur(3px); opacity:0; transition:opacity .25s; }
       .category-modal.open .modal-backdrop { opacity:1; }
-      .modal-content { position:relative; box-sizing:border-box; background:var(--smp-surface); border-radius:18px; padding:18px; width:min(480px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow-y:auto; box-shadow:0 8px 40px rgba(0,0,0,.18); transform:scale(.94) translateY(12px); opacity:0; transition:all .3s ease; }
+      .modal-content { position:relative; box-sizing:border-box; background:var(--smp-surface); border-radius:12px; padding:18px; width:min(480px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow-y:auto; box-shadow:0 8px 40px rgba(0,0,0,.18); transform:scale(.94) translateY(12px); opacity:0; transition:all .3s ease; }
       .category-modal.open .modal-content { transform:scale(1) translateY(0); opacity:1; }
       .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--smp-space-3); }
       .modal-header h3 { margin:0; font-size:1.05rem; line-height:1.3; letter-spacing:-.03em; }

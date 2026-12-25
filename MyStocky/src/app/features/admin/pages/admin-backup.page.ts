@@ -2,12 +2,13 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { ConfirmModalComponent } from '../../../shared/ui/confirm-modal.component';
 
 @Component({
   selector: 'app-admin-backup',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, PageHeaderComponent, DatePipe, TranslatePipe],
+  imports: [CommonModule, PageHeaderComponent, DatePipe, TranslatePipe, ConfirmModalComponent],
   template: `
     <app-page-header
       [title]="'admin.backup.title' | translate"
@@ -72,6 +73,18 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
         </div>
       </section>
     </ng-container>
+
+    <app-confirm-modal
+      [isOpen]="pendingRestorePath() !== null"
+      tone="warning"
+      [title]="'admin.backup.restore' | translate"
+      [message]="'admin.backup.restore_confirmation' | translate"
+      [confirmLabel]="'admin.backup.restore' | translate"
+      [cancelLabel]="'common.cancel' | translate"
+      [processing]="busy()"
+      (confirm)="confirmRestore()"
+      (cancel)="cancelRestore()"
+    />
   `,
   styles: [`
     .action-row { display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap; }
@@ -105,6 +118,7 @@ export class AdminBackupPage {
   readonly electronAvailable = !!window.electronAPI;
   readonly loading = signal(true);
   readonly busy = signal(false);
+  readonly pendingRestorePath = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
@@ -159,10 +173,22 @@ export class AdminBackupPage {
     }
   }
 
-  async restore(backupPath: string): Promise<void> {
+  restore(backupPath: string): void {
     const api = this.api();
     if (!api || this.busy()) return;
-    if (!window.confirm(this.translate.instant('admin.backup.restore_confirmation'))) return;
+    this.pendingRestorePath.set(backupPath);
+  }
+
+  cancelRestore(): void {
+    if (this.busy()) return;
+    this.pendingRestorePath.set(null);
+  }
+
+  async confirmRestore(): Promise<void> {
+    const backupPath = this.pendingRestorePath();
+    const api = this.api();
+    if (!backupPath || !api || this.busy()) return;
+    this.pendingRestorePath.set(null);
     this.busy.set(true);
     this.clearMessages();
     try {

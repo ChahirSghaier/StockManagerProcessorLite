@@ -41,8 +41,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
   `,
   styles: [`
     .password-wrap { position:relative; display:flex; align-items:center; }
-    .password-wrap input { width:100%; padding-right:44px; }
-    .eye-btn { position:absolute; right:10px; background:none; border:none; color:var(--smp-muted,#6B7280); cursor:pointer; padding:6px; border-radius:8px; display:flex; align-items:center; justify-content:center; transition:all .15s; }
+    .password-wrap input { width:100%; padding-inline-end:44px; }
+    .eye-btn { position:absolute; inset-inline-end:10px; background:none; border:none; color:var(--smp-muted,#6B7280); cursor:pointer; padding:6px; border-radius:8px; display:flex; align-items:center; justify-content:center; transition:all .15s; }
     .eye-btn:hover { color:var(--smp-text,#1E293B); background:var(--smp-surface,#fff); }
     .strength-meter { display:flex; align-items:center; gap:8px; margin-top:4px; }
     .strength-bar { flex:1; height:4px; border-radius:999px; background:var(--smp-border,#E2E8F0); overflow:hidden; }

@@ -24,8 +24,8 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'pricing-analytics',
-    canActivate: [roleGuard(['ADMIN'])],
-    loadComponent: () => import('./pages/pricing-analytics.page').then((m) => m.PricingAnalyticsPage),
+    pathMatch: 'full',
+    redirectTo: '/app/dashboard',
   },
   {
     path: 'explain',
@@ -80,7 +80,7 @@ export const ADMIN_ROUTES: Routes = [
   {
     path: 'backup',
     pathMatch: 'full',
-    redirectTo: '/app/dashboard',
+    redirectTo: '/app/data-exchange/backups',
   },
   {
     path: 'offline-settings',

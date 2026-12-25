@@ -36,6 +36,6 @@ export class AppFormActionsComponent {
   @Input() submitLabel = 'Enregistrer';
   @Input() disabled = false;
   @Input() loading = false;
-  @Input() submitVariant: 'primary' | 'danger' = 'primary';
+  @Input() submitVariant: 'primary' | 'danger' | 'warning' | 'success' = 'primary';
   @Output() cancel = new EventEmitter<void>();
 }

@@ -4,14 +4,23 @@ export interface AgentDailySession {
   agentName?: string;
   siteId?: string;
   sessionDate?: string;
-  status?: 'OPEN' | 'CLOSED' | 'SUSPENDED' | string;
+  status?: 'SCHEDULED' | 'OPEN' | 'CLOSED' | 'CANCELLED' | 'SUSPENDED' | string;
   presenceStatus?: 'PRESENT' | 'ABSENT' | 'SUSPENDED' | 'DISABLED' | string;
   autoClosed?: boolean;
+  legacySnapshot?: boolean;
+  legacySalesInvoiceCount?: number;
+  legacyPaymentCount?: number;
+  legacyTotalRevenue?: number;
+  notes?: string;
+  cancelReason?: string;
+  cancelledAt?: string | null;
   preparedAt?: string;
-  expectedOpenAt?: string;
-  expectedCloseAt?: string;
-  openedAt?: string;
-  closedAt?: string;
+  scheduledStart?: string | null;
+  scheduledEnd?: string | null;
+  expectedOpenAt?: string | null;
+  expectedCloseAt?: string | null;
+  openedAt?: string | null;
+  closedAt?: string | null;
   salesInvoiceCount?: number;
   paymentCount?: number;
   totalRevenue?: number;
@@ -27,7 +36,6 @@ export interface AgentDailySession {
   lastActivityAt?: string;
   closeNote?: string;
   linkedCashSessionId?: string;
-  // TS-enriched fields (joined from detail/reconciliation, not in list response)
   openingCash?: number;
   declaredCash?: number;
   declaredAt?: string;
@@ -39,10 +47,63 @@ export interface AgentDailySession {
   updatedAt?: string;
 }
 
+export interface AgentSessionsSummary {
+  total: number;
+  open: number;
+  scheduled: number;
+  closed: number;
+  cancelled: number;
+  present: number;
+  absent: number;
+  suspended: number;
+  autoClosed: number;
+  totalInvoices: number;
+  totalPayments: number;
+  totalReturns: number;
+  totalRevenue: number;
+}
+
+export interface AgentSessionPagedResponse {
+  content: AgentDailySession[];
+  page: number;
+  size: number;
+  pageSize?: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
+  first: boolean;
+  last: boolean;
+  empty: boolean;
+  summary?: AgentSessionsSummary;
+}
+
+export interface AgentSessionOverview {
+  activeSession: AgentDailySession | null;
+  upcomingSessions: AgentDailySession[];
+  todaySessions: AgentDailySession[];
+  recentSessions: AgentDailySession[];
+  summary: AgentSessionsSummary;
+  todaySales: {
+    count: number;
+    revenue: number;
+    totalTtc: number;
+  };
+}
+
 export interface AgentDailySessionRequest {
   closeNote?: string;
   declaredCash?: number;
   linkedCashSessionId?: string;
+  scheduledSessionId?: string;
+  expectedCloseAt?: string;
+}
+
+export interface ScheduleSessionRequest {
+  agentId: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  notes?: string;
 }
 
 export interface AgentDailySessionFilter {
@@ -74,6 +135,8 @@ export interface AgentSessionInvoiceItem {
   numeroFacture?: string;
   type?: string;
   statut?: string;
+  origin?: string;
+  agentName?: string;
   montantTTC?: number;
   montantPaye?: number;
   resteAPayer?: number;
@@ -138,10 +201,13 @@ export interface CashReconciliationBreakdown {
 
 export interface AgentPresenceSummary {
   agentsPresent: number;
+  activeAgents?: number;
   agentsAbsent: number;
   agentsSuspended: number;
   sessionsOpened: number;
+  sessionsOpen?: number;
+  sessionsScheduledToday?: number;
+  sessionsClosedToday?: number;
   sessionsAutoClosed: number;
   totalAgents: number;
 }
-

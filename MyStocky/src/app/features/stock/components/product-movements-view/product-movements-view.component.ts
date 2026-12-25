@@ -97,7 +97,7 @@ function qtySign(type?: string, qty?: number): string {
     .mvt-qty { font-size:1.1rem; font-weight:800; letter-spacing:-.02em }
     .mvt-time { font-size:.78rem; color:var(--smp-muted); white-space:nowrap }
     .mvt-detail { display:flex; gap:8px; font-size:.82rem; color:var(--smp-muted) }
-    .mvt-detail > :not(:last-child)::after { content:'·'; margin-left:8px; color:var(--smp-border-strong) }
+    .mvt-detail > :not(:last-child)::after { content:'·'; margin-inline-start:8px; color:var(--smp-border-strong) }
     .mvt-location { font-size:.82rem; color:var(--smp-muted) }
     .load-more { display:grid; place-items:center; margin-top:20px }
     .timeline-empty { display:grid; place-items:center; min-height:160px; color:var(--smp-muted); font-size:.9rem }

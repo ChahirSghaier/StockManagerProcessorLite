@@ -31,7 +31,7 @@ import { TranslateService } from '@ngx-translate/core';
       font-weight: 800; font-size: .85rem; color: var(--smp-danger, #EF4444); margin-bottom: var(--smp-space-2, 8px);
     }
     .summary-list {
-      margin: 0; padding-left: var(--smp-space-5, 20px); font-size: .8rem; font-weight: 600;
+      margin: 0; padding-inline-start: var(--smp-space-5, 20px); font-size: .8rem; font-weight: 600;
       color: var(--smp-text, #1E293B);
     }
     .summary-list li { margin-bottom: 2px; }

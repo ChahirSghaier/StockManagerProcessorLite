@@ -1,8 +1,19 @@
+import type { StockAuditMovement } from './stock.model';
+
 export interface StockBalanceSummary {
   totalQuantity: number;
   totalProducts: number;
   locationsCount: number;
-  totalBalances: number;
+  totalLocations?: number;
+  totalBalances?: number;
+  lowStockCount?: number;
+  outOfStockCount?: number;
+  totalValuationPurchase?: number | null;
+  totalValuationSale?: number | null;
+  currency?: string;
+  totalMovements?: number;
+  adjustmentsCount?: number;
+  recentMovements?: StockAuditMovement[];
 }
 
 export interface StockBalancePerLocation {

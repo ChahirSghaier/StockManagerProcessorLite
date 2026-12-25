@@ -5,4 +5,6 @@ export interface ProductImageMeta {
   contentType?: string;
   sizeBytes?: number;
   uploadedAt?: string;
+  isPrimary?: boolean;
+  sortOrder?: number;
 }

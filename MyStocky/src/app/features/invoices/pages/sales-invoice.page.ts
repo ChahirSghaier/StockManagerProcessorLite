@@ -21,13 +21,17 @@ import { ServicePriceDialogComponent } from '../../../shared/ui/service-price-di
 import { InvoiceLineGridComponent } from '../../../shared/ui/invoice-lines/invoice-line-grid/invoice-line-grid.component';
 import { ConfirmModalComponent } from '../../../shared/ui/confirm-modal.component';
 import { getInvoiceActionPolicy } from '../domain/invoice-action-policy';
+import { SessionContextBannerComponent } from '../components/session-context-banner.component';
+import { NumericPadComponent } from '../../../shared/ui/numeric-pad.component';
+import { ProductImageCarouselComponent } from '../../products/components/product-image-carousel.component';
+import { InvoiceLineDraft } from '../models/invoice.model';
 
 @Component({
   selector: 'app-sales-invoice-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {class: 'smp-page-host'},
-  imports: [CommonModule, FormsModule, CustomerInsightsPanelComponent, InvoicePageSkeletonComponent, TranslatePipe, SmpEnumPipe, RouterLink, PageHeaderComponent, SmpButtonComponent, PaymentSummaryComponent, InvoiceHeaderComponent, ServicePriceDialogComponent, InvoiceLineGridComponent, ConfirmModalComponent],
+  imports: [CommonModule, FormsModule, CustomerInsightsPanelComponent, InvoicePageSkeletonComponent, TranslatePipe, SmpEnumPipe, RouterLink, PageHeaderComponent, SmpButtonComponent, PaymentSummaryComponent, InvoiceHeaderComponent, ServicePriceDialogComponent, InvoiceLineGridComponent, ConfirmModalComponent, SessionContextBannerComponent, NumericPadComponent, ProductImageCarouselComponent],
   template: `
     <app-invoice-page-skeleton *ngIf="facade.loading()" />
     <article class="invoice-workspace sale" [class.mobile-payment-dock-visible]="showMobilePaymentDock()" *ngIf="!facade.loading()">
@@ -36,9 +40,12 @@ import { getInvoiceActionPolicy } from '../domain/invoice-action-policy';
         [description]="pageDescription()"
         [hasActions]="true"
       >
+        <button smpButton variant="secondary" routerLink="/app/invoices/sale" type="button">{{ 'invoices.sale_page.catalog_title' | translate }}</button>
         <button smpButton variant="secondary" routerLink="/app/invoices/history" type="button">{{ 'nav.invoiceHistory' | translate }}</button>
         <button smpButton variant="primary" type="button" (click)="onNewSale()">{{ 'invoices.sale_page.new_sale' | translate }}</button>
       </app-page-header>
+
+      <app-session-context-banner />
 
       <div class="session-guard" *ngIf="noOpenSession()" role="alert" aria-live="assertive">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -92,8 +99,19 @@ import { getInvoiceActionPolicy } from '../domain/invoice-action-policy';
                 <tbody>
                   <tr *ngFor="let line of existingInvoice.lignes; trackBy: trackByIndex">
                     <td class="persisted-product">
-                      <strong>{{ line.nomProduit || line.designation || ('invoices.detail_page.product_sold' | translate) }}</strong>
-                      <small>{{ line.produitId || ('invoices.detail_page.product_unlinked' | translate) }}</small>
+                      <div class="persisted-prod-row">
+                        <app-product-image-carousel
+                          *ngIf="line.produitId"
+                          [productId]="line.produitId"
+                          [alt]="line.nomProduit || line.designation || ''"
+                          [staticOnly]="true"
+                          [thumbSize]="34"
+                        />
+                        <div>
+                          <strong>{{ line.nomProduit || line.designation || ('invoices.detail_page.product_sold' | translate) }}</strong>
+                          <small>{{ line.produitId || ('invoices.detail_page.product_unlinked' | translate) }}</small>
+                        </div>
+                      </div>
                     </td>
                     <td [attr.data-label]="'invoices.detail_page.col_qty' | translate">{{ line.quantite || 0 }} {{ line.unite || ('invoices.detail_page.default_unit' | translate) }}</td>
                     <td [attr.data-label]="'financial_breakdown.unit_price_ht' | translate">{{ facade.currencySvc.format(line.prixUnitaire) }}</td>
@@ -117,6 +135,15 @@ import { getInvoiceActionPolicy } from '../domain/invoice-action-policy';
                   <p>{{ 'invoices.sale_page.cart_desc' | translate }}</p>
                 </div>
                 <div class="composer-actions">
+                  <button
+                    smpButton
+                    [variant]="keypadOpen() ? 'primary' : 'secondary'"
+                    *ngIf="facade.lines().length > 0"
+                    type="button"
+                    (click)="toggleCartKeypad()"
+                  >
+                    {{ 'invoices.cart_keypad.toggle_btn' | translate }}
+                  </button>
                   <button smpButton variant="secondary" *ngIf="facade.lines().length > 0" routerLink="/app/invoices/sale" type="button">{{ 'invoices.sale_page.catalog_title' | translate }}</button>
                   <button smpButton variant="secondary" type="button" (click)="facade.clearLines()" [disabled]="facade.saving() || facade.lines().length === 0">{{ 'invoices.sale_page.clear_cart' | translate }}</button>
                   <button smpButton variant="secondary" type="button" (click)="facade.saveDraft()" [loading]="facade.draftSaving()" [disabled]="facade.lines().length === 0 || !!facade.draftSaved() || facade.saving() || facade.draftSaving()">
@@ -159,6 +186,71 @@ import { getInvoiceActionPolicy } from '../domain/invoice-action-policy';
                 (priceSubmit)="focusPaymentAmount()"
                 (addManualLine)="facade.addManualLine()"
               />
+
+              <!-- Integrated POS Numeric Keypad for Active Cart Line Quantity -->
+              <section
+                class="cart-keypad-panel"
+                *ngIf="keypadOpen() && facade.lines().length > 0"
+                [attr.aria-label]="'invoices.cart_keypad.title' | translate"
+              >
+                <div class="ckp-head">
+                  <div class="ckp-line-selector" *ngIf="activeLine() as line">
+                    <app-product-image-carousel
+                      *ngIf="line.productId"
+                      [productId]="line.productId"
+                      [alt]="line.designation"
+                      [staticOnly]="true"
+                      [thumbSize]="36"
+                    />
+                    <div class="ckp-line-copy">
+                      <span class="ckp-eyebrow">{{ 'invoices.cart_keypad.active_line' | translate }}</span>
+                      <strong>{{ line.designation || ('invoices.sale_page.empty_line' | translate) }}</strong>
+                    </div>
+                  </div>
+                  <button type="button" class="ckp-close" (click)="keypadOpen.set(false)" [attr.aria-label]="'common.close' | translate">×</button>
+                </div>
+
+                <div class="ckp-body" *ngIf="activeLine() as line">
+                  <div class="ckp-side">
+                    <div class="ckp-presets">
+                      <span class="ckp-preset-label">{{ 'invoices.cart_keypad.presets_label' | translate }}</span>
+                      <div class="ckp-preset-grid">
+                        <button type="button" class="ckp-preset-btn" *ngFor="let p of qtyPresets" [disabled]="facade.saving()" (click)="applyPresetQty(p)">{{ p }}</button>
+                      </div>
+                      <div class="ckp-preset-grid">
+                        <button type="button" class="ckp-preset-btn delta" [disabled]="facade.saving()" (click)="bumpActiveLineQty(1)">+1</button>
+                        <button type="button" class="ckp-preset-btn delta" [disabled]="facade.saving()" (click)="bumpActiveLineQty(5)">+5</button>
+                        <button type="button" class="ckp-preset-btn delta" [disabled]="facade.saving()" (click)="bumpActiveLineQty(10)">+10</button>
+                      </div>
+                    </div>
+                    <div class="ckp-line-pills" *ngIf="facade.lines().length > 1">
+                      <span class="ckp-preset-label">{{ 'invoices.cart_keypad.switch_line' | translate }}</span>
+                      <div class="ckp-pills-list">
+                        <button
+                          type="button"
+                          *ngFor="let item of facade.lines(); let idx = index; trackBy: trackByIndex"
+                          class="ckp-line-chip"
+                          [class.active]="idx === activeLineIndex()"
+                          (click)="selectLineForKeypad(item)"
+                        >
+                          <span class="chip-name">{{ item.designation || ('#' + (idx + 1)) }}</span>
+                          <small class="tabular">×{{ item.quantity }}</small>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <app-numeric-pad
+                    mode="QUANTITY"
+                    [value]="line.quantity"
+                    [unit]="line.unit"
+                    [max]="activeLineStockMax()"
+                    [maxFractionDigits]="3"
+                    [disabled]="facade.saving()"
+                    [contextLabel]="'invoices.cart_keypad.qty_label' | translate"
+                    (valueChange)="onKeypadQuantityChange($event)"
+                  />
+                </div>
+              </section>
             </section>
             <div class="draft-banner" *ngIf="facade.draftSaved() as draft">
               <span>{{ 'invoices.sale_page.draft_reference' | translate }} : {{ draft.numeroFacture || draft.id }}</span>
@@ -306,9 +398,11 @@ import { getInvoiceActionPolicy } from '../domain/invoice-action-policy';
   styles: [
     `
 
-      .active-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,380px);gap:22px;align-items:start;min-width:0;width:100%;max-width:none;overflow:visible}.lines-panel{padding:var(--smp-space-6);display:grid;gap:18px;min-width:0;max-width:none;align-content:start}.payment-column{display:grid;gap:12px;align-content:start;min-width:0}.payment-column>.smp-action-primary{width:100%;min-height:48px;justify-content:center}.smart-action-dock[hidden]{display:none}.smp-panel-head>.smp-action-primary{min-width:190px;justify-content:center}.line-composer{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:stretch;background:var(--smp-surface-raised);border:1px solid var(--smp-border);border-radius:24px;padding:var(--smp-space-4);min-width:0}.composer-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}.composer-actions button,.composer-actions a,.line-footer button{min-height:48px}
-      .cart-panel{min-width:0;padding:var(--smp-space-4);border:1px solid var(--smp-border);border-radius:16px;background:var(--smp-surface);display:grid;gap:14px}.cart-recovery-warning{padding:10px 12px;border:1px solid var(--smp-warning);border-radius:10px;background:var(--smp-warning-soft);color:var(--smp-warning);font-size:.82rem;font-weight:750;line-height:1.4}.preparation-panel-head h5{margin:0;font-size:.98rem}.preparation-panel-head p{margin:4px 0 0;color:var(--smp-muted);font-size:.82rem;line-height:1.4}.cart-panel-head{display:grid;gap:10px}.service-buttons{display:flex;flex-wrap:wrap;gap:8px}.service-btn{min-width:0;justify-content:flex-start}.service-icon{width:18px;height:18px;object-fit:contain}.draft-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface-soft)}
-      .existing-invoice-lines{overflow-x:auto;border:1px solid var(--smp-border);border-radius:14px}.existing-invoice-table{width:100%;min-width:580px;border-collapse:collapse;font-size:.84rem}.existing-invoice-table th,.existing-invoice-table td{padding:9px 12px;text-align:start;border-bottom:1px solid var(--smp-border)}.existing-invoice-table th{background:var(--smp-surface-soft);color:var(--smp-muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.03em}.existing-invoice-table td:first-child{display:grid;gap:3px}.existing-invoice-table td small{color:var(--smp-muted);font-size:.72rem}.existing-invoice-table tbody tr:last-child td{border-bottom:0}.existing-lines-empty{padding:14px;border:1px dashed var(--smp-border);border-radius:12px;color:var(--smp-muted)}
+      .active-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,368px);gap:16px;align-items:start;min-width:0;width:100%;max-width:none;overflow:visible}.lines-panel{padding:16px;display:grid;gap:14px;min-width:0;max-width:none;align-content:start}.payment-column{position:sticky;inset-block-start:12px;display:grid;gap:10px;align-content:start;min-width:0}.payment-column>.smp-action-primary{width:100%;min-height:44px;justify-content:center}.smart-action-dock[hidden]{display:none}.smp-panel-head>.smp-action-primary{min-width:190px;justify-content:center}.line-composer{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:stretch;background:var(--smp-surface-raised);border:1px solid var(--smp-border);border-radius:16px;padding:14px;min-width:0}.composer-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.composer-actions button,.composer-actions a,.line-footer button{min-height:38px}
+      .cart-panel{min-width:0;padding:14px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface);display:grid;gap:12px}.cart-recovery-warning{padding:10px 12px;border:1px solid var(--smp-warning);border-radius:10px;background:var(--smp-warning-soft);color:var(--smp-warning);font-size:.82rem;font-weight:750;line-height:1.4}.preparation-panel-head h5{margin:0;font-size:.98rem}.preparation-panel-head p{margin:4px 0 0;color:var(--smp-muted);font-size:.82rem;line-height:1.4}.cart-panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}.service-buttons{display:flex;flex-wrap:wrap;gap:6px}.service-btn{min-width:0;justify-content:flex-start}.service-icon{width:18px;height:18px;object-fit:contain}.draft-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface-soft)}
+      .persisted-prod-row{display:flex;align-items:center;gap:9px;min-width:0}.persisted-prod-row>div{display:grid;gap:2px;min-width:0}
+      .cart-keypad-panel{display:grid;gap:12px;padding:12px;border:1px solid var(--smp-border-strong);border-radius:10px;background:var(--smp-surface-soft)}.ckp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.ckp-line-selector{display:flex;align-items:center;gap:9px;min-width:0}.ckp-line-copy{display:grid;gap:1px;min-width:0}.ckp-eyebrow{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--smp-muted)}.ckp-line-copy strong{font-size:.9rem;color:var(--smp-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ckp-close{width:28px;height:28px;border:1px solid var(--smp-border);border-radius:7px;background:var(--smp-surface);color:var(--smp-muted);font-size:1.1rem;cursor:pointer;line-height:1}.ckp-close:hover{color:var(--smp-text);border-color:var(--smp-border-strong)}.ckp-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,280px);gap:14px;align-items:start}.ckp-side{display:grid;gap:12px;min-width:0}.ckp-presets{display:grid;gap:6px}.ckp-preset-label{font-size:.72rem;font-weight:700;color:var(--smp-muted);text-transform:uppercase;letter-spacing:.03em}.ckp-preset-grid{display:flex;flex-wrap:wrap;gap:6px}.ckp-preset-btn{min-width:44px;height:36px;padding-inline:10px;border:1px solid var(--smp-border-strong);border-radius:7px;background:var(--smp-surface);color:var(--smp-text);font:inherit;font-size:.86rem;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}.ckp-preset-btn.delta{background:var(--smp-primary-soft);border-color:color-mix(in srgb,var(--smp-primary) 35%,var(--smp-border));color:var(--smp-primary)}.ckp-preset-btn:hover:not(:disabled){border-color:var(--smp-primary)}.ckp-preset-btn:disabled{opacity:.5;cursor:not-allowed}.ckp-line-pills{display:grid;gap:6px}.ckp-pills-list{display:flex;flex-wrap:wrap;gap:6px;max-height:120px;overflow-y:auto}.ckp-line-chip{display:inline-flex;align-items:center;gap:6px;max-width:220px;padding:5px 9px;border:1px solid var(--smp-border);border-radius:7px;background:var(--smp-surface);color:var(--smp-text-secondary);font:inherit;font-size:.76rem;cursor:pointer}.ckp-line-chip.active{border-color:var(--smp-primary);background:var(--smp-primary-soft);color:var(--smp-primary);font-weight:700}.chip-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tabular{font-variant-numeric:tabular-nums}
+      .existing-invoice-lines{overflow-x:auto;border:1px solid var(--smp-border);border-radius:12px}.existing-invoice-table{width:100%;min-width:580px;border-collapse:collapse;font-size:.84rem}.existing-invoice-table th,.existing-invoice-table td{padding:9px 12px;text-align:start;border-bottom:1px solid var(--smp-border)}.existing-invoice-table th{background:var(--smp-surface-soft);color:var(--smp-muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.03em}.existing-invoice-table td small{color:var(--smp-muted);font-size:.72rem}.existing-invoice-table tbody tr:last-child td{border-bottom:0}.existing-lines-empty{padding:14px;border:1px dashed var(--smp-border);border-radius:12px;color:var(--smp-muted)}
       .receipt-box small{color:var(--smp-muted);font-weight:850}.receipt-box{padding:var(--smp-space-4);border-radius:20px;border:1px solid var(--smp-border);background:var(--smp-surface-soft);display:grid;gap:10px;transition:all .35s ease}.receipt-box.paid{border-color:color-mix(in srgb,var(--smp-success) 35%,var(--smp-border));background:linear-gradient(135deg,color-mix(in srgb,var(--smp-success) 6%,var(--smp-surface-soft)),var(--smp-surface-soft))}.receipt-box.partial{border-color:color-mix(in srgb,var(--smp-warning) 35%,var(--smp-border));background:linear-gradient(135deg,color-mix(in srgb,var(--smp-warning) 6%,var(--smp-surface-soft)),var(--smp-surface-soft));animation:receiptPulse 3s ease-in-out infinite}
       .receipt-header{display:flex;justify-content:space-between;align-items:center}.receipt-percent{font-size:1.1rem;font-weight:950;letter-spacing:-.03em;color:var(--smp-success)}.receipt-box.partial .receipt-percent{color:var(--smp-warning)}.receipt-ref{font-size:var(--smp-text-xl);letter-spacing:-.05em}.receipt-amounts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.receipt-amounts span{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:var(--smp-surface);border:1px solid var(--smp-border);font-weight:800;font-size:var(--smp-text-base)}.receipt-amounts b{color:var(--smp-muted);font-weight:850;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em}
       .payment-progress{width:100%;height:7px;border-radius:999px;background:var(--smp-border);overflow:hidden}.payment-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--smp-success),var(--smp-success-deep));transition:width .6s cubic-bezier(.4,0,.2,1)}.receipt-box.partial .payment-progress-fill{background:linear-gradient(90deg,var(--smp-warning),var(--smp-warning-deep))}
@@ -319,9 +413,8 @@ import { getInvoiceActionPolicy } from '../domain/invoice-action-policy';
       :host-context(html[dir="rtl"]) .table-head{direction:rtl}:host-context(html[dir="rtl"]) .invoice-row{direction:rtl}:host-context(html[dir="rtl"]) .payment-progress-fill{background:linear-gradient(-90deg,var(--smp-success),var(--smp-success-deep))}:host-context(html[dir="rtl"]) .receipt-box.partial .payment-progress-fill{background:linear-gradient(-90deg,var(--smp-warning),var(--smp-warning-deep))}:host-context(html[dir="rtl"]) .composer-actions{justify-content:flex-start}:host-context(html[dir="rtl"]) .line-composer{direction:rtl}:host-context(html[dir="rtl"]) .line-footer{direction:rtl}:host-context(html[dir="rtl"]) .receipt-box{direction:rtl}:host-context(html[dir="rtl"]) .smart-action-dock{direction:rtl}
       :host-context(.shell.collapsed) .active-workspace{grid-template-columns:minmax(0,2.5fr) minmax(360px,.95fr);gap:24px}
       @media(max-width:1320px){.active-workspace{grid-template-columns:minmax(0,2fr) minmax(320px,.92fr)}}
-      @media(max-width:1180px){.active-workspace{grid-template-columns:1fr;overflow:visible}}
-      @media(max-width:1180px){.active-workspace{grid-template-columns:1fr}}
-      @media(max-width:820px){.smp-panel-head,.composer-actions{display:grid}.line-footer{display:grid}.cart-panel{padding:var(--smp-space-3)}}
+      @media(max-width:1180px){.active-workspace{grid-template-columns:1fr}.payment-column{position:static}}
+      @media(max-width:820px){.smp-panel-head,.composer-actions{display:grid}.line-footer{display:grid}.cart-panel{padding:var(--smp-space-3)}.ckp-body{grid-template-columns:1fr}}
       @media(max-width:560px){.existing-invoice-lines{overflow:visible;border:0}.existing-invoice-table{min-width:0;display:block}.existing-invoice-table thead{display:none}.existing-invoice-table tbody{display:grid;gap:8px}.existing-invoice-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:8px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface)}.existing-invoice-table td{display:grid;gap:3px;min-width:0;padding:6px 4px;border:0;overflow-wrap:anywhere}.existing-invoice-table td::before{content:attr(data-label);color:var(--smp-muted);font-size:.68rem;font-weight:700}.existing-invoice-table td.persisted-product{grid-column:1/-1}.existing-invoice-table td.persisted-product::before{content:none}.existing-invoice-table td:last-child{font-weight:700}}
       @media(max-width:640px){.invoice-workspace.sale.mobile-payment-dock-visible{padding-bottom:calc(112px + env(safe-area-inset-bottom))}.mobile-payment-dock{position:fixed;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:19;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--smp-border);box-shadow:var(--smp-shadow-xl);background:color-mix(in srgb,var(--smp-surface) 94%,var(--smp-success) 6%);backdrop-filter:blur(12px)}.mobile-payment-total{display:grid;gap:2px;min-width:0}.mobile-payment-total span{color:var(--smp-muted);font-size:.72rem;font-weight:800}.mobile-payment-total strong{overflow-wrap:anywhere;font-size:1.1rem;line-height:1.2}.mobile-payment-dock button{min-width:0;min-height:48px;justify-content:center;white-space:normal;line-height:1.2}}
       .service-buttons{display:flex;gap:8px;flex-wrap:wrap}.service-btn{display:flex;align-items:center;gap:var(--smp-space-2);padding:var(--smp-space-2) var(--smp-space-4);min-height:44px;font-size:var(--smp-text-sm)}.service-icon{width:22px;height:22px;flex-shrink:0;object-fit:contain}
@@ -340,6 +433,29 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
   readonly facade = inject(InvoiceFacade);
   readonly cartLineSubtotals = computed(() => this.facade.lines().map((line) => this.facade.lineTotal(line)));
   readonly activeClientLineId = signal<string | null>(null);
+  readonly keypadOpen = signal(false);
+  readonly qtyPresets = [1, 2, 5, 10];
+  readonly activeLineIndex = computed(() => {
+    const lines = this.facade.lines();
+    if (!lines.length) return -1;
+    const id = this.activeClientLineId();
+    if (id) {
+      const idx = lines.findIndex((l) => l.clientLineId === id);
+      if (idx >= 0) return idx;
+    }
+    return 0;
+  });
+  readonly activeLine = computed<InvoiceLineDraft | null>(() => {
+    const idx = this.activeLineIndex();
+    return idx >= 0 ? this.facade.lines()[idx] ?? null : null;
+  });
+  readonly activeLineStockMax = computed<number | null>(() => {
+    if (this.facade.canOverrideStock()) return null;
+    const line = this.activeLine();
+    if (!line || !line.productId || line.isService) return null;
+    const max = line.stockTotalForUnit ?? line.baseStockAtLocation ?? null;
+    return typeof max === 'number' && Number.isFinite(max) && max >= 0 ? max : null;
+  });
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -749,6 +865,39 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
 
   onLineFocused(clientLineId: string): void {
     if (clientLineId) this.activeClientLineId.set(clientLineId);
+  }
+
+  toggleCartKeypad(): void {
+    const next = !this.keypadOpen();
+    this.keypadOpen.set(next);
+    if (next && !this.activeClientLineId() && this.facade.lines()[0]?.clientLineId) {
+      this.activeClientLineId.set(this.facade.lines()[0].clientLineId!);
+    }
+  }
+
+  selectLineForKeypad(line: InvoiceLineDraft): void {
+    if (line.clientLineId) this.activeClientLineId.set(line.clientLineId);
+  }
+
+  onKeypadQuantityChange(value: number): void {
+    const idx = this.activeLineIndex();
+    if (idx < 0 || this.facade.saving()) return;
+    const line = this.facade.lines()[idx];
+    if (!line) return;
+    const max = this.activeLineStockMax();
+    const safeVal = Math.max(0, Number.isFinite(value) ? value : 0);
+    line.quantity = max !== null ? Math.min(safeVal, max) : safeVal;
+    this.facade.touchCart();
+  }
+
+  applyPresetQty(qty: number): void {
+    this.onKeypadQuantityChange(qty);
+  }
+
+  bumpActiveLineQty(delta: number): void {
+    const line = this.activeLine();
+    if (!line) return;
+    this.onKeypadQuantityChange(Math.round(((Number(line.quantity) || 0) + delta) * 1000) / 1000);
   }
 
   onCancelNewSale(): void {

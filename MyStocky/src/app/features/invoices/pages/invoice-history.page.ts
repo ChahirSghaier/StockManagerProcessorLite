@@ -19,12 +19,13 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { dateRangeFromPeriod } from '../../stock/utils/stock-utils';
 import { getInvoiceStatusTone } from '../utils/payment-status.util';
 import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
+import { SessionContextBannerComponent } from '../components/session-context-banner.component';
 
 @Component({
   selector: 'app-invoice-history-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, PageHeaderComponent, BusinessSearchToolbarComponent, BusinessContextFilterComponent, EmptyStateComponent, ErrorStateComponent, SkeletonListComponent, ConfirmModalComponent, SmpPaginationComponent, TranslatePipe, SmpEnumPipe],
+  imports: [CommonModule, RouterLink, PageHeaderComponent, BusinessSearchToolbarComponent, BusinessContextFilterComponent, EmptyStateComponent, ErrorStateComponent, SkeletonListComponent, ConfirmModalComponent, SmpPaginationComponent, TranslatePipe, SmpEnumPipe, SessionContextBannerComponent],
   template: `
     <app-page-header
       [eyebrow]="'invoices.history_page.header_eyebrow' | translate"
@@ -36,6 +37,8 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
       <a class="smp-action-secondary" *ngIf="isAdmin()" routerLink="/app/invoices/print">{{ 'invoices.history_page.print_btn' | translate }}</a>
       <a class="smp-action-primary" routerLink="/app/invoices/returns">{{ 'invoices.history_page.return_btn' | translate }}</a>
     </app-page-header>
+
+    <app-session-context-banner />
 
     <div class="smp-card" *ngIf="facade.error() as err">
       <app-error-state [title]="'error.default_title' | translate" [description]="err" [retryLabel]="'error.retry_btn' | translate" (retry)="load(0)" />
@@ -60,13 +63,22 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
         <b>{{ option.short }}</b>
         <span>{{ option.label | translate }}</span>
       </button>
+      <button
+        type="button"
+        *ngFor="let option of originOptions"
+        [class.active]="origin() === option.value"
+        (click)="setOrigin(option.value)"
+      >
+        <b>{{ option.short }}</b>
+        <span>{{ option.label | translate }}</span>
+      </button>
     </section>
 
     <section class="decision-grid">
       <article class="decision-card">
         <span>{{ 'invoices.history_page.dc_volume' | translate }}</span>
         <strong>{{ money(summary().totalTtc) }}</strong>
-        <small>{{ facade.invoices().length }} {{ 'invoices.history_page.dc_volume_suffix' | translate }}</small>
+        <small>{{ summary().totalCount }} {{ 'invoices.history_page.dc_volume_suffix' | translate }}</small>
       </article>
       <article class="decision-card warning">
         <span>{{ 'invoices.history_page.dc_pending' | translate }}</span>
@@ -124,7 +136,12 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
           </b>
           <div class="ref-stack">
             <strong>{{ invoice.numeroFacture || invoice.id }}</strong>
-            <small>{{ invoice.dateFacture | date: 'shortDate' }}</small>
+            <small>
+              {{ invoice.dateFacture | date: 'shortDate' }}
+              <span aria-hidden="true"> · </span>
+              {{ originLabel(invoice) }}
+              <ng-container *ngIf="invoice.sessionId"> ({{ invoice.sessionId }})</ng-container>
+            </small>
           </div>
           <span class="partner hide-md">{{ invoice.clientOrSupplier || ('invoices.history_page.counter' | translate) }}</span>
           <div class="payment-status hide-md">
@@ -218,9 +235,30 @@ export class InvoiceHistoryPage implements OnInit {
     { value: 'draft', label: 'invoices.history_page.focus_draft', short: 'BR' },
     { value: 'cancelled', label: 'invoices.history_page.focus_cancelled', short: 'AN' },
   ];
+  readonly originOptions = [
+    { value: 'ALL', label: 'sessions_ui.origin.all', short: 'ORIG' },
+    { value: 'SESSION', label: 'sessions_ui.origin.SESSION', short: 'SES' },
+    { value: 'OUT_OF_SESSION', label: 'sessions_ui.origin.OUT_OF_SESSION', short: 'HORS' },
+    { value: 'LEGACY_UNASSIGNED', label: 'sessions_ui.origin.LEGACY_UNASSIGNED', short: 'HIST' },
+  ];
+  readonly origin = signal<string>('ALL');
+
   readonly summary = computed(() => {
+    const server = this.facade.summary();
+    if (server) {
+      return {
+        totalCount: server.totalCount,
+        totalTtc: server.totalTtc,
+        remainingAmount: server.remainingAmount,
+        returnedAmount: server.returnedAmount,
+        pendingPayments: server.pendingPayments,
+        stockInvoices: server.stockInvoices,
+        activeReturns: server.activeReturns,
+      };
+    }
     const invoices = this.facade.invoices();
     return {
+      totalCount: invoices.length,
       totalTtc: invoices.reduce((sum, invoice) => sum + Number(invoice.totalTtc ?? 0), 0),
       remainingAmount: invoices.reduce((sum, invoice) => sum + Number(invoice.resteAPayer ?? 0), 0),
       returnedAmount: invoices.reduce((sum, invoice) => sum + Number(invoice.retoursTotalTtc ?? 0), 0),
@@ -230,11 +268,18 @@ export class InvoiceHistoryPage implements OnInit {
     };
   });
 
+  originLabel(invoice: InvoiceSummary): string {
+    if (invoice.legacyUnassigned) return this.translate.instant('sessions_ui.origin.LEGACY_UNASSIGNED');
+    if (invoice.origin === 'SESSION' || invoice.sessionId) return this.translate.instant('sessions_ui.origin.SESSION');
+    return this.translate.instant('sessions_ui.origin.OUT_OF_SESSION');
+  }
+
   ngOnInit(): void {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       this.focus.set(params.get('focus') || 'all');
       this.period.set(params.get('period') || 'all');
       this.source.set(params.get('source') || 'all');
+      this.origin.set(params.get('origin') || 'ALL');
       this.syncQueryAndLoad(0);
     });
   }
@@ -255,8 +300,14 @@ export class InvoiceHistoryPage implements OnInit {
       pageSize: 10,
       search: this.search() || undefined,
       source: this.source() !== 'all' ? this.source() : undefined,
+      origin: this.origin() !== 'ALL' ? this.origin() : undefined,
       ...range,
     });
+  }
+
+  setOrigin(origin: string): void {
+    this.origin.set(origin);
+    this.syncQueryAndLoad(0);
   }
 
   setFocus(focus: string): void {

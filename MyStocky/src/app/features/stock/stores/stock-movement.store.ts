@@ -4,7 +4,15 @@ import { Observable, catchError, EMPTY, finalize, of, tap } from 'rxjs';
 import { PagedResponse } from '@core/models/paged-response.model';
 import { EMPTY_PAGE } from '@core/models/paged-response.model';
 import { parseError } from '@core/utils/store-error.util';
-import { StockEntryRequest, StockExitRequest, StockInitializeRequest, StockMovement, StockMovementFilter, StockMovementResult } from '@models/stock.model';
+import {
+  StockAdjustmentRequest,
+  StockEntryRequest,
+  StockExitRequest,
+  StockInitializeRequest,
+  StockMovement,
+  StockMovementFilter,
+  StockMovementResult,
+} from '@models/stock.model';
 import { StockMovementService } from '@services/stock-movement.service';
 import { StockIntentFactory } from '../services/stock-intent.factory';
 
@@ -53,6 +61,19 @@ export class StockMovementStore {
     return this.save(
       () => this.intentFactory.exit(request.productId, request.quantity, request.unit, request.locationCode, request.reason),
       () => this.service.exitStock(request)
+    );
+  }
+
+  adjustment(request: StockAdjustmentRequest): Observable<StockMovementResult> {
+    return this.save(
+      () => this.intentFactory.adjustment(
+        request.productId,
+        Number(request.quantity ?? 0),
+        request.unit,
+        request.locationCode,
+        request.reason
+      ),
+      () => this.service.adjustStock(request)
     );
   }
 

@@ -144,7 +144,8 @@ export class LoginPage implements AfterViewInit {
         if (result) {
           const preferredLang = this.session.user()?.preferredLanguage || 'fr';
           this.translationService.setLanguage(preferredLang);
-          void this.router.navigate(['/app/dashboard']);
+          const target = this.session.role() === 'AGENT' ? '/app/pos-management/daily-session' : '/app/home';
+          void this.router.navigate([target]);
         }
       });
   }

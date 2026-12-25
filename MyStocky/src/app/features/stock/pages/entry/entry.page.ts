@@ -1,9 +1,11 @@
 import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { catchError, defaultIfEmpty, finalize, of } from 'rxjs';
+import { ApiUrlService } from '../../../../core/services/api-url.service';
 import { ProductRepository } from '../../../products/data/product.repository';
 import {
   ProductSummary,
@@ -51,7 +53,10 @@ import { CanonicalFormError, mapBackendError } from '../../../../shared/forms/fo
       [title]="modeLabel()"
       [description]="modeDesc()"
     >
-      <a class="smp-action-secondary" *ngIf="productId()" [routerLink]="['/app/products', productId()]">
+      <a class="smp-action-outline smp-action-sm" routerLink="/app/stock/audit">
+        {{ 'stock_audit.title' | translate }}
+      </a>
+      <a class="smp-action-secondary smp-action-sm" *ngIf="productId()" [routerLink]="['/app/products', productId()]">
         {{ 'stock.movement.entry.back_to_product' | translate }}
       </a>
     </app-page-header>
@@ -195,6 +200,15 @@ import { CanonicalFormError, mapBackendError } from '../../../../shared/forms/fo
             </app-smp-field>
           </div>
 
+          <app-smp-field *ngIf="isEntry() && suppliers().length > 0" [label]="'stock.movement.entry.supplier' | translate">
+            <select class="smp-input" name="entrySupplier" [ngModel]="supplierId()" (ngModelChange)="supplierId.set($event)">
+              <option value="">{{ 'stock.movement.entry.select_supplier' | translate }}</option>
+              @for (sup of suppliers(); track sup.id) {
+                <option [value]="sup.id">{{ sup.name }}</option>
+              }
+            </select>
+          </app-smp-field>
+
           <app-smp-field *ngIf="isEntry()" [label]="'stock.movement.entry.reference' | translate">
             <input class="smp-input" name="entryReference" [ngModel]="reference()" (ngModelChange)="reference.set($event)" [placeholder]="'stock.movement.entry.reference_ph' | translate" />
           </app-smp-field>
@@ -299,6 +313,8 @@ export class StockEntryPage implements OnInit {
   readonly locationStore = inject(LocationStore);
   private readonly toast = inject(ToastService);
   private readonly composition = inject(ProductCompositionService);
+  private readonly http = inject(HttpClient);
+  private readonly api = inject(ApiUrlService);
   private initializationAttempt: { fingerprint: string; key: string } | null = null;
 
   readonly productId = signal<string>('');
@@ -319,6 +335,8 @@ export class StockEntryPage implements OnInit {
   readonly selectedUnit = signal('');
   readonly quantity = signal<number>(0);
   readonly reference = signal('');
+  readonly supplierId = signal('');
+  readonly suppliers = signal<Array<{ id: string; name: string }>>([]);
   readonly motif = signal('');
   readonly movementDate = signal(this.todayIsoDate());
   readonly notes = signal('');
@@ -526,6 +544,9 @@ export class StockEntryPage implements OnInit {
       this.loadProduct(pid);
     }
     this.locationStore.loadActive();
+    this.http.get<{ content?: Array<{ id: string; name: string }> }>(this.api.url('/admin/procurement/suppliers?page=0&pageSize=100'))
+      .pipe(catchError(() => of({ content: [] })))
+      .subscribe((res) => this.suppliers.set(res.content || []));
   }
 
   onProductSelected(product: ProductSummary): void {
@@ -536,6 +557,7 @@ export class StockEntryPage implements OnInit {
     this.selectedUnit.set('');
     this.quantity.set(0);
     this.reference.set('');
+    this.supplierId.set('');
     this.motif.set('');
     this.notes.set('');
     this.loadProduct(product.id);
@@ -664,6 +686,7 @@ export class StockEntryPage implements OnInit {
           unit,
           reason,
           sourceReference: this.reference().trim() || undefined,
+          supplierId: this.supplierId() || undefined,
           notes,
           idempotencyKey: crypto.randomUUID(),
         })

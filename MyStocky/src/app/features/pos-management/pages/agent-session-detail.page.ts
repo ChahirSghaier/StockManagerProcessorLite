@@ -1,4 +1,4 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ChangeDetectorRef, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -13,6 +13,7 @@ import { AgentDailySessionRepository } from '../data/agent-daily-session.reposit
 import { SessionIntentFactory } from '../services/session-intent.factory';
 import { AgentDailySessionDetail, CashReconciliationDTO } from '../models/agent-daily-session.model';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { AuthSessionService } from '../../../core/services/auth-session.service';
 import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
 
 @Component({
@@ -26,7 +27,7 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
       [title]="title()"
       [description]="'pos_management.session_detail.description' | translate"
     >
-      <a class="smp-action-secondary" routerLink="/app/agent-sessions">{{ 'pos_management.session_detail.back_btn' | translate }}</a>
+      <a class="smp-action-secondary" [routerLink]="backRoute()">{{ 'pos_management.session_detail.back_btn' | translate }}</a>
       <button class="smp-action-secondary" type="button" (click)="load()">{{ 'pos_management.session_detail.refresh_btn' | translate }}</button>
     </app-page-header>
 
@@ -253,6 +254,7 @@ export class AgentSessionDetailPage implements OnInit {
   private readonly repository = inject(AgentDailySessionRepository);
   private readonly sessionIntentFactory = inject(SessionIntentFactory);
   private readonly translate = inject(TranslateService);
+  private readonly authSession = inject(AuthSessionService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   readonly currencySvc = inject(CurrencyService);
@@ -262,6 +264,10 @@ export class AgentSessionDetailPage implements OnInit {
   readonly error = signal<string | null>(null);
   readonly recon = signal<CashReconciliationDTO | null>(null);
   readonly reconLoading = signal(false);
+
+  backRoute(): string {
+    return this.authSession.role() === 'ADMIN' ? '/app/agent-sessions' : '/app/pos-management/daily-session';
+  }
 
   ngOnInit(): void {
     this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cdr.detectChanges());
@@ -276,17 +282,19 @@ export class AgentSessionDetailPage implements OnInit {
     }
     this.loading.set(true);
     this.error.set(null);
-    this.repository.getSessionDetail(sessionId, 0, 8)
+    const req$ = this.authSession.role() === 'ADMIN'
+      ? this.repository.getSessionDetail(sessionId, 0, 20)
+      : this.repository.getAgentSessionDetail(sessionId, 0, 20);
+    req$
       .pipe(
-        catchError(() => {
-          this.error.set(this.translate.instant('pos_management.session_detail.error_loading'));
+        catchError((err) => {
+          this.error.set(err?.error?.message || this.translate.instant('pos_management.session_detail.error_loading'));
           return of(null);
         }),
         finalize(() => this.loading.set(false)),
       )
       .subscribe((detail) => {
         this.detail.set(detail);
-        this.loadReconciliation();
       });
   }
 
@@ -341,11 +349,11 @@ export class AgentSessionDetailPage implements OnInit {
     return hours > 0 ? `${hours}h ${rest}m` : `${rest}m`;
   }
 
-  dateTime(value?: string): string {
+  dateTime(value?: string | null): string {
     return value ? new Date(value).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '-';
   }
 
-  time(value?: string): string {
+  time(value?: string | null): string {
     return value ? new Date(value).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '-';
   }
 

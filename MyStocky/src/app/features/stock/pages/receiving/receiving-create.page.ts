@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize, of } from 'rxjs';
 import { AuthSessionService } from '../../../../core/services/auth-session.service';
+import { CurrencyService } from '../../../../core/services/currency.service';
 import { toBackendUnit, toUiUnit } from '../../../../core/models/stock-unit.enum';
 import { ErrorStateComponent } from '../../../../shared/ui/error-state.component';
 import { PageHeaderComponent } from '../../../../shared/ui/page-header.component';
@@ -180,6 +181,7 @@ interface ReceivingLineDraft {
           <span>{{ 'stock.receiving.create.col_unit' | translate }}</span>
           <span>{{ 'stock.receiving.create.col_qty' | translate }}</span>
           <span>{{ 'stock.receiving.create.col_price' | translate }}</span>
+          <span class="subtotal-head">{{ 'stock.receiving.create.col_total' | translate }}</span>
           <span></span>
         </div>
         <div class="line-block" *ngFor="let line of lines(); let i = index; trackBy: trackByIndex">
@@ -192,7 +194,10 @@ interface ReceivingLineDraft {
                 [inputName]="'prod_' + i"
                 (productSelected)="onProductSelected(i, $event)"
               />
-              <small class="picked-name" *ngIf="line.designation">{{ line.designation }}</small>
+              <div class="picked-meta" *ngIf="line.designation">
+                <small class="picked-name">{{ line.designation }}</small>
+                <span class="picked-sku" *ngIf="line.product?.reference || line.product?.sku">{{ line.product?.reference || line.product?.sku }}</span>
+              </div>
             </div>
             <div class="unit-cell">
               <app-unit-selector
@@ -203,6 +208,7 @@ interface ReceivingLineDraft {
                 [placeholder]="'stock.receiving.create.unit_placeholder' | translate"
                 (selectedUnitChange)="onUnitChange(i, $event)">
               </app-unit-selector>
+              <span class="factor-chip" *ngIf="lineFactorBadge(i) as factor" dir="ltr">{{ factor }}</span>
               <small class="line-notice" *ngIf="line.hierarchyLoading" role="status">{{ 'stock.receiving.create.unit_loading' | translate }}</small>
               <small class="line-error" *ngIf="line.unitLoadError && !line.hierarchyLoading" role="alert">{{ 'stock.receiving.create.units_unavailable' | translate }}</small>
             </div>
@@ -215,16 +221,29 @@ interface ReceivingLineDraft {
               <input type="number" min="0" step="0.01" [ngModel]="line.unitPrice" (ngModelChange)="updateLineNumber(i, 'unitPrice', $event)" [name]="'price_' + i" placeholder="0.00" [attr.aria-label]="'stock.receiving.create.col_price' | translate" />
               <small class="line-error" *ngIf="line.unit && line.unitPrice == null" role="alert">{{ 'stock.receiving.create.purchase_price_missing' | translate }}</small>
             </label>
-            <button type="button" class="remove-btn" (click)="removeLine(i)" [disabled]="lines().length <= 1"
+            <div class="line-subtotal-cell">
+              <span class="mobile-field-label">{{ 'stock.receiving.create.col_total' | translate }}</span>
+              <strong>{{ lineSubtotal(line) !== null ? currencySvc.format(lineSubtotal(line)!) : '—' }}</strong>
+            </div>
+            <button type="button" class="smp-action-danger smp-action-icon smp-action-sm remove-btn" (click)="removeLine(i)" [disabled]="lines().length <= 1"
               [attr.aria-label]="'stock.receiving.create.remove_line' | translate">×</button>
           </div>
           <small class="line-hint" *ngIf="lineEquivalence(i)">{{ lineEquivalence(i) }}</small>
           <small class="line-notice" *ngIf="line.productChanged" role="status">{{ 'stock.receiving.create.product_changed_reset' | translate }}</small>
         </div>
-        <button type="button" class="smp-action-secondary sm add-line-btn" (click)="addLine()">
-          <svg class="action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
-          {{ 'stock.receiving.create.add_line' | translate }}
-        </button>
+        <div class="lines-footer">
+          <button smpButton variant="secondary" size="sm" type="button" class="add-line-btn" (click)="addLine()">
+            <svg class="action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+            {{ 'stock.receiving.create.add_line' | translate }}
+          </button>
+          <div class="order-total-strip">
+            <span class="order-total-meta">{{ validLineCount() }} {{ 'stock.receiving.create.lines_count_label' | translate }}</span>
+            <div class="order-total-value">
+              <span>{{ 'stock.receiving.create.order_total' | translate }}</span>
+              <strong>{{ currencySvc.format(estimatedOrderTotal()) }}</strong>
+            </div>
+          </div>
+        </div>
       </div>
       </section>
 
@@ -262,12 +281,24 @@ interface ReceivingLineDraft {
     .wizard-navigation-spacer { flex:1; }
     .wizard-navigation app-form-actions { margin:0; }
     .line-block { padding:4px 0; }
-    .product-cell { display:flex; flex-direction:column; gap:2px; min-width:0; }
-    .unit-cell { display:grid; gap:2px; min-width:0; }
-    .picked-name { font-size:.74rem; color:var(--smp-muted); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .line-hint { display:block; font-size:.78rem; color:var(--smp-primary); font-weight:800; padding:0 8px 6px; }
+    .product-cell { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .picked-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .picked-sku { display:inline-flex; padding:1px 6px; border-radius:5px; border:1px solid var(--smp-border); background:var(--smp-surface-soft); color:var(--smp-muted); font-size:.7rem; font-weight:800; font-variant-numeric:tabular-nums; }
+    .unit-cell { display:grid; gap:3px; min-width:0; }
+    .factor-chip { justify-self:start; padding:1px 6px; border-radius:5px; background:var(--smp-primary-soft); color:var(--smp-primary); font-size:.72rem; font-weight:800; font-variant-numeric:tabular-nums; }
+    .subtotal-head { text-align:end; }
+    .line-subtotal-cell { display:grid; align-content:center; text-align:end; font-variant-numeric:tabular-nums; min-width:0; }
+    .line-subtotal-cell strong { font-size:.9rem; font-weight:850; color:var(--smp-text); white-space:nowrap; }
+    .lines-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding-top:8px; border-top:1px solid var(--smp-border); }
+    .order-total-strip { display:flex; align-items:center; gap:16px; padding:10px 14px; border-radius:10px; border:1px solid color-mix(in srgb, var(--smp-primary) 26%, var(--smp-border)); background:var(--smp-surface); }
+    .order-total-meta { font-size:.78rem; font-weight:750; color:var(--smp-muted); }
+    .order-total-value { display:flex; align-items:baseline; gap:8px; }
+    .order-total-value span { font-size:.78rem; font-weight:750; color:var(--smp-muted); text-transform:uppercase; }
+    .order-total-value strong { font-size:1.1rem; font-weight:900; color:var(--smp-primary); font-variant-numeric:tabular-nums; }
+    .picked-name { font-size:.76rem; color:var(--smp-muted); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .line-hint { display:block; font-size:.78rem; color:var(--smp-primary); font-weight:800; padding:4px 8px 2px; }
     .line-notice { display:block; padding:0 8px 6px; color:var(--smp-muted); font-size:.74rem; }
-    .line-error { display:block; color:var(--smp-danger); font-size:.7rem; line-height:1.25; }
+    .line-error { display:block; color:var(--smp-danger); font-size:.72rem; line-height:1.25; }
     .supplier-select-row { display:flex; gap:8px; align-items:start; }
     .supplier-select-row select { flex:1; }
     .supplier-add-btn { white-space:nowrap; padding:8px 12px; font-size:.8rem; }
@@ -311,14 +342,13 @@ interface ReceivingLineDraft {
     .lines-section h4{margin:0;padding-bottom:12px;border-bottom:1px solid var(--smp-border);font-size:.95rem}
     .line-row.head{padding:0 10px 6px;font-size:.7rem;letter-spacing:.04em;text-transform:uppercase}
     .line-block{padding:10px 12px;border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);background:var(--smp-surface);box-shadow:var(--smp-shadow-sm)}
-    .line-row{--smp-line-row-columns:minmax(220px,1.6fr) minmax(125px,.8fr) minmax(105px,.65fr) minmax(125px,.75fr) 34px;gap:12px;padding:4px 0}
+    .line-row{--smp-line-row-columns:minmax(220px,1.6fr) minmax(125px,.8fr) minmax(100px,.6fr) minmax(115px,.7fr) minmax(100px,.65fr) 36px;gap:12px;padding:4px 0}
     .line-row input{min-height:40px;padding:8px 10px;border-color:var(--smp-border-strong);border-radius:var(--smp-radius-sm);font:inherit}
     .line-value-field{display:grid;gap:5px}
     .line-value-field input{text-align:start}
     .action-icon{width:16px;height:16px;flex:0 0 16px}
     .supplier-add-btn,.add-line-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
-    .remove-btn{width:34px;height:34px;border-radius:9px}
-    .remove-btn:hover:not(:disabled){background:var(--smp-danger-soft)}
+    .remove-btn{min-width:34px;min-height:34px;width:34px;height:34px;padding:0;font-size:1.1rem;line-height:1}
     .lines-section>.smp-action-secondary{justify-self:start}
     .wizard-navigation{padding:14px 4px 2px}
     .wizard-navigation button,.wizard-navigation app-form-actions{min-height:42px}
@@ -346,6 +376,7 @@ interface ReceivingLineDraft {
 })
 export class ReceivingCreatePage implements OnInit {
   protected readonly store = inject(ReceivingStore);
+  readonly currencySvc = inject(CurrencyService);
   private readonly router = inject(Router);
   protected readonly translate = inject(TranslateService);
   readonly session = inject(AuthSessionService);
@@ -496,6 +527,33 @@ export class ReceivingCreatePage implements OnInit {
     if (factor == null) return null;
     return Math.round(qty * factor * 1e6) / 1e6;
   }
+
+  lineFactorBadge(index: number): string | null {
+    const line = this.lines()[index];
+    if (!line?.hierarchy || !line.unit) return null;
+    const baseUnit = toUiUnit(line.hierarchy.baseUnit);
+    if (toUiUnit(line.unit) === baseUnit) return null;
+    const factor = this.factorToBase(line, line.unit);
+    if (factor == null || !Number.isFinite(factor) || factor <= 1) return null;
+    const baseLabel = this.translate.instant('products.unit.' + baseUnit);
+    return `×${Number.isInteger(factor) ? factor : factor.toFixed(3).replace(/\.?0+$/, '')} ${baseLabel}`;
+  }
+
+  lineSubtotal(line: ReceivingLineDraft): number | null {
+    if (line.quantity == null || line.unitPrice == null) return null;
+    const q = Number(line.quantity);
+    const p = Number(line.unitPrice);
+    if (!Number.isFinite(q) || !Number.isFinite(p) || q < 0 || p < 0) return null;
+    return Math.round(q * p * 1000) / 1000;
+  }
+
+  readonly validLineCount = computed(() =>
+    this.lines().filter((l) => !this.isBlankLine(l) && !!l.productId).length,
+  );
+
+  readonly estimatedOrderTotal = computed(() =>
+    this.lines().reduce((sum, line) => sum + (this.lineSubtotal(line) ?? 0), 0),
+  );
 
   lineEquivalence(index: number): string | null {
     const line = this.lines()[index];

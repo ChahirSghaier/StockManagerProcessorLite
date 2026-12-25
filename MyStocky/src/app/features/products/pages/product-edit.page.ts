@@ -17,6 +17,7 @@ import { CanonicalFormError, mapBackendError } from '../../../shared/forms/form-
 import { validateAll, required, skuFormat, firstError } from '../../../shared/forms/form-validators';
 import { getCurrency } from '../../../core/config/geo-currency.registry';
 import { ToastService } from '../../../core/services/toast.service';
+import { ProductImageManagerComponent } from '../components/product-image-manager.component';
 
 @Component({
   selector: 'app-product-edit-page',
@@ -26,6 +27,7 @@ import { ToastService } from '../../../core/services/toast.service';
     CommonModule, FormsModule, RouterLink, TranslatePipe,
     PageHeaderComponent, ErrorStateComponent, SkeletonListComponent,
     SmpFieldComponent, AppFormActionsComponent, AppValidationSummaryComponent,
+    ProductImageManagerComponent,
   ],
   template: `
     <app-page-header
@@ -150,10 +152,18 @@ import { ToastService } from '../../../core/services/toast.service';
           (cancel)="onCancel()">
         </app-form-actions>
       </form>
+
+      <div class="edit-media">
+        <app-product-image-manager
+          [product]="p"
+          [canEdit]="isAdmin()"
+        />
+      </div>
     </ng-container>
   `,
   styles: [`
-    .edit-form { max-width:760px; display:grid; gap:24px }
+    .edit-form { max-width:920px; display:grid; gap:18px }
+    .edit-media { max-width:920px; margin-top:18px }
     .pricing-integrity-warning { display:grid; gap:8px; padding:14px 16px; border:1px solid var(--smp-warning-border); border-radius:var(--smp-radius-md); background:var(--smp-warning-soft); color:var(--smp-text); }
     .pricing-integrity-warning a { color:var(--smp-primary); font-weight:750; text-decoration:underline; }
     .form-card { background:var(--smp-surface); border:1px solid var(--smp-border-soft); border-radius:12px; padding:var(--smp-space-4) var(--smp-space-5) }
@@ -163,10 +173,10 @@ import { ToastService } from '../../../core/services/toast.service';
     .tax-readonly { grid-column: 1 / -1; padding: 12px 14px; border: 1px solid var(--smp-border-soft); border-radius: var(--smp-radius-lg); background: var(--smp-surface-soft); }
     .smp-label { display: block; color: var(--smp-muted); font-weight: 850; font-size: .82rem; margin-bottom: 6px; }
     .tax-readonly-value { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .tax-badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-weight: 700; font-size: .82rem; background: var(--smp-primary-soft); color: var(--smp-primary); letter-spacing: .03em; }
+    .tax-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: .82rem; background: var(--smp-primary-soft); color: var(--smp-primary); letter-spacing: .03em; }
     .tax-badge.tax-none { background: var(--smp-surface); color: var(--smp-muted); border: 1px dashed var(--smp-border); }
     .tax-name { font-weight: 600; color: var(--smp-text); }
-    .tax-locked { margin-left: auto; font-size: .78rem; color: var(--smp-muted); font-weight: 500; }
+    .tax-locked { margin-inline-start: auto; font-size: .78rem; color: var(--smp-muted); font-weight: 500; }
   `],
 })
 export class ProductEditPage implements OnInit {
@@ -175,9 +185,11 @@ export class ProductEditPage implements OnInit {
   private readonly router = inject(Router);
   private readonly store = inject(ProductDetailStore);
   private readonly toast = inject(ToastService);
+  private readonly session = inject(AuthSessionService);
 
   readonly trackByIndex = (i: number) => i;
 
+  readonly isAdmin = computed(() => this.session.role() === 'ADMIN');
   readonly loading = computed(() => this.store.loading());
   readonly error = computed(() => this.store.error());
   readonly product = computed(() => this.store.product());

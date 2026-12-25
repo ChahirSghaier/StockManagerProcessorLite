@@ -49,7 +49,10 @@ import { CanonicalFormError, mapBackendError } from '../../../../shared/forms/fo
       [title]="'stock.movement.exit.title' | translate"
       [description]="'stock.movement.exit.description' | translate"
     >
-      <a class="smp-action-secondary" *ngIf="productId()" [routerLink]="['/app/products', productId()]">
+      <a class="smp-action-outline smp-action-sm" routerLink="/app/stock/audit">
+        {{ 'stock_audit.title' | translate }}
+      </a>
+      <a class="smp-action-secondary smp-action-sm" *ngIf="productId()" [routerLink]="['/app/products', productId()]">
         {{ 'stock.movement.exit.back_to_product' | translate }}
       </a>
     </app-page-header>
@@ -187,6 +190,10 @@ import { CanonicalFormError, mapBackendError } from '../../../../shared/forms/fo
             (unitChange)="onUnitChange($event)">
           </app-quantity-field>
 
+          <app-smp-field [label]="'stock.movement.exit.destination_ref' | translate">
+            <input class="smp-input" name="exitDestinationRef" [ngModel]="destinationReference()" (ngModelChange)="destinationReference.set($event)" [placeholder]="'stock.movement.exit.destination_ref_ph' | translate" />
+          </app-smp-field>
+
           <app-smp-field [label]="'stock.movement.exit.notes' | translate">
             <input class="smp-input" name="exitNotes" [ngModel]="notes()" (ngModelChange)="notes.set($event)" [placeholder]="'stock.movement.exit.notes_ph' | translate" />
           </app-smp-field>
@@ -297,6 +304,7 @@ export class StockExitPage implements OnInit {
   readonly selectedUnit = signal('');
   readonly selectedMotif = signal('');
   readonly quantity = signal<number>(0);
+  readonly destinationReference = signal('');
   readonly movementDate = signal(this.todayIsoDate());
   readonly notes = signal('');
 
@@ -443,6 +451,7 @@ export class StockExitPage implements OnInit {
     this.selectedUnit.set('');
     this.selectedMotif.set('');
     this.quantity.set(0);
+    this.destinationReference.set('');
     this.notes.set('');
     this.loadProduct(product.id);
   }
@@ -587,6 +596,7 @@ export class StockExitPage implements OnInit {
       quantity: qty,
       unit: toBackendUnit(this.selectedUnit() || this.baseUnit()),
       reason: this.selectedMotif(),
+      destinationReference: this.destinationReference().trim() || undefined,
       notes: this.movementNotes(),
       idempotencyKey: crypto.randomUUID(),
     }).pipe(finalize(() => this.submitting.set(false))).subscribe({

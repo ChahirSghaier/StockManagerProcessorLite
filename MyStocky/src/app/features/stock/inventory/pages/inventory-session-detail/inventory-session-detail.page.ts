@@ -644,7 +644,7 @@ interface TimelineStepItem {
       font-size: 0.8125rem;
       font-weight: 500;
       color: var(--smp-text, #1a1a1a);
-      text-align: right;
+      text-align: end;
     }
     .scope-pill {
       display: inline-block;

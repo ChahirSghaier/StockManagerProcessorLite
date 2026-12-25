@@ -183,13 +183,14 @@ export class AgentSessionsAuditPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly page = signal<PagedResponse<AgentDailySession>>(EMPTY_PAGE as PagedResponse<AgentDailySession>);
+  readonly summary = signal<{ total: number; open: number; present: number; absent: number; suspended: number; autoClosed: number } | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
-  readonly openCount = computed(() => this.page().content.filter((s) => s.status === 'OPEN').length);
-  readonly presentCount = computed(() => this.page().content.filter((s) => this.normalizedPresence(s) === 'PRESENT').length);
-  readonly absentCount = computed(() => this.page().content.filter((s) => this.normalizedPresence(s) === 'ABSENT').length);
-  readonly suspendedCount = computed(() => this.page().content.filter((s) => this.normalizedPresence(s) === 'SUSPENDED').length);
-  readonly autoClosedCount = computed(() => this.page().content.filter((s) => !!s.autoClosed).length);
+  readonly openCount = computed(() => this.summary()?.open ?? this.page().content.filter((s) => s.status === 'OPEN').length);
+  readonly presentCount = computed(() => this.summary()?.present ?? this.page().content.filter((s) => this.normalizedPresence(s) === 'PRESENT').length);
+  readonly absentCount = computed(() => this.summary()?.absent ?? this.page().content.filter((s) => this.normalizedPresence(s) === 'ABSENT').length);
+  readonly suspendedCount = computed(() => this.summary()?.suspended ?? this.page().content.filter((s) => this.normalizedPresence(s) === 'SUSPENDED').length);
+  readonly autoClosedCount = computed(() => this.summary()?.autoClosed ?? this.page().content.filter((s) => !!s.autoClosed).length);
 
   filter: AgentDailySessionFilter = {
     period: 'TODAY',
@@ -216,7 +217,15 @@ export class AgentSessionsAuditPage implements OnInit {
         }),
         finalize(() => this.loading.set(false)),
       )
-      .subscribe((response) => this.page.set(response));
+      .subscribe((response) => {
+        const normalized: PagedResponse<AgentDailySession> = {
+          ...(response as PagedResponse<AgentDailySession>),
+          pageSize: response.pageSize ?? (response as { size?: number }).size ?? 14,
+        };
+        this.page.set(normalized);
+        const s = (response as { summary?: { total: number; open: number; present: number; absent: number; suspended: number; autoClosed: number } }).summary;
+        this.summary.set(s ?? null);
+      });
   }
 
   initials(session: AgentDailySession): string {
@@ -236,7 +245,7 @@ export class AgentSessionsAuditPage implements OnInit {
     return this.currencySvc.format(value);
   }
 
-  time(value?: string): string {
+  time(value?: string | null): string {
     return value ? new Date(value).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '-';
   }
 

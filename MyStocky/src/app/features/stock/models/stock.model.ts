@@ -106,6 +106,7 @@ export interface StockEntryRequest {
   unit: string;
   reason: string;
   sourceReference?: string;
+  supplierId?: string;
   notes?: string;
   idempotencyKey?: string;
 }
@@ -121,6 +122,18 @@ export interface StockExitRequest {
   idempotencyKey?: string;
 }
 
+export interface StockAdjustmentRequest {
+  productId: string;
+  locationCode: string;
+  correctedQuantity?: number;
+  quantity?: number;
+  unit: string;
+  reason: string;
+  referenceNumber?: string;
+  notes?: string;
+  idempotencyKey?: string;
+}
+
 export interface StockInitializeRequest {
   productId: string;
   locationCode: string;
@@ -129,6 +142,85 @@ export interface StockInitializeRequest {
   reason?: string;
   notes?: string;
   idempotencyKey?: string;
+}
+
+export interface StockAuditMovement {
+  id: string;
+  produitId?: string;
+  productName: string;
+  sku?: string;
+  categoryId?: string;
+  categoryName?: string;
+  unite?: string;
+  quantite?: number;
+  enteredUnit?: string;
+  enteredQuantity?: number;
+  conversionFactor?: number;
+  previousBalance: number | null;
+  newBalance: number | null;
+  isHistoricalPartial: boolean;
+  type?: StockMovementType;
+  localisationSource?: string;
+  localisationDestination?: string;
+  origin?: string;
+  reason?: string | null;
+  referenceNumber?: string | null;
+  sourceReference?: string | null;
+  destinationReference?: string | null;
+  supplierId?: string | null;
+  supplierName?: string | null;
+  notes?: string;
+  userId?: string;
+  performedBy?: string;
+  performedByRole?: string | null;
+  createdAt?: string;
+}
+
+export interface StockAuditSummary {
+  totalMovements: number;
+  entriesCount: number;
+  exitsCount: number;
+  adjustmentsCount: number;
+  transfersCount: number;
+  totalInQty: number;
+  totalOutQty: number;
+  netAdjustmentQty: number;
+  partialRecordsCount: number;
+}
+
+export interface StockAuditFacets {
+  types: string[];
+  origins: string[];
+  users: string[];
+  locations: Array<{ code: string; label: string }>;
+  categories: Array<{ id: string; name: string }>;
+  products: Array<{ id: string; name: string; sku: string }>;
+}
+
+export interface StockAuditFilter {
+  dateFrom?: string;
+  dateTo?: string;
+  productId?: string;
+  categoryId?: string;
+  user?: string;
+  type?: string;
+  locationCode?: string;
+  origin?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface StockAuditResponse {
+  content: StockAuditMovement[];
+  page: number;
+  pageSize: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext?: boolean;
+  hasPrevious?: boolean;
+  summary: StockAuditSummary;
+  facets: StockAuditFacets;
 }
 
 export interface BalanceInfo {

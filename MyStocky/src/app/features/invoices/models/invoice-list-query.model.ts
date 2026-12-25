@@ -5,6 +5,9 @@ export interface InvoiceListQuery extends ListQuery {
   type?: string;
   nature?: string;
   source?: string;
+  origin?: string;
+  sessionId?: string;
+  agentId?: string;
   dateFrom?: string;
   dateTo?: string;
 }

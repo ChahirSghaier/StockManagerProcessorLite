@@ -3,7 +3,11 @@ export type PurchaseOrderLineStatus = 'PENDING' | 'PARTIAL' | 'COMPLETE';
 
 export interface PurchaseOrderLineResponse {
   productId: string;
+  productName?: string;
+  productSku?: string;
   unit: string;
+  baseUnit?: string;
+  factorToBase?: number;
   orderedQuantity: number;
   receivedQuantity: number;
   unitPriceHT: number;
@@ -23,13 +27,35 @@ export interface PurchaseOrderLineResponse {
   unitPrice?: number;
 }
 
+export interface ReceiptHistoryEntry {
+  id: string;
+  lineIndex: number;
+  productId: string;
+  productName: string;
+  unit: string;
+  quantityReceived: number;
+  baseUnit: string;
+  factorToBase: number;
+  baseQuantityAdded: number;
+  locationCode: string;
+  movementId: string;
+  supplierInvoiceRef?: string;
+  receivedBy: string;
+  receivedAt: string;
+}
+
 export interface PurchaseOrderResponse {
   id: string;
   supplierId: string;
+  supplierName?: string;
+  supplierCode?: string;
+  supplierInvoiceRef?: string;
+  totalTTC?: number;
   locationCode: string;
   currency: string;
   status: PurchaseOrderStatus;
   lines: PurchaseOrderLineResponse[];
+  receiptHistory?: ReceiptHistoryEntry[];
   createdAt: string;
   approvedAt: string | null;
   closedAt: string | null;
@@ -40,6 +66,7 @@ export interface CreatePurchaseOrderRequest {
   supplierId: string;
   locationCode: string;
   currency?: string;
+  supplierInvoiceRef?: string;
   lines: CreatePurchaseOrderLine[];
 }
 
@@ -75,6 +102,8 @@ export interface CreateSupplierRequest {
 export interface ReceiveRequest {
   lineIndex: number;
   quantity: number;
+  supplierInvoiceRef?: string;
+  idempotencyKey?: string;
 }
 
 export interface ReceiveResponse {
@@ -82,6 +111,10 @@ export interface ReceiveResponse {
   purchaseOrderId: string;
   lineIndex: number;
   quantity: number;
+  baseUnit?: string;
+  factorToBase?: number;
+  baseQuantityAdded?: number;
   movementId?: string;
+  status?: PurchaseOrderStatus;
   error?: string;
 }

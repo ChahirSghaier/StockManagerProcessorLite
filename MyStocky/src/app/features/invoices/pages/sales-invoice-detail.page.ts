@@ -17,6 +17,7 @@ import { InvoiceDetailResponse, InvoiceLine, InvoicePaymentResponse, InvoiceRetu
 import { normalizePaymentStatus, getInvoiceStatusTone } from '../utils/payment-status.util';
 import { canReturnInvoiceByRawStatus } from '../utils/return-eligibility.util';
 import { unitIcon, unitLabel } from '../../products/models/product.model';
+import { ProductImageCarouselComponent } from '../../products/components/product-image-carousel.component';
 import { locationTypeIcon } from '../../stock/models/stock.model';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { MoneyDecimal } from '../../../core/utils/money-decimal';
@@ -38,7 +39,7 @@ import { ToastService } from '../../../core/services/toast.service';
   imports: [
     CommonModule, RouterLink, PageHeaderComponent, EmptyStateComponent,
     ErrorStateComponent, SkeletonListComponent, ConfirmModalComponent,
-    FinancialBreakdownComponent, PaymentStatusTrackerComponent, TranslatePipe, SmpEnumPipe, StatusBadgeComponent,
+    FinancialBreakdownComponent, PaymentStatusTrackerComponent, TranslatePipe, SmpEnumPipe, StatusBadgeComponent, ProductImageCarouselComponent,
   ],
   template: `
     <app-page-header
@@ -97,10 +98,33 @@ import { ToastService } from '../../../core/services/toast.service';
         <div class="session-guard" *ngIf="actionError() as message" role="alert" aria-live="assertive">
           <span>{{ message }}</span>
         </div>
-        <section class="session-info" *ngIf="isAgent() && current.sessionId" [attr.aria-label]="'invoices.detail_page.session_label' | translate">
-          <strong>{{ 'invoices.detail_page.session_label' | translate }}</strong>
-          <span>{{ current.sessionId }}</span>
-          <b [class.closed]="!isLinkedSessionOpen(current)">{{ isLinkedSessionOpen(current) ? ('invoices.detail_page.session_open' | translate) : ('invoices.detail_page.session_not_open' | translate) }}</b>
+        <section class="session-info" [attr.aria-label]="'invoices.detail_page.session_label' | translate">
+          <div class="session-info-main">
+            <strong>
+              {{
+                current.legacyUnassigned
+                  ? ('sessions_ui.origin.LEGACY_UNASSIGNED' | translate)
+                  : (!current.sessionId || current.origin === 'OUT_OF_SESSION')
+                    ? ('sessions_ui.origin.OUT_OF_SESSION' | translate)
+                    : ('sessions_ui.origin.SESSION' | translate)
+              }}
+            </strong>
+            <a *ngIf="current.sessionId" class="session-link" [routerLink]="['/app/sessions', current.sessionId]">
+              {{ current.sessionId }}
+            </a>
+            <span *ngIf="current.agentName" class="session-agent">{{ current.agentName }}</span>
+          </div>
+          <div class="session-info-meta">
+            <b *ngIf="current.sessionId && isAgent()" [class.closed]="!isLinkedSessionOpen(current)">
+              {{ isLinkedSessionOpen(current) ? ('invoices.detail_page.session_open' | translate) : ('invoices.detail_page.session_not_open' | translate) }}
+            </b>
+            <a *ngIf="current.sessionId" class="session-view-link" [routerLink]="['/app/sessions', current.sessionId]">
+              {{ 'sessions_ui.common.view_detail' | translate }}
+            </a>
+            <span *ngIf="!current.sessionId && current.legacyUnassigned" class="session-legacy-note">
+              {{ 'sessions_ui.common.legacy' | translate }}
+            </span>
+          </div>
         </section>
 
         <section class="kpi-grid">
@@ -214,6 +238,13 @@ import { ToastService } from '../../../core/services/toast.service';
                         <button type="button" class="toggle-btn" (click)="toggleLineDetails(i)" [attr.aria-expanded]="isExpanded(i)" [title]="'Détail financier'">
                           <span class="chevron" [class.open]="isExpanded(i)">▶</span>
                         </button>
+                        <app-product-image-carousel
+                          *ngIf="line.produitId"
+                          [productId]="line.produitId"
+                          [alt]="lineLabel(line)"
+                          [staticOnly]="true"
+                          [thumbSize]="36"
+                        />
                         <div>
                           <strong class="font-medium">{{ lineLabel(line) }}</strong>
                           <small class="product-sub">{{ line.produitId || ('invoices.detail_page.product_unlinked' | translate) }}</small>
@@ -415,7 +446,7 @@ import { ToastService } from '../../../core/services/toast.service';
       .toggle-btn{background:transparent;border:none;cursor:pointer;padding:2px;display:inline-flex;align-items:center;justify-content:center}
       .chevron{font-size:.7rem;color:var(--smp-muted);transition:transform .2s ease;display:inline-block}
       .chevron.open{transform:rotate(90deg);color:var(--smp-primary)}
-      .financial-sub-row td{background:var(--smp-surface-soft);padding:8px 16px 12px 36px;border-bottom:1px solid var(--smp-border)}
+      .financial-sub-row td{background:var(--smp-surface-soft);padding-block:8px 12px;padding-inline:36px 16px;border-bottom:1px solid var(--smp-border)}
       .line-fin-breakdown{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:.78rem}
       .fin-pill{display:flex;align-items:center;gap:5px;background:var(--smp-surface);border:1px solid var(--smp-border);border-radius:8px;padding:4px 8px}
       .fin-pill.discount .fin-val{color:var(--smp-danger)}
@@ -424,7 +455,7 @@ import { ToastService } from '../../../core/services/toast.service';
       .fin-lbl{color:var(--smp-muted);font-weight:600;font-size:.72rem}
       .fin-val{color:var(--smp-text)}
       .fin-sep{color:var(--smp-muted);font-size:.75rem;font-weight:600}
-      .text-right{text-align:right}
+      .text-right{text-align:end}
       .font-bold{font-weight:700}
       .font-medium{font-weight:600}
       .text-muted{color:var(--smp-muted);font-size:.75rem}
@@ -452,9 +483,14 @@ import { ToastService } from '../../../core/services/toast.service';
       .returns-panel{border-inline-start:5px solid var(--smp-warning)}
       .session-guard{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--smp-warning);border-radius:10px;background:var(--smp-warning-soft);color:var(--smp-text);font-weight:750}
       .session-guard span{flex:1;min-width:min(100%,260px)}
-      .session-info{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--smp-border);border-radius:10px;background:var(--smp-surface-soft);min-width:0}
-      .session-info span{overflow-wrap:anywhere;color:var(--smp-muted)}
-      .session-info b{color:var(--smp-success)}
+      .session-info{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--smp-border);border-radius:10px;background:var(--smp-surface-soft);min-width:0}
+      .session-info-main{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0}
+      .session-info-meta{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+      .session-info span,.session-agent,.session-legacy-note{overflow-wrap:anywhere;color:var(--smp-muted);font-size:.875rem}
+      .session-link{font-variant-numeric:tabular-nums;font-weight:700;color:var(--smp-primary);text-decoration:none}
+      .session-link:hover,.session-view-link:hover{text-decoration:underline}
+      .session-view-link{font-size:.85rem;font-weight:600;color:var(--smp-primary);text-decoration:none}
+      .session-info b{color:var(--smp-success);font-size:.85rem}
       .session-info b.closed{color:var(--smp-danger)}
       .hidden-pay{display:none!important}.hidden-cancel{display:none!important}
       @media(max-width:1000px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

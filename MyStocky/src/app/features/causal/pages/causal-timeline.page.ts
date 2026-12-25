@@ -320,7 +320,7 @@ import { locationTypeIcon, locationNameKey } from '../../stock/models/stock.mode
     .product-link { color: var(--smp-primary); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .product-link:hover { text-decoration: underline; }
     .location-cell { font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .qty-cell { white-space: nowrap; text-align: right; }
+    .qty-cell { white-space: nowrap; text-align: end; }
     .qty-cell small { font-weight: 400; color: var(--smp-muted); }
     .date-cell { font-size: .8rem; color: var(--smp-muted); }
     .ref-cell { font-size: .8rem; color: var(--smp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -349,7 +349,7 @@ import { locationTypeIcon, locationNameKey } from '../../stock/models/stock.mode
     .kpi-main { display: grid; gap: 2px; min-width: 0; }
     .kpi-main strong { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .kpi-main span { font-size: .75rem; color: var(--smp-muted); }
-    .kpi-metric { font-weight: 700; font-size: .95rem; white-space: nowrap; text-align: right; min-width: 60px; }
+    .kpi-metric { font-weight: 700; font-size: .95rem; white-space: nowrap; text-align: end; min-width: 60px; }
     .kpi-badge { font-size: .75rem; font-weight: 600; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
     .kpi-badge.high { background: #dcfce7; color: #16a34a; }
     .kpi-badge.medium { background: #fef9c3; color: #ca8a04; }

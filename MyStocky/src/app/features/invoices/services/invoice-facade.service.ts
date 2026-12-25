@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { catchError, of, Observable, tap } from 'rxjs';
 import { InvoiceListFilter, InvoiceRepository } from '../data/invoice.repository';
 import { InvoiceListQuery } from '../models/invoice-list-query.model';
-import { InvoiceSummary } from '../models/invoice.model';
+import { InvoiceListSummary, InvoiceSummary } from '../models/invoice.model';
 
 @Injectable({ providedIn: 'root' })
 export class InvoiceFacadeService {
@@ -12,6 +12,7 @@ export class InvoiceFacadeService {
 
   readonly query = this.state.asReadonly();
   readonly invoices = signal<InvoiceSummary[]>([]);
+  readonly summary = signal<InvoiceListSummary | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly totalElements = signal(0);
@@ -42,11 +43,12 @@ export class InvoiceFacadeService {
       .pipe(
         catchError(() => {
           this.error.set('Factures indisponibles. Verifiez authentification et backend.');
-          return of({ content: [], totalElements: 0, totalPages: 0, page: 0, pageSize: 20, hasNext: false, hasPrevious: false });
+          return of({ content: [], totalElements: 0, totalPages: 0, page: 0, pageSize: 20, hasNext: false, hasPrevious: false, summary: undefined });
         }),
       )
       .subscribe((page) => {
         this.invoices.set(page.content ?? []);
+        this.summary.set(page.summary ?? null);
         this.totalElements.set(page.totalElements ?? 0);
         this.totalPages.set(page.totalPages ?? 0);
         this.loading.set(false);

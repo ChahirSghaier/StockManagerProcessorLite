@@ -318,7 +318,7 @@ import { SmpButtonComponent } from '@shared/ui/smp-button.component';
       gap: 6px;
       min-height:44px;
       padding: 7px 12px;
-      border-radius: 20px;
+      border-radius: 8px;
       border: 1px solid var(--smp-border, #e0e0e0);
       background: var(--smp-surface, #fff);
       color: var(--smp-text-muted, #666);
@@ -395,7 +395,7 @@ import { SmpButtonComponent } from '@shared/ui/smp-button.component';
       margin: 0 0 1.5rem;
       max-width: 360px;
     }
-    .empty-container .smp-btn svg { margin-right: 4px; }
+    .empty-container .smp-btn svg { margin-inline-end: 4px; }
 
     .session-cards {
       display: flex;

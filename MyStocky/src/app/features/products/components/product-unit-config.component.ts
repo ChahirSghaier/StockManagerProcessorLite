@@ -44,6 +44,18 @@ interface RuleDraft {
   factor: number;
 }
 
+export interface UnitHierarchyDraftSnapshot {
+  baseUnit: string;
+  rules: RuleDraft[];
+  salePrices: Record<string, string>;
+  purchasePrices: Record<string, string>;
+  stockAvailability: StockAvailability | null;
+  valid: boolean;
+  hasCycle: boolean;
+  errorCount: number;
+  baseLocked: boolean;
+}
+
 interface RuleFieldErrors {
   fromUnit?: string;
   toUnit?: string;
@@ -98,7 +110,7 @@ interface UnitConfigFieldErrors {
 
       <!-- EDIT TOGGLE BUTTON -->
       <div class="action-bar" *ngIf="canConfigure">
-        <button class="smp-action-secondary" type="button" [disabled]="!product || saving()" (click)="toggleEdit()">
+        <button smpButton variant="secondary" size="sm" type="button" [disabled]="!product || saving()" (click)="toggleEdit()">
           {{ editing() ? ('products.unit_config.edit_close' | translate) : ('products.unit_config.edit_modify' | translate) }}
         </button>
       </div>
@@ -313,7 +325,7 @@ interface UnitConfigFieldErrors {
         <!-- Custom/Additional tiers if needed -->
         <div class="custom-tiers-section" *ngIf="editing() && isLegacyComposition()">
           <div class="custom-tiers-head">
-            <button type="button" class="smp-action-secondary" [disabled]="saving()" (click)="addRule()">
+            <button smpButton variant="secondary" size="sm" type="button" [disabled]="saving()" (click)="addRule()">
               {{ 'products.unit_config.add_level' | translate }}
             </button>
           </div>
@@ -355,7 +367,7 @@ interface UnitConfigFieldErrors {
         <div class="custom-tiers-section" *ngIf="editing() && !isLegacyComposition()">
           <div class="custom-tiers-head">
             <p>{{ 'products.unit_config.rules_hint' | translate }}</p>
-            <button type="button" class="smp-action-secondary" [disabled]="saving()" (click)="addRule()">
+            <button smpButton variant="secondary" size="sm" type="button" [disabled]="saving()" (click)="addRule()">
               {{ 'products.unit_config.add_level' | translate }}
             </button>
           </div>
@@ -415,9 +427,9 @@ interface UnitConfigFieldErrors {
       <!-- PRICE OVERRIDES (OPTIONAL ADVANCED ACCORDION)           -->
       <!-- ═══════════════════════════════════════════════════════ -->
       <div class="zone-section" *ngIf="editing()">
-        <details class="pricing-accordion">
+        <details class="pricing-accordion" [attr.open]="editing() ? '' : null">
           <summary class="accordion-header">
-            <span>{{ 'products.unit_config.sale_price_per_unit' | translate }} & {{ 'products.unit_config.purchase_price_per_unit' | translate }}</span>
+            <span>{{ 'products.unit_config.sale_price_per_unit' | translate }} &amp; {{ 'products.unit_config.purchase_price_per_unit' | translate }}</span>
             <span class="accordion-hint">{{ 'products.unit_config.sale_price_hint' | translate }}</span>
           </summary>
 
@@ -465,7 +477,7 @@ interface UnitConfigFieldErrors {
         >
           {{ saving() ? ('products.unit_config.save_units_loading' | translate) : ('products.unit_config.save_units' | translate) }}
         </button>
-        <button class="smp-action-secondary" type="button" [disabled]="saving()" (click)="requestReset()">
+        <button smpButton variant="secondary" type="button" [disabled]="saving()" (click)="requestReset()">
           {{ 'products.unit_config.reset' | translate }}
         </button>
       </div>
@@ -485,12 +497,12 @@ interface UnitConfigFieldErrors {
   styles: [
     `
       .composition-card-container {
-        padding: 24px;
+        padding: 20px;
         display: grid;
-        gap: 20px;
+        gap: 18px;
         background: var(--smp-surface);
         border: 1px solid var(--smp-border);
-        border-radius: 16px;
+        border-radius: 10px;
       }
 
       .composition-header {
@@ -578,8 +590,8 @@ interface UnitConfigFieldErrors {
       /* Base Unit Card */
       .base-unit-card {
         border: 1px solid var(--smp-border);
-        border-radius: 14px;
-        padding: 16px 20px;
+        border-radius: 10px;
+        padding: 14px 16px;
         background: var(--smp-surface-soft);
       }
 
@@ -618,8 +630,8 @@ interface UnitConfigFieldErrors {
       .base-locked-card {
         border: 1px solid #fed7aa;
         background: #fff7ed;
-        border-radius: 14px;
-        padding: 16px 20px;
+        border-radius: 10px;
+        padding: 14px 16px;
         transition: all 0.2s ease;
       }
 
@@ -679,11 +691,11 @@ interface UnitConfigFieldErrors {
 
       .tier-card {
         border: 1px solid var(--smp-border);
-        border-radius: 14px;
-        padding: 16px;
+        border-radius: 10px;
+        padding: 14px;
         background: var(--smp-surface);
         display: grid;
-        gap: 14px;
+        gap: 12px;
         transition: all 0.2s ease;
       }
 
@@ -955,11 +967,11 @@ interface UnitConfigFieldErrors {
       /* ZONE 3: Preview Panel */
       .preview-panel {
         border: 1px solid var(--smp-border);
-        border-radius: 14px;
-        padding: 16px 20px;
+        border-radius: 10px;
+        padding: 14px 16px;
         background: var(--smp-surface-soft);
         display: grid;
-        gap: 16px;
+        gap: 14px;
       }
 
       .preview-header {
@@ -1217,6 +1229,7 @@ export class ProductUnitConfigComponent implements OnChanges {
   @Input() canConfigure = false;
   @Input() autoEdit = false;
   @Output() readonly hierarchySaved = new EventEmitter<ProductUnitHierarchy>();
+  @Output() readonly draftSnapshot = new EventEmitter<UnitHierarchyDraftSnapshot>();
 
   readonly isBaseLocked = computed(() => {
     const p = this._product();
@@ -1502,6 +1515,7 @@ export class ProductUnitConfigComponent implements OnChanges {
     this.validationSummary.set(null);
     this.fieldErrors.set({ rules: {}, prices: {} });
     this.compositionErrors.set({});
+    this.emitDraftSnapshot();
   }
 
   requestReset(): void {
@@ -1601,7 +1615,30 @@ export class ProductUnitConfigComponent implements OnChanges {
         this.error.set(null);
       }
     }
+    this.emitDraftSnapshot(result);
     return result.valid;
+  }
+
+  private emitDraftSnapshot(validationResult?: { valid: boolean; errors: UnitConfigFieldErrors }): void {
+    const result = validationResult ?? this.collectValidationErrors();
+    const errorCount = (result.errors.baseUnit ? 1 : 0)
+      + Object.keys(result.errors.rules).length
+      + Object.keys(result.errors.prices).length;
+    this.draftSnapshot.emit({
+      baseUnit: toBackendUnit(this.form.baseUnit),
+      rules: this.form.rules.map((r) => ({
+        fromUnit: toBackendUnit(r.fromUnit),
+        toUnit: toBackendUnit(r.toUnit),
+        factor: Number(r.factor),
+      })),
+      salePrices: { ...this.form.salePrices },
+      purchasePrices: { ...this.form.purchasePrices },
+      stockAvailability: this.stockAvailability(),
+      valid: result.valid,
+      hasCycle: this.hasCycle(),
+      errorCount,
+      baseLocked: this.isBaseLocked(),
+    });
   }
 
   private collectValidationErrors(): { valid: boolean; errors: UnitConfigFieldErrors } {
@@ -1842,8 +1879,14 @@ export class ProductUnitConfigComponent implements OnChanges {
       .getStockAvailability(this.product.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (availability) => this.stockAvailability.set(availability),
-        error: () => this.stockAvailability.set(null),
+        next: (availability) => {
+          this.stockAvailability.set(availability);
+          this.emitDraftSnapshot();
+        },
+        error: () => {
+          this.stockAvailability.set(null);
+          this.emitDraftSnapshot();
+        },
       });
   }
 

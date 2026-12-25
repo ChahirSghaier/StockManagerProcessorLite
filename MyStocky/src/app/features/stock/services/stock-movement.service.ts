@@ -6,6 +6,9 @@ import { ApiUrlService } from '@core/services/api-url.service';
 import { PagedResponse } from '@core/models/paged-response.model';
 import {
   SpringPage,
+  StockAdjustmentRequest,
+  StockAuditFilter,
+  StockAuditResponse,
   StockEntryRequest,
   StockExitRequest,
   StockInitializeRequest,
@@ -14,8 +17,6 @@ import {
   StockMovementResult,
   springPageToPagedResponse,
 } from '@models/stock.model';
-
-
 
 @Injectable({ providedIn: 'root' })
 export class StockMovementService {
@@ -30,7 +31,11 @@ export class StockMovementService {
       .pipe(map((page) => springPageToPagedResponse(page)));
   }
 
-
+  auditMovements(filter: StockAuditFilter = {}): Observable<StockAuditResponse> {
+    return this.http.get<StockAuditResponse>(this.api.url('/stock/audit/movements'), {
+      params: this.toParams(filter, { page: 0, pageSize: 25 }),
+    });
+  }
 
   entryStock(request: StockEntryRequest): Observable<StockMovementResult> {
     const headers = this.idempotencyHeaders(request.idempotencyKey);
@@ -40,6 +45,11 @@ export class StockMovementService {
   exitStock(request: StockExitRequest): Observable<StockMovementResult> {
     const headers = this.idempotencyHeaders(request.idempotencyKey);
     return this.http.post<StockMovementResult>(this.api.url('/stock/exit'), request, { headers });
+  }
+
+  adjustStock(request: StockAdjustmentRequest): Observable<StockMovementResult> {
+    const headers = this.idempotencyHeaders(request.idempotencyKey);
+    return this.http.post<StockMovementResult>(this.api.url('/stock/adjustment'), request, { headers });
   }
 
   initializeStock(request: StockInitializeRequest): Observable<StockMovementResult> {

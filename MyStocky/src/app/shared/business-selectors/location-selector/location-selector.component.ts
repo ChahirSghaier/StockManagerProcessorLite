@@ -189,7 +189,7 @@ interface FlatNodeEntry {
     .ls-tier-badge[data-depth="0"]{background:#e0f2fe;color:#0369a1}
     .ls-tier-badge[data-depth="1"]{background:#dcfce7;color:#15803d}
     .ls-tier-badge[data-depth="2"]{background:#f3e8ff;color:#7e22ce}
-    .ls-stock-badge{font-size:.68rem;font-weight:700;padding:2px 7px;border-radius:6px;background:#fef3c7;color:#92400e;margin-left:auto;flex-shrink:0;white-space:nowrap}
+    .ls-stock-badge{font-size:.68rem;font-weight:700;padding:2px 7px;border-radius:6px;background:#fef3c7;color:#92400e;margin-inline-start:auto;flex-shrink:0;white-space:nowrap}
     .ls-stock-badge.empty{background:#f1f5f9;color:#64748b}
     .ls-search-results{display:grid;gap:4px}
     .ls-search-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;cursor:pointer;background:var(--smp-bg-subtle, #f8fafc);border:1px solid var(--smp-border);transition:all .12s}

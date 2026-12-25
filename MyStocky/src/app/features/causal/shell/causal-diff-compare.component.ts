@@ -78,7 +78,7 @@ import type { CausalDiffResponse } from '../../../core/kernel/kernel.types';
     .dc-panel-body { display: grid; gap: 2px; padding: var(--smp-space-2); }
     .dc-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 4px 8px; font-size: .75rem; align-items: center; }
     .dc-row.head { font-weight: 600; color: var(--smp-muted); font-size: .7rem; text-transform: uppercase; }
-    .num { font-family: monospace; font-weight: 600; text-align: right; }
+    .num { font-family: monospace; font-weight: 600; text-align: end; }
     .num.positive { color: #16a34a; }
     .num.negative { color: #dc2626; }
     .dc-badge { font-size: .65rem; background: var(--smp-surface-soft); padding: 1px 6px; border-radius: 4px; }

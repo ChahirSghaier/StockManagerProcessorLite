@@ -75,6 +75,26 @@ export interface InvoiceSummary {
   stockImpacting?: boolean;
   hasDocument?: boolean;
   tvaApplicable?: boolean;
+  sessionId?: string | null;
+  agentId?: string | null;
+  agentName?: string | null;
+  origin?: 'SESSION' | 'OUT_OF_SESSION' | string;
+  legacyUnassigned?: boolean;
+}
+
+export interface InvoiceListSummary {
+  totalCount: number;
+  totalTtc: number;
+  totalNet: number;
+  totalPaid: number;
+  remainingAmount: number;
+  pendingPayments: number;
+  stockInvoices: number;
+  activeReturns: number;
+  returnedAmount: number;
+  sessionCount: number;
+  outOfSessionCount: number;
+  legacyUnassignedCount: number;
 }
 
 export interface InvoiceParty {
@@ -230,7 +250,10 @@ export interface InvoiceDetailResponse {
   fournisseur?: string | null;
   dateEmission?: string;
   agentId?: string;
+  agentName?: string;
   sessionId?: string | null;
+  origin?: 'SESSION' | 'OUT_OF_SESSION' | string;
+  legacyUnassigned?: boolean;
   lignes?: InvoiceLine[];
   montantHT?: number;
   tva?: number;

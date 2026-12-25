@@ -20,6 +20,21 @@ export const PRODUCT_ROUTES: Routes = [
     loadComponent: () => import('./pages/product-categories.page').then((m) => m.ProductCategoriesPage),
   },
   {
+    path: 'universal',
+    canActivate: [roleGuard(['ADMIN', 'AGENT'])],
+    loadComponent: () => import('./pages/product-universal-catalog.page').then((m) => m.ProductUniversalCatalogPage),
+  },
+  {
+    path: 'brands',
+    canActivate: [roleGuard(['ADMIN', 'AGENT'])],
+    loadComponent: () => import('./pages/product-brands-attributes.page').then((m) => m.ProductBrandsAttributesPage),
+  },
+  {
+    path: 'composition',
+    canActivate: [roleGuard(['ADMIN', 'AGENT'])],
+    loadComponent: () => import('./pages/product-composition-overview.page').then((m) => m.ProductCompositionOverviewPage),
+  },
+  {
     path: ':productId/pricing',
     canActivate: [roleGuard(['ADMIN'])],
     canDeactivate: [confirmProductDraftDiscard],

@@ -44,11 +44,24 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
     <app-error-state *ngIf="store.error() as msg" [title]="'common.error' | translate" [description]="msg" [retryLabel]="'common.retry' | translate" (retry)="retry()" />
 
     <ng-container *ngIf="!store.loading() && !store.error() && po() as po">
+      <section class="po-pipeline smp-card" aria-label="Progression commande">
+        <div class="pipe-step done"><b>1</b><span>{{ 'workspaces.purchases.step_supplier' | translate }}</span></div>
+        <span class="pipe-sep">→</span>
+        <div class="pipe-step done"><b>2</b><span>{{ 'workspaces.purchases.step_order' | translate }}</span></div>
+        <span class="pipe-sep">→</span>
+        <div class="pipe-step" [class.done]="po.status === 'CLOSED'" [class.active]="po.status === 'APPROVED' || po.status === 'RECEIVING'"><b>3</b><span>{{ 'workspaces.purchases.step_receive' | translate }}</span></div>
+        <span class="pipe-sep">→</span>
+        <div class="pipe-step" [class.done]="(po.receiptHistory?.length ?? 0) > 0"><b>4</b><span>{{ 'workspaces.purchases.step_stock' | translate }}</span></div>
+        <span class="pipe-sep">→</span>
+        <div class="pipe-step" [class.done]="po.status === 'CLOSED'"><b>5</b><span>{{ 'workspaces.purchases.step_history' | translate }}</span></div>
+      </section>
+
       <section class="detail-grid smp-card">
         <div class="info-grid">
           <div class="info-item">
             <span>{{ 'stock.receiving.detail.po_id' | translate }}</span>
             <strong>{{ po.id }}</strong>
+            <small class="inv-ref-tag" *ngIf="po.supplierInvoiceRef">{{ 'workspaces.purchases.supplier_invoice_ref' | translate }} : {{ po.supplierInvoiceRef }}</small>
           </div>
           <div class="info-item">
             <span>{{ 'stock.receiving.detail.status' | translate }}</span>
@@ -108,9 +121,33 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
             <span class="lines-count" *ngIf="po.lines.length">{{ po.lines.length }} {{ 'financial_breakdown.quantity' | translate | lowercase }}</span>
           </div>
           <div class="header-actions" *ngIf="po.lines.length">
-            <button type="button" class="smp-action-secondary sm" (click)="toggleAllDetails()">
+            <button type="button" class="smp-action-secondary smp-action-sm" (click)="toggleAllDetails()">
               {{ (allExpanded() ? 'financial_breakdown.collapse_all' : 'financial_breakdown.expand_all') | translate }}
             </button>
+          </div>
+        </div>
+
+        <div class="reception-summary-strip" *ngIf="po.lines.length">
+          <div class="rec-kpi">
+            <span>{{ 'stock.receiving.detail.col_ordered' | translate }}</span>
+            <strong>{{ receptionTotals().ordered | number:'1.0-3' }}</strong>
+          </div>
+          <div class="rec-kpi success">
+            <span>{{ 'stock.receiving.detail.col_received' | translate }}</span>
+            <strong>{{ receptionTotals().received | number:'1.0-3' }}</strong>
+          </div>
+          <div class="rec-kpi" [class.warning]="receptionTotals().remaining > 0">
+            <span>{{ 'stock.receiving.detail.col_remaining' | translate }}</span>
+            <strong>{{ receptionTotals().remaining | number:'1.0-3' }}</strong>
+          </div>
+          <div class="rec-kpi progress">
+            <div class="rec-kpi-head">
+              <span>{{ 'stock.receiving.detail.progress_label' | translate }}</span>
+              <strong>{{ receptionTotals().percent }}%</strong>
+            </div>
+            <div class="progress-track" role="progressbar" [attr.aria-valuenow]="receptionTotals().percent" aria-valuemin="0" aria-valuemax="100">
+              <span class="progress-fill" [class.complete]="receptionTotals().percent >= 100" [style.width.%]="receptionTotals().percent"></span>
+            </div>
           </div>
         </div>
 
@@ -136,20 +173,32 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
                     <button type="button" class="toggle-btn" (click)="toggleLineDetails(i)" [attr.aria-expanded]="isExpanded(i)" [title]="'stock.receiving.detail.financial_detail' | translate">
                       <span class="chevron" [class.open]="isExpanded(i)">▶</span>
                     </button>
-                    <span class="product-id font-medium" [title]="line.productId">
-                      {{ line.productId.length > 18 ? (line.productId | slice:0:18) + '...' : line.productId }}
+                    <span class="product-id font-medium" [title]="line.productName || line.productId">
+                      <strong>{{ line.productName || line.productId }}</strong>
+                      <small class="prod-sku-meta" *ngIf="line.productSku">{{ line.productSku }}</small>
+                      <small class="prod-conv-meta" *ngIf="(line.factorToBase ?? 1) > 1">
+                        1 {{ line.unit }} = {{ line.factorToBase }} {{ line.baseUnit || 'PIECE' }}
+                      </small>
                     </span>
                   </td>
                   <td><span class="unit-tag">{{ line.unit }}</span></td>
                   <td class="text-right font-bold">{{ line.orderedQuantity }}</td>
-                  <td class="text-right text-success">{{ line.receivedQuantity }}</td>
-                  <td class="text-right text-warning font-medium">{{ line.remainingQuantity }}</td>
+                  <td class="text-right text-success">
+                    <div>{{ line.receivedQuantity }}</div>
+                    <div class="line-progress-wrap">
+                      <span class="line-progress-bar" [class.complete]="lineProgressPercent(line) >= 100" [style.width.%]="lineProgressPercent(line)"></span>
+                    </div>
+                  </td>
+                  <td class="text-right font-medium" [class.text-warning]="line.remainingQuantity > 0" [class.text-success]="line.remainingQuantity <= 0">
+                    {{ line.remainingQuantity }}
+                    <small class="prod-conv-meta" *ngIf="line.remainingQuantity > 0">{{ lineProgressPercent(line) }}%</small>
+                  </td>
                   <td class="text-center">
                     <span class="line-status" [class]="line.status.toLowerCase()">{{ lineStatusLabel(line.status) }}</span>
                   </td>
                   <td class="text-right font-bold text-success">{{ formatMoney(lineTotal(line), po.currency) }}</td>
                   <td class="text-center actions-cell">
-                    <button class="receive-btn" *ngIf="line.receivable && canReceive()" (click)="startReceive(line, i)" [disabled]="store.saving()">
+                    <button type="button" class="smp-action-outline smp-action-sm" *ngIf="line.receivable && canReceive()" (click)="startReceive(line, i)" [disabled]="store.saving()">
                       {{ 'stock.receiving.detail.receive_btn' | translate }}
                     </button>
                   </td>
@@ -221,10 +270,17 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
       <section class="receive-section smp-card" *ngIf="receiveLineIndex() !== null">
         <h4>{{ 'stock.receiving.detail.receive_title' | translate }}</h4>
         <p>{{ 'stock.receiving.detail.receive_desc' | translate : { product: receiveProduct(), remaining: receiveRemaining() } }}</p>
+        <div class="conversion-preview-banner" *ngIf="receiveStockPreview() as prev">
+          <strong>{{ 'workspaces.purchases.stock_impact_label' | translate }} :</strong>
+          <span>+{{ prev }} ({{ po.locationCode }})</span>
+        </div>
         <div class="receive-form">
           <app-smp-field [label]="'stock.receiving.detail.receive_qty' | translate" [required]="true" [error]="receiveValidationMessage()">
             <input type="number" min="0.001" [max]="receiveRemaining()" step="0.001" [(ngModel)]="receiveQuantity" name="receiveQty"
               (keyup.enter)="onReceiveEnter()" />
+          </app-smp-field>
+          <app-smp-field [label]="'workspaces.purchases.supplier_invoice_ref' | translate">
+            <input type="text" [ngModel]="receiveInvoiceRef()" (ngModelChange)="receiveInvoiceRef.set($event)" name="receiveInvoiceRef" placeholder="FA-2026-..." />
           </app-smp-field>
           <div class="receive-actions">
             <button class="smp-action-secondary" (click)="cancelReceive()">{{ 'common.cancel' | translate }}</button>
@@ -232,6 +288,39 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
               {{ 'stock.receiving.detail.confirm_receive_btn' | translate }}
             </button>
           </div>
+        </div>
+      </section>
+
+      <section class="receive-section smp-card" *ngIf="(po.receiptHistory?.length ?? 0) > 0">
+        <h4>{{ 'workspaces.purchases.receipt_history_title' | translate }}</h4>
+        <div class="table-container">
+          <table class="receiving-table">
+            <thead>
+              <tr>
+                <th>{{ 'workspaces.dataExchange.col_date' | translate }}</th>
+                <th>{{ 'stock.receiving.detail.col_product' | translate }}</th>
+                <th class="text-right">{{ 'workspaces.purchases.col_entered' | translate }}</th>
+                <th class="text-right">{{ 'workspaces.purchases.col_stock_added' | translate }}</th>
+                <th>{{ 'workspaces.purchases.supplier_invoice_ref' | translate }}</th>
+                <th>{{ 'stock.receiving.detail.movement_id' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let h of po.receiptHistory">
+                <td>{{ h.receivedAt | date:'short' }}</td>
+                <td><strong>{{ h.productName }}</strong></td>
+                <td class="text-right">{{ h.quantityReceived }} {{ h.unit }}</td>
+                <td class="text-right text-success font-bold">
+                  +{{ h.baseQuantityAdded }} {{ h.baseUnit }}
+                  <small class="prod-conv-meta" *ngIf="h.factorToBase > 1">(×{{ h.factorToBase }})</small>
+                </td>
+                <td>{{ h.supplierInvoiceRef || '—' }}</td>
+                <td>
+                  <a class="mov-link" [routerLink]="['/app/stock/movements', h.productId]">{{ h.movementId }}</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -282,15 +371,28 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
     />
   `,
   styles: [`
+    .po-pipeline { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:12px 16px; margin-bottom:14px; border-radius:var(--smp-radius-md); background:var(--smp-surface); border:1px solid var(--smp-border); }
+    .pipe-step { display:inline-flex; align-items:center; gap:7px; font-size:.82rem; font-weight:750; color:var(--smp-muted); }
+    .pipe-step b { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:999px; background:var(--smp-surface-soft); border:1px solid var(--smp-border); font-size:.72rem; }
+    .pipe-step.done { color:var(--smp-success, #10b981); }
+    .pipe-step.done b { background:color-mix(in srgb, #10b981 14%, transparent); border-color:color-mix(in srgb, #10b981 40%, transparent); color:var(--smp-success, #10b981); }
+    .pipe-step.active { color:var(--smp-primary); }
+    .pipe-step.active b { background:var(--smp-primary); border-color:var(--smp-primary); color:#fff; }
+    .pipe-sep { color:var(--smp-muted); }
+    .inv-ref-tag { font-size:.74rem; color:var(--smp-primary); font-weight:700; }
+    .prod-sku-meta, .prod-conv-meta { display:block; font-size:.72rem; color:var(--smp-muted); font-weight:600; }
+    .conversion-preview-banner { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding:10px 12px; border-radius:10px; border:1px solid color-mix(in srgb, var(--smp-primary) 30%, var(--smp-border)); background:var(--smp-primary-soft); color:var(--smp-text); font-size:.85rem; }
+    .mov-link { color:var(--smp-primary); font-weight:700; text-decoration:none; }
+    .mov-link:hover { text-decoration:underline; }
     .detail-grid { padding:var(--smp-space-5); margin-bottom:16px; }
     .info-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--smp-space-3); }
-    .info-item { display:flex; flex-direction:column; gap:4px; border:1px solid var(--smp-border); background:var(--smp-surface-soft); border-radius:14px; padding:var(--smp-space-3); }
-    .info-item span { font-size:.78rem; color:var(--smp-muted); font-weight:800; text-transform:uppercase; }
+    .info-item { display:flex; flex-direction:column; gap:4px; border:1px solid var(--smp-border); background:var(--smp-surface-soft); border-radius:10px; padding:var(--smp-space-3); }
+    .info-item span { font-size:.76rem; color:var(--smp-muted); font-weight:800; text-transform:uppercase; }
     .info-item strong { font-size:.95rem; }
     .supplier-identity { display:flex; flex-direction:column; gap:2px; }
     .supplier-identity strong { font-size:.95rem; }
     .supplier-identity small { font-size:.78rem; color:var(--smp-muted); }
-    .status-badge { padding:4px 12px; border-radius:999px; font-size:.8rem; font-weight:800; display:inline-block; text-align:center; width:fit-content; }
+    .status-badge { padding:3px 10px; border-radius:6px; font-size:.76rem; font-weight:800; display:inline-block; text-align:center; width:fit-content; }
     .status-badge.draft { background:#F3E5F5; color:#7B1FA2; }
     .status-badge.pending { background:#FFF8E1; color:#F57F17; }
     .status-badge.approved { background:#E8F5E9; color:#2E7D32; }
@@ -299,11 +401,23 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
     .status-badge.cancelled { background:#FFEBEE; color:#C62828; }
     .actions-strip { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
     .lines-section { padding:var(--smp-space-5); margin-bottom:16px; }
-    .lines-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+    .lines-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap; }
     .lines-header h4 { margin:0; font-size:.95rem; font-weight:800; }
     .lines-count { font-size:.8rem; color:var(--smp-muted); font-weight:600; margin-inline-start:8px; }
-    .sm { font-size:.75rem; padding:4px 10px; }
-    .table-container { overflow-x:auto; margin-bottom:20px; border-radius:12px; border:1px solid var(--smp-border); }
+    .reception-summary-strip { display:grid; grid-template-columns:repeat(3,minmax(100px,1fr)) minmax(180px,1.5fr); gap:10px; margin-bottom:14px; }
+    .rec-kpi { display:grid; gap:4px; padding:10px 12px; border:1px solid var(--smp-border); border-radius:8px; background:var(--smp-surface-soft); }
+    .rec-kpi span { font-size:.72rem; font-weight:800; text-transform:uppercase; color:var(--smp-muted); letter-spacing:.03em; }
+    .rec-kpi strong { font-size:1.05rem; font-weight:900; color:var(--smp-text); font-variant-numeric:tabular-nums; }
+    .rec-kpi.success strong { color:var(--smp-success, #10b981); }
+    .rec-kpi.warning strong { color:var(--smp-warning, #f59e0b); }
+    .rec-kpi-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+    .progress-track { width:100%; height:7px; border-radius:999px; background:var(--smp-border); overflow:hidden; }
+    .progress-fill { display:block; height:100%; border-radius:999px; background:var(--smp-primary); transition:width 220ms ease; }
+    .progress-fill.complete { background:var(--smp-success, #10b981); }
+    .line-progress-wrap { width:64px; height:4px; border-radius:999px; background:var(--smp-border); overflow:hidden; margin-inline-start:auto; margin-top:4px; }
+    .line-progress-bar { display:block; height:100%; border-radius:999px; background:var(--smp-primary); }
+    .line-progress-bar.complete { background:var(--smp-success, #10b981); }
+    .table-container { overflow-x:auto; margin-bottom:20px; border-radius:10px; border:1px solid var(--smp-border); }
     .receiving-table { width:100%; border-collapse:collapse; font-size:.84rem; }
     .receiving-table th { background:var(--smp-surface-soft); color:var(--smp-muted); font-weight:800; padding:10px 12px; border-bottom:1px solid var(--smp-border); font-size:.74rem; text-transform:uppercase; letter-spacing:0.03em; }
     .receiving-table td { padding:10px 12px; border-bottom:1px solid var(--smp-border); color:var(--smp-text); }
@@ -313,7 +427,7 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
     .toggle-btn { background:transparent; border:none; cursor:pointer; padding:2px; display:inline-flex; align-items:center; justify-content:center; }
     .chevron { font-size:.7rem; color:var(--smp-muted); transition:transform .2s ease; display:inline-block; }
     .chevron.open { transform:rotate(90deg); color:var(--smp-primary); }
-    .financial-sub-row td { background:var(--smp-surface-soft); padding:8px 16px 12px 36px; border-bottom:1px solid var(--smp-border); }
+    .financial-sub-row td { background:var(--smp-surface-soft); padding-block:8px 12px; padding-inline:36px 16px; border-bottom:1px solid var(--smp-border); }
     .line-fin-breakdown { display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:.78rem; }
     .fin-pill { display:flex; align-items:center; gap:5px; background:var(--smp-surface); border:1px solid var(--smp-border); border-radius:8px; padding:4px 8px; }
     .fin-pill.discount .fin-val { color:var(--smp-danger); }
@@ -322,7 +436,7 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
     .fin-lbl { color:var(--smp-muted); font-weight:600; font-size:.72rem; }
     .fin-val { color:var(--smp-text); }
     .fin-sep { color:var(--smp-muted); font-size:.75rem; font-weight:600; }
-    .text-right { text-align:right; }
+    .text-right { text-align:end; }
     .text-center { text-align:center; }
     .font-bold { font-weight:700; }
     .font-medium { font-weight:600; }
@@ -334,12 +448,10 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
     .summary-wrapper { display:flex; justify-content:flex-end; margin-top:16px; }
     .summary-spacer { flex:1; }
     .summary-box { width:360px; max-width:100%; }
-    .line-status { padding:3px 8px; border-radius:999px; font-size:.7rem; font-weight:800; text-align:center; display:inline-block; }
+    .line-status { padding:2px 8px; border-radius:6px; font-size:.72rem; font-weight:800; text-align:center; display:inline-block; }
     .line-status.pending { background:#FFF8E1; color:#F57F17; }
     .line-status.partial { background:#E3F2FD; color:#1565C0; }
     .line-status.complete { background:#E8F5E9; color:#2E7D32; }
-    .receive-btn { padding:4px 12px; border:1px solid var(--smp-primary); border-radius:999px; background:transparent; color:var(--smp-primary); font-weight:800; font-size:.72rem; cursor:pointer; }
-    .receive-btn:hover { background:var(--smp-primary); color:#fff; }
     .receive-section { padding:var(--smp-space-5); margin-bottom:16px; }
     .receive-section h4 { margin:0 0 6px; font-size:.9rem; font-weight:800; }
     .receive-section p { margin:0 0 12px; font-size:.85rem; color:var(--smp-muted); }
@@ -350,7 +462,7 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
     .receive-result.failed { background:#FFEBEE; color:#C62828; }
     .refresh-error { display:flex; flex-direction:column; align-items:flex-start; gap:8px; margin-top:12px; padding:12px; border:1px solid var(--smp-warning-border, #FDE68A); border-radius:12px; background:var(--smp-warning-soft, #FFFBEB); color:var(--smp-text, #78350F); }
     .refresh-error p, .refresh-error small { margin:0; }
-    @media(max-width:900px) { .info-grid { grid-template-columns:1fr; } .summary-box { width:100%; } }
+    @media(max-width:900px) { .info-grid, .reception-summary-strip { grid-template-columns:1fr; } .summary-box { width:100%; } }
   `],
 })
 export class ReceivingDetailPage implements OnInit {
@@ -364,6 +476,7 @@ export class ReceivingDetailPage implements OnInit {
   readonly confirmAction = signal<'submit' | 'approve' | 'cancel' | null>(null);
   readonly receiveLineIndex = signal<number | null>(null);
   readonly receiveQuantity = signal<number>(1);
+  readonly receiveInvoiceRef = signal<string>('');
   readonly receiveProduct = signal<string>('');
   readonly receiveRemaining = signal<number>(0);
   readonly receiveResult = signal<{ success: boolean; movementId?: string; error?: string } | null>(null);
@@ -416,6 +529,21 @@ export class ReceivingDetailPage implements OnInit {
   canCancel(): boolean { const s = this.po()?.status; return s !== 'CLOSED' && s !== 'CANCELLED' && !!s; }
   canReceive(): boolean { const s = this.po()?.status; return s === 'APPROVED' || s === 'RECEIVING'; }
 
+  readonly receptionTotals = computed(() => {
+    const lines = this.po()?.lines ?? [];
+    const ordered = lines.reduce((s, l) => s + Number(l.orderedQuantity || 0), 0);
+    const received = lines.reduce((s, l) => s + Number(l.receivedQuantity || 0), 0);
+    const remaining = Math.max(0, Math.round((ordered - received) * 1000) / 1000);
+    const percent = ordered > 0 ? Math.min(100, Math.round((received / ordered) * 100)) : 0;
+    return { ordered, received, remaining, percent };
+  });
+
+  lineProgressPercent(line: PurchaseOrderLineResponse): number {
+    const ordered = Number(line.orderedQuantity || 0);
+    if (ordered <= 0) return 0;
+    return Math.min(100, Math.round((Number(line.receivedQuantity || 0) / ordered) * 100));
+  }
+
   isExpanded(index: number): boolean {
     return this.expandedLines().has(index);
   }
@@ -447,10 +575,24 @@ export class ReceivingDetailPage implements OnInit {
 
   startReceive(line: PurchaseOrderLineResponse, index: number): void {
     this.receiveLineIndex.set(index);
-    this.receiveProduct.set(line.productId);
+    this.receiveProduct.set(line.productName || line.productId);
     this.receiveRemaining.set(line.remainingQuantity);
     this.receiveQuantity.set(line.remainingQuantity);
+    this.receiveInvoiceRef.set(this.po()?.supplierInvoiceRef ?? '');
     this.receiveResult.set(null);
+  }
+
+  receiveStockPreview(): string | null {
+    const idx = this.receiveLineIndex();
+    const line = idx != null ? this.po()?.lines[idx] : null;
+    const qty = Number(this.receiveQuantity() || 0);
+    if (!line || !Number.isFinite(qty) || qty <= 0) return null;
+    const factor = Number(line.factorToBase ?? 1);
+    const added = Math.round(qty * factor * 1e6) / 1e6;
+    const base = line.baseUnit || 'PIECE';
+    return factor > 1
+      ? `${qty} ${line.unit} × ${factor} = ${added} ${base}`
+      : `${added} ${base}`;
   }
 
   cancelReceive(preserveResult = false): void {
@@ -486,7 +628,13 @@ export class ReceivingDetailPage implements OnInit {
     const poId = this.po()?.id;
     const qty = Number(this.receiveQuantity() || 0);
     if (idx === null || !poId || qty <= 0 || qty > this.receiveRemaining()) return;
-    this.store.receiveLine(poId, { lineIndex: idx, quantity: qty }).subscribe(success => {
+    const idempotencyKey = `${poId}-${idx}-${qty}-${Date.now()}`;
+    this.store.receiveLine(poId, {
+      lineIndex: idx,
+      quantity: qty,
+      supplierInvoiceRef: this.receiveInvoiceRef().trim() || undefined,
+      idempotencyKey,
+    }).subscribe(success => {
       if (success) {
         this.receiveResult.set({ success: true });
         this.cancelReceive(true);

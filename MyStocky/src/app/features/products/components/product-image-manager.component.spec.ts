@@ -24,7 +24,7 @@ describe('ProductImageManagerComponent gallery', () => {
     listResponse = [];
     imageService = jasmine.createSpyObj<ProductImageService>(
       'ProductImageService',
-      ['list', 'thumbnailById$', 'originalImage$', 'delete', 'upload'],
+      ['list', 'thumbnailById$', 'originalImage$', 'delete', 'upload', 'setPrimary', 'reorder', 'replace'],
       { defaultAsset: 'assets/product/produit.svg' },
     );
     imageService.list.and.callFake(() => of([...listResponse]));
@@ -32,6 +32,9 @@ describe('ProductImageManagerComponent gallery', () => {
     imageService.originalImage$.and.callFake((_productId, imageId) => of(new Blob([imageId], { type: 'image/jpeg' })));
     imageService.delete.and.returnValue(of(void 0));
     imageService.upload.and.returnValue(of([]));
+    imageService.setPrimary.and.returnValue(of([]));
+    imageService.reorder.and.returnValue(of([]));
+    imageService.replace.and.returnValue(of(image('image-1')));
 
     const changes = new Subject<unknown>();
     const translate = {

@@ -1,0 +1,227 @@
+{
+  "capturedAt": "2026-12-24T22:40:27.139Z",
+  "source": "http://127.0.0.1:3000 (live IN_MEMORY state)",
+  "users": {
+    "content": [
+      {
+        "id": "user-admin-1",
+        "username": "admin",
+        "fullName": "Administrateur",
+        "email": "admin@smplite.local",
+        "role": "ADMIN",
+        "active": true,
+        "preferredLanguage": "fr",
+        "gender": "MALE",
+        "createdAt": "2026-11-24T22:40:13.520Z"
+      },
+      {
+        "id": "user-agent-1",
+        "username": "agent",
+        "fullName": "Agent Caisse",
+        "email": "agent@smplite.local",
+        "role": "AGENT",
+        "active": true,
+        "preferredLanguage": "fr",
+        "gender": "FEMALE",
+        "createdAt": "2026-12-09T22:40:13.520Z"
+      }
+    ],
+    "page": 0,
+    "pageSize": 20,
+    "number": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1,
+    "hasNext": false,
+    "hasPrevious": false,
+    "first": true,
+    "last": true,
+    "empty": false
+  },
+  "dailySessionsAdmin": {
+    "content": [
+      {
+        "id": "sess-101",
+        "agentId": "user-agent-1",
+        "agentName": "Agent Caisse",
+        "status": "CLOSED",
+        "openedAt": "2026-12-22T06:40:13.521Z",
+        "closedAt": "2026-12-22T15:40:13.521Z",
+        "salesInvoiceCount": 6,
+        "paymentCount": 6,
+        "totalRevenue": 412.5,
+        "declaredCash": 412.5,
+        "closeNote": "Cloture conforme"
+      },
+      {
+        "id": "sess-102",
+        "agentId": "user-agent-1",
+        "agentName": "Agent Caisse",
+        "status": "CLOSED",
+        "openedAt": "2026-12-24T06:40:13.521Z",
+        "closedAt": "2026-12-24T14:40:13.521Z",
+        "salesInvoiceCount": 4,
+        "paymentCount": 4,
+        "totalRevenue": 226.1,
+        "declaredCash": 226.1,
+        "closeNote": "Ras"
+      },
+      {
+        "id": "sess-103",
+        "agentId": "user-admin-1",
+        "agentName": "Administrateur",
+        "status": "CLOSED",
+        "openedAt": "2026-12-23T07:40:13.521Z",
+        "closedAt": "2026-12-23T16:40:13.521Z",
+        "salesInvoiceCount": 3,
+        "paymentCount": 3,
+        "totalRevenue": 198.4,
+        "declaredCash": 198.4,
+        "closeNote": "Session administration"
+      }
+    ],
+    "page": 0,
+    "pageSize": 200,
+    "number": 0,
+    "size": 200,
+    "totalElements": 3,
+    "totalPages": 1,
+    "hasNext": false,
+    "hasPrevious": false,
+    "first": true,
+    "last": true,
+    "empty": false
+  },
+  "currentAgentSession": null,
+  "presenceSummary": {
+    "totalAgents": 1,
+    "activeAgents": 0,
+    "sessionsOpen": 0
+  },
+  "invoices": {
+    "content": [
+      {
+        "id": "inv-1",
+        "numeroFacture": "FAC-2026-0001",
+        "type": "VENTE",
+        "nature": "FACTURE",
+        "statut": "PAYEE",
+        "dateEmission": "2026-12-23T22:40:13.521Z",
+        "dateCreation": "2026-12-23T22:40:13.521Z",
+        "clientId": "cust-2",
+        "clientNom": "Epicerie El Medina",
+        "montantHT": 190,
+        "montantTVA": 36.1,
+        "montantTTC": 226.1,
+        "montantPaye": 226.1,
+        "montantRestant": 0,
+        "lignes": [
+          {
+            "produitId": "prod-1",
+            "nom": "Huile d olive 1L",
+            "sku": "ALI-001",
+            "quantite": 10,
+            "unite": "PIECE",
+            "prixUnitaireHT": 19,
+            "tauxTva": 19,
+            "totalTTC": 226.1
+          }
+        ],
+        "historiqueRetours": []
+      },
+      {
+        "id": "inv-2",
+        "numeroFacture": "FAC-2026-0002",
+        "type": "VENTE",
+        "nature": "FACTURE",
+        "statut": "EN_ATTENTE",
+        "dateEmission": "2026-12-24T17:40:13.521Z",
+        "dateCreation": "2026-12-24T17:40:13.521Z",
+        "clientId": "cust-3",
+        "clientNom": "Superette Atlas",
+        "montantHT": 68,
+        "montantTVA": 12.92,
+        "montantTTC": 80.92,
+        "montantPaye": 30,
+        "montantRestant": 50.92,
+        "lignes": [
+          {
+            "produitId": "prod-4",
+            "nom": "Jus d orange 1L",
+            "sku": "BOI-002",
+            "quantite": 20,
+            "unite": "PIECE",
+            "prixUnitaireHT": 3.4,
+            "tauxTva": 19,
+            "totalTTC": 80.92
+          }
+        ],
+        "historiqueRetours": []
+      }
+    ],
+    "page": 0,
+    "pageSize": 200,
+    "number": 0,
+    "size": 200,
+    "totalElements": 2,
+    "totalPages": 1,
+    "hasNext": false,
+    "hasPrevious": false,
+    "first": true,
+    "last": true,
+    "empty": false
+  },
+  "audits": {
+    "content": [
+      {
+        "id": "aud-1",
+        "action": "SYSTEM_STARTED",
+        "entityType": "SYSTEM",
+        "entityId": "server",
+        "user": "System",
+        "details": "Apercu web demarre avec donnees de demonstration en memoire",
+        "timestamp": "2026-12-24T22:40:13.519Z"
+      }
+    ],
+    "page": 0,
+    "pageSize": 200,
+    "number": 0,
+    "size": 200,
+    "totalElements": 1,
+    "totalPages": 1,
+    "hasNext": false,
+    "hasPrevious": false,
+    "first": true,
+    "last": true,
+    "empty": false
+  },
+  "workspaceSummary": {
+    "stats": {
+      "monthlyRevenue": 307.02,
+      "salesInvoicesCount": 2,
+      "auditEvents": 1
+    },
+    "enterprise": {
+      "customersCount": 3,
+      "suppliersCount": 2,
+      "pendingInvoices": 1,
+      "totalInvoices": 2
+    },
+    "stock": {
+      "productsCount": 9,
+      "categoriesCount": 7,
+      "locationsCount": 3,
+      "alertsCount": 1
+    },
+    "sessions": {
+      "totalSessions": 3,
+      "openSessions": 0,
+      "agentsCount": 1
+    },
+    "dataExchange": {
+      "backupsCount": 1,
+      "operationsCount": 1,
+      "lastBackupAt": "2026-12-23T22:40:13.521Z"
+    }
+  }
+}

@@ -13,13 +13,14 @@ import { SmpFieldComponent } from '../../../shared/ui/smp-field.component';
 import { PriceDisplayComponent } from '../../../shared/ui/price-display.component';
 import { AppFormActionsComponent } from '../../../shared/ui/app-form-actions.component';
 import { AppValidationSummaryComponent } from '../../../shared/ui/app-validation-summary.component';
+import { ConfirmModalComponent } from '../../../shared/ui/confirm-modal.component';
 import { CanonicalFormError } from '../../../shared/forms/form-error.mapper';
 
 @Component({
   selector: 'app-product-pricing-config',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, TranslatePipe, SmpFieldComponent, PriceDisplayComponent, AppFormActionsComponent, AppValidationSummaryComponent],
+  imports: [CommonModule, FormsModule, TranslatePipe, SmpFieldComponent, PriceDisplayComponent, AppFormActionsComponent, AppValidationSummaryComponent, ConfirmModalComponent],
   template: `
     <section class="smp-card block">
       <div class="head">
@@ -164,6 +165,17 @@ import { CanonicalFormError } from '../../../shared/forms/form-error.mapper';
         </app-form-actions>
       </form>
     </section>
+
+    <app-confirm-modal
+      [isOpen]="discardConfirmOpen()"
+      tone="warning"
+      [title]="'products.pricing_config.edit_close' | translate"
+      [message]="'products.pricing_config.discard_changes_confirm' | translate"
+      [confirmLabel]="'common.confirm' | translate"
+      [cancelLabel]="'common.cancel' | translate"
+      (confirm)="confirmDiscard()"
+      (cancel)="discardConfirmOpen.set(false)"
+    />
   `,
   styles: [`
     .block { min-height:100%; padding:var(--smp-space-5); display:grid; gap:var(--smp-space-4); }
@@ -245,6 +257,7 @@ export class ProductPricingConfigComponent implements OnChanges {
 
   readonly editing = signal(false);
   readonly saving = signal(false);
+  readonly discardConfirmOpen = signal(false);
   readonly error = signal<string | null>(null);
   readonly touchedFields = signal(new Set<string>());
   readonly backendError = signal<CanonicalFormError | null>(null);
@@ -434,9 +447,16 @@ export class ProductPricingConfigComponent implements OnChanges {
 
   closeEditor(): void {
     if (this.saving()) return;
-    if (this.hasUnsavedChanges() && !window.confirm(this.translate.instant('products.pricing_config.discard_changes_confirm'))) {
+    if (this.hasUnsavedChanges()) {
+      this.discardConfirmOpen.set(true);
       return;
     }
+    this.resetForm();
+    this.editing.set(false);
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmOpen.set(false);
     this.resetForm();
     this.editing.set(false);
   }

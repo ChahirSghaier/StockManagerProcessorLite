@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthSessionService } from '../../../../core/services/auth-session.service';
 import { StockBalanceStore } from '../../stores/stock-balance.store';
 import { PageHeaderComponent } from '../../../../shared/ui/page-header.component';
@@ -26,7 +26,13 @@ import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
       [title]="'stock.dashboard.title' | translate"
       [description]="(isAdmin() ? 'stock.dashboard.desc_admin' : 'stock.dashboard.desc_agent') | translate"
     >
-      <button smpButton variant="secondary" type="button" [loading]="store.loading()" [disabled]="store.loading()" (click)="store.refresh()">
+      <a class="smp-action-outline smp-action-sm" routerLink="/app/stock/audit">
+        {{ 'stock_audit.title' | translate }}
+      </a>
+      <a *ngIf="isAdmin()" class="smp-action-warning smp-action-sm" routerLink="/app/stock/adjustment">
+        {{ 'stock_adjustment.title' | translate }}
+      </a>
+      <button smpButton variant="secondary" size="sm" type="button" [loading]="store.loading()" [disabled]="store.loading()" (click)="store.refresh()">
         {{ 'stock.dashboard.refresh' | translate }}
       </button>
     </app-page-header>
@@ -68,7 +74,7 @@ import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
             [value]="s.totalQuantity"
             [hint]="'stock.dashboard.summary_visible' | translate"
             tone="success"
-            link="/app/causal/timeline"
+            link="/app/stock/audit"
           />
           <app-kpi-card
             [label]="'stock.dashboard.kpi_locations' | translate"
@@ -77,7 +83,81 @@ import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
             tone="violet"
             link="/app/stock/organization"
           />
+          <app-kpi-card
+            [label]="'stock.dashboard.kpi_low_stock' | translate"
+            [value]="s.lowStockCount ?? 0"
+            [hint]="'stock.dashboard.kpi_low_stock_hint' | translate"
+            tone="warning"
+            link="/app/products"
+          />
+          <app-kpi-card
+            [label]="'stock.dashboard.kpi_out_of_stock' | translate"
+            [value]="s.outOfStockCount ?? 0"
+            [hint]="'stock.dashboard.kpi_out_of_stock_hint' | translate"
+            tone="danger"
+            link="/app/products"
+          />
+          <app-kpi-card
+            *ngIf="s.totalValuationPurchase != null"
+            [label]="'stock.dashboard.kpi_valuation' | translate"
+            [value]="formatCurrency(s.totalValuationPurchase, s.currency)"
+            [hint]="'stock.dashboard.kpi_valuation_hint' | translate"
+            tone="primary"
+            link="/app/stock/audit"
+          />
         </div>
+
+        <section class="recent-section" *ngIf="s.recentMovements?.length">
+          <div class="section-heading">
+            <div>
+              <span class="section-kicker">{{ 'stock_audit.eyebrow' | translate }}</span>
+              <h2>{{ 'stock.dashboard.recent_movements_title' | translate }}</h2>
+            </div>
+            <a class="section-link" routerLink="/app/stock/audit">
+              {{ 'stock.dashboard.view_all_audit' | translate }} <span aria-hidden="true">›</span>
+            </a>
+          </div>
+          <div class="recent-table-wrap smp-card">
+            <table class="recent-table">
+              <thead>
+                <tr>
+                  <th>{{ 'stock_audit.col_date' | translate }}</th>
+                  <th>{{ 'stock_audit.col_type' | translate }}</th>
+                  <th>{{ 'stock_audit.col_product' | translate }}</th>
+                  <th>{{ 'stock_audit.col_delta' | translate }}</th>
+                  <th>{{ 'stock_audit.col_balances' | translate }}</th>
+                  <th>{{ 'stock_audit.col_user' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of s.recentMovements; track m.id) {
+                  <tr>
+                    <td class="cell-nowrap">{{ m.createdAt ? (m.createdAt | date:'short') : '—' }}</td>
+                    <td>
+                      <span class="mov-badge" [attr.data-type]="movementTone(m.type)">{{ movementTypeLabel(m.type) }}</span>
+                    </td>
+                    <td>
+                      <strong>{{ m.productName }}</strong>
+                      <small class="cell-sku" *ngIf="m.sku"> · {{ m.sku }}</small>
+                    </td>
+                    <td class="cell-nowrap">
+                      <strong>{{ m.quantite }} {{ m.unite || '' }}</strong>
+                    </td>
+                    <td class="cell-nowrap">
+                      <ng-container *ngIf="!m.isHistoricalPartial; else partialTag">
+                        {{ m.previousBalance }} → <strong>{{ m.newBalance }}</strong>
+                      </ng-container>
+                      <ng-template #partialTag>
+                        <span class="partial-tag">{{ 'stock_audit.partial_badge' | translate }}</span>
+                      </ng-template>
+                    </td>
+                    <td class="cell-nowrap">{{ m.performedBy || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
       </ng-container>
 
       <section class="locations-section" [attr.aria-labelledby]="'stock-location-summary-title'">
@@ -117,10 +197,6 @@ import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
       <section class="actions-section" [attr.aria-labelledby]="'stock-quick-actions-title'">
         <h2 id="stock-quick-actions-title">{{ 'stock.dashboard.actions_aria' | translate }}</h2>
         <div class="action-grid" *ngIf="isAdmin(); else agentActions">
-          <a class="quick-action" data-stock-action="catalog" routerLink="/app/products">
-            <strong>{{ 'stock.dashboard.action_products_label' | translate }}</strong>
-            <span>{{ 'stock.dashboard.action_products_desc' | translate }}</span>
-          </a>
           <a class="quick-action tone-entry" data-stock-action="entry" routerLink="/app/stock/entry">
             <strong>{{ 'stock.dashboard.action_in_label' | translate }}</strong>
             <span>{{ 'stock.dashboard.action_in_desc' | translate }}</span>
@@ -128,6 +204,14 @@ import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
           <a class="quick-action tone-exit" data-stock-action="exit" routerLink="/app/stock/exit">
             <strong>{{ 'stock.dashboard.action_out_label' | translate }}</strong>
             <span>{{ 'stock.dashboard.action_out_desc' | translate }}</span>
+          </a>
+          <a class="quick-action tone-adjustment" data-stock-action="adjustment" routerLink="/app/stock/adjustment">
+            <strong>{{ 'stock.dashboard.action_adjustment_label' | translate }}</strong>
+            <span>{{ 'stock.dashboard.action_adjustment_desc' | translate }}</span>
+          </a>
+          <a class="quick-action tone-movements" data-stock-action="audit" routerLink="/app/stock/audit">
+            <strong>{{ 'stock.dashboard.action_audit_label' | translate }}</strong>
+            <span>{{ 'stock.dashboard.action_audit_desc' | translate }}</span>
           </a>
           <a class="quick-action tone-transfer" data-stock-action="transfer" routerLink="/app/stock/transfers">
             <strong>{{ 'stock.dashboard.action_transfer_label' | translate }}</strong>
@@ -141,6 +225,10 @@ import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
             <strong>{{ 'nav.stock_locations_config' | translate }}</strong>
             <span>{{ 'stock.dashboard.action_locations_desc' | translate }}</span>
           </a>
+          <a class="quick-action" data-stock-action="catalog" routerLink="/app/products">
+            <strong>{{ 'stock.dashboard.action_products_label' | translate }}</strong>
+            <span>{{ 'stock.dashboard.action_products_desc' | translate }}</span>
+          </a>
         </div>
         <ng-template #agentActions>
           <div class="action-grid">
@@ -152,13 +240,13 @@ import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
               <strong>{{ 'nav.stock_inventory_sessions' | translate }}</strong>
               <span>{{ 'stock.dashboard.action_agent_inventory_desc' | translate }}</span>
             </a>
+            <a class="quick-action tone-movements" data-stock-action="audit" routerLink="/app/stock/audit">
+              <strong>{{ 'stock.dashboard.action_audit_label' | translate }}</strong>
+              <span>{{ 'stock.dashboard.action_audit_desc' | translate }}</span>
+            </a>
             <a class="quick-action tone-locations" data-stock-action="locations" routerLink="/app/stock/organization">
               <strong>{{ 'nav.stock_organization' | translate }}</strong>
               <span>{{ 'stock.dashboard.action_agent_locations_desc' | translate }}</span>
-            </a>
-            <a class="quick-action tone-movements" data-stock-action="movements" routerLink="/app/causal/timeline">
-              <strong>{{ 'nav.stock_movements' | translate }}</strong>
-              <span>{{ 'nav.stockMovements_desc' | translate }}</span>
             </a>
             <a class="quick-action" data-stock-action="catalog" routerLink="/app/products">
               <strong>{{ 'stock.dashboard.action_products_label' | translate }}</strong>
@@ -170,7 +258,21 @@ import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
     </ng-container>
   `,
   styles: [`
-    .kpi-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap:var(--smp-space-3); margin-bottom:var(--smp-space-5) }
+    .kpi-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap:var(--smp-space-3); margin-bottom:var(--smp-space-5) }
+    .recent-section { margin-bottom: var(--smp-space-5); }
+    .recent-table-wrap { overflow-x: auto; padding: 8px 12px; }
+    .recent-table { width: 100%; border-collapse: collapse; font-size: var(--smp-text-sm); }
+    .recent-table th { text-align: start; padding: 8px; font-size: var(--smp-text-xs); font-weight: 800; color: var(--smp-muted); text-transform: uppercase; border-bottom: 1px solid var(--smp-border); white-space: nowrap; }
+    .recent-table td { padding: 8px; border-bottom: 1px solid var(--smp-border-soft); vertical-align: middle; }
+    .recent-table tbody tr:last-child td { border-bottom: none; }
+    .cell-nowrap { white-space: nowrap; }
+    .cell-sku { color: var(--smp-muted); font-size: var(--smp-text-xs); }
+    .mov-badge { display: inline-flex; padding: 2px 7px; border-radius: 5px; font-size: var(--smp-text-xs); font-weight: 800; background: var(--smp-surface-soft); border: 1px solid var(--smp-border); color: var(--smp-text-secondary); }
+    .mov-badge[data-type="in"] { background: var(--smp-success-soft); color: var(--smp-success-deep); border-color: color-mix(in srgb, var(--smp-success) 30%, var(--smp-border)); }
+    .mov-badge[data-type="out"] { background: var(--smp-danger-soft); color: var(--smp-danger); border-color: color-mix(in srgb, var(--smp-danger) 30%, var(--smp-border)); }
+    .mov-badge[data-type="adj"] { background: var(--smp-warning-soft); color: var(--smp-warning-deep); border-color: color-mix(in srgb, var(--smp-warning) 35%, var(--smp-border)); }
+    .mov-badge[data-type="transfer"] { background: var(--smp-violet-soft); color: var(--smp-violet); border-color: color-mix(in srgb, var(--smp-violet) 30%, var(--smp-border)); }
+    .partial-tag { display: inline-flex; padding: 2px 6px; border-radius: 5px; font-size: var(--smp-text-xs); font-weight: 700; background: var(--smp-muted-soft); color: var(--smp-text-secondary); border: 1px dashed var(--smp-border-strong); }
     .locations-section { padding-block:var(--smp-space-4); border-block:1px solid var(--smp-border-soft); }
     .section-heading { display:flex; justify-content:space-between; align-items:center; gap:var(--smp-space-3); margin-bottom:var(--smp-space-3); }
     .section-kicker { color:var(--smp-muted); font-size:var(--smp-text-xs); font-weight:800; text-transform:uppercase; }
@@ -194,10 +296,11 @@ import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
     .quick-action:hover { border-color:var(--smp-primary); background:var(--smp-surface-soft); box-shadow:var(--smp-shadow-soft) }
     .tone-entry { border-inline-start-color:var(--smp-success) }
     .tone-exit { border-inline-start-color:var(--smp-danger) }
-    .tone-transfer { border-inline-start-color:var(--smp-warning) }
+    .tone-adjustment { border-inline-start-color:var(--smp-warning) }
+    .tone-transfer { border-inline-start-color:var(--smp-violet) }
     .tone-inventory { border-inline-start-color:var(--smp-primary) }
     .tone-locations { border-inline-start-color:var(--smp-violet) }
-    .tone-movements { border-inline-start-color:var(--smp-warning) }
+    .tone-movements { border-inline-start-color:var(--smp-primary) }
     @media(max-width:640px) {
       .section-heading { align-items:flex-start; }
       .section-link { white-space:normal; text-align:end; }
@@ -208,9 +311,31 @@ import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
 export class DashboardPage implements OnInit {
   readonly store = inject(StockBalanceStore);
   private readonly session = inject(AuthSessionService);
+  private readonly translate = inject(TranslateService);
   readonly isAdmin = computed(() => this.session.role() === 'ADMIN');
 
   ngOnInit(): void {
     this.store.load();
+  }
+
+  formatCurrency(value: number, currency?: string): string {
+    const num = Number(value || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+    return `${num} ${currency || 'TND'}`;
+  }
+
+  movementTone(type?: string): string {
+    const t = String(type || '').toUpperCase();
+    if (['IN', 'ENTREE', 'INITIALIZATION'].includes(t)) return 'in';
+    if (['OUT', 'SORTIE'].includes(t)) return 'out';
+    if (t === 'ADJUSTMENT') return 'adj';
+    if (['TRANSFER', 'TRANSFERT'].includes(t)) return 'transfer';
+    return 'default';
+  }
+
+  movementTypeLabel(type?: string): string {
+    const t = String(type || '').toUpperCase();
+    const key = `stock_audit.type_${t.toLowerCase()}`;
+    const label = this.translate.instant(key);
+    return label !== key ? label : (type || '—');
   }
 }

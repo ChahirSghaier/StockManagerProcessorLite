@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, of } from 'rxjs';
 import { AuthSessionService } from '../../core/services/auth-session.service';
+import { UserContextService } from '../../core/services/user-context.service';
 import { LocalConfigService } from '../../core/services/local-config.service';
 import { CompanyService } from '../../core/services/company.service';
 import { SetupRepository } from '../../core/repositories/setup.repository';
@@ -74,9 +75,9 @@ const DISMISSED_KEY = 'smp.dashboard.welcome.dismissed.v1';
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>{{ 'dashboard.welcome.action_add_product' | translate }}</span>
           </a>
-          <a *ngIf="isAgent()" class="next-action success" routerLink="/app/invoices/sale">
+          <a *ngIf="isAgent()" class="next-action success" [routerLink]="agentSaleRoute()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-            <span>{{ 'dashboard.welcome.action_first_sale' | translate }}</span>
+            <span>{{ (agentNeedsSession() ? 'workspaces.shell.open_session_cta' : 'dashboard.welcome.action_first_sale') | translate }}</span>
           </a>
         </div>
       </div>
@@ -140,6 +141,7 @@ export class DashboardWelcomeComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly setupRepo = inject(SetupRepository);
   private readonly session = inject(AuthSessionService);
+  private readonly userContext = inject(UserContextService);
   private readonly config = inject(LocalConfigService);
   private readonly dashboardStore = inject(DashboardStore);
 
@@ -151,6 +153,12 @@ export class DashboardWelcomeComponent implements OnInit {
 
   readonly isAgent = computed(() => this.session.role() === 'AGENT');
   readonly isAdmin = computed(() => (this.session.role() ?? 'ADMIN') === 'ADMIN');
+  readonly agentNeedsSession = computed(
+    () => this.isAgent() && this.userContext.context().cash.status !== 'OUVERTE',
+  );
+  readonly agentSaleRoute = computed(() =>
+    this.agentNeedsSession() ? '/app/pos-management/daily-session' : '/app/invoices/sale',
+  );
 
   readonly stockLocationCount = computed(() => this.dashboardStore.stockLocations().length);
 
