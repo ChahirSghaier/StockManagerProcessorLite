@@ -46,6 +46,12 @@ interface BackendProductSummary {
   codeBarres?: string;
   images?: string[];
   attributs?: Record<string, unknown>;
+  brandId?: string;
+  brandName?: string;
+  references?: Array<{ id?: string; type?: string; code?: string; brandOrSource?: string; isPrimary?: boolean; notes?: string }>;
+  fournisseurs?: Array<{ name?: string; code?: string; leadTimeDays?: number; lastPurchasePrice?: number }>;
+  compatibilities?: Array<{ id?: string; label?: string; target?: string; notes?: string }>;
+  sectors?: string[];
   conditioningSummary?: string[];
   unitHierarchy?: BackendUnitHierarchy;
   stock?: Record<string, BackendStockInfo>;
@@ -187,6 +193,9 @@ export class ProductRepository {
     const params = QueryParamsBuilder.from(query, {
       categoryId: query.categoryId,
       statut,
+      brand: query.brand,
+      sortBy: query.sortBy ?? query.sort,
+      sortOrder: query.sortOrder ?? query.direction,
     });
     return this.http
       .get<BackendProductPage<BackendProductSummary>>(this.api.url('/produits'), { params })
@@ -453,7 +462,25 @@ export class ProductRepository {
       active: product.actif,
       description: product.description,
       barcode: product.codeBarres,
+      brandId: product.brandId,
+      brandName: product.brandName ?? (typeof product.attributs?.['brand'] === 'string' ? product.attributs['brand'] : undefined),
       attributs: product.attributs,
+      references: (product.references ?? []).filter((r) => Boolean(r?.code)).map((r) => ({
+        id: r.id,
+        type: r.type ?? 'INTERNAL',
+        code: r.code ?? '',
+        brandOrSource: r.brandOrSource,
+        isPrimary: r.isPrimary,
+        notes: r.notes,
+      })),
+      fournisseurs: (product.fournisseurs ?? []).filter((f) => Boolean(f?.name)).map((f) => ({
+        name: f.name ?? '',
+        code: f.code,
+        leadTimeDays: f.leadTimeDays,
+        lastPurchasePrice: f.lastPurchasePrice,
+      })),
+      compatibilities: product.compatibilities ?? [],
+      sectors: product.sectors ?? [],
       imageIds: product.images ?? [],
       imageUrl: this.asDirectImageUrl(product.images?.[0]),
       stockByUnit: this.mapStockByUnit(product.stock),

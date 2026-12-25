@@ -32,6 +32,8 @@ export class ReceivingService {
     const params = QueryParamsBuilder.from(query ?? { page: 0, pageSize: 20 }, {
       status: query?.status,
       supplierId: query?.supplierId,
+      fromDate: query?.fromDate,
+      toDate: query?.toDate,
     });
     return this.http.get<PagedResponse<PurchaseOrderResponse>>(this.api.url(this.poBase()), { params });
   }

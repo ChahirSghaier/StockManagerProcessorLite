@@ -18,6 +18,7 @@ import { MoneyDecimal } from '../../../../core/utils/money-decimal';
       [locked]="locked"
       [active]="active"
       [suggestions]="suggestions"
+      [sku]="sku"
       (changed)="changed.emit()"
       (unitChanged)="unitChanged.emit()"
       (designationChanged)="designationChanged.emit()"
@@ -29,7 +30,9 @@ import { MoneyDecimal } from '../../../../core/utils/money-decimal';
       (priceEnter)="priceEnter.emit()"
       (priceSubmit)="priceSubmit.emit()"
       (remove)="remove.emit()"
+      (duplicate)="duplicate.emit()"
       (focused)="focused.emit($event)"
+      (fieldFocused)="fieldFocused.emit($event)"
     />
   `,
 })
@@ -40,6 +43,7 @@ export class InvoiceLineRowComponent {
   @Input() locked = false;
   @Input() active = false;
   @Input() suggestions: ProductSummary[] = [];
+  @Input() sku?: string;
 
   @Output() changed = new EventEmitter<void>();
   @Output() unitChanged = new EventEmitter<void>();
@@ -52,7 +56,9 @@ export class InvoiceLineRowComponent {
   @Output() priceEnter = new EventEmitter<void>();
   @Output() priceSubmit = new EventEmitter<void>();
   @Output() remove = new EventEmitter<void>();
+  @Output() duplicate = new EventEmitter<void>();
   @Output() focused = new EventEmitter<string>();
+  @Output() fieldFocused = new EventEmitter<{ clientLineId: string; field: 'quantity' | 'price' }>();
 
   @ViewChild(InvoiceBusinessItemComponent) private readonly item?: InvoiceBusinessItemComponent;
 

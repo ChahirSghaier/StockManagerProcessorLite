@@ -12,7 +12,12 @@ interface BackendCategory {
   nom?: string;
   description?: string;
   icon?: string;
+  couleur?: string;
+  parentId?: string | null;
+  actif?: boolean;
+  nombreEnfants?: number;
   nombreProduits?: number;
+  nombreProduitsTotal?: number;
   valeurStockTotal?: number | string;
   valeurCommercialeTotal?: number | string;
   dateCreation?: string;
@@ -85,12 +90,18 @@ export class CategoryRepository {
   }
 
   private mapCategory(category: BackendCategory): ProductCategory {
+    const productsCount = this.toNumber(category.nombreProduits);
     return {
       id: category.id ?? '',
       name: category.nom ?? this.translate.instant('categories.unnamedCategory'),
       description: category.description,
       icon: category.icon,
-      productsCount: this.toNumber(category.nombreProduits),
+      color: category.couleur,
+      parentId: category.parentId ?? null,
+      active: category.actif !== false,
+      childCount: category.nombreEnfants != null ? this.toNumber(category.nombreEnfants) : undefined,
+      productsCount,
+      totalProductsCount: category.nombreProduitsTotal != null ? this.toNumber(category.nombreProduitsTotal) : productsCount,
       stockValue: this.toNumber(category.valeurStockTotal),
       commercialValue: this.toNumber(category.valeurCommercialeTotal),
       createdAt: category.dateCreation,

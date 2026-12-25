@@ -84,28 +84,33 @@ import { invoiceRoute, normalizedMovementType, unitLabel, toUiUnit } from '../..
         (inventory)="onInventory()"
         (history)="onHistory()"
       />
-      <app-product-unit-section [product]="current" />
 
-      <app-product-image-manager
-        class="image-panel"
-        [product]="current"
-        [canEdit]="isAdmin()"
-        (imagesChanged)="refreshProductImages(current, $event)"
-      />
+      <!-- STICKY SECTION TAB STRIP -->
+      <nav class="detail-tabs" role="tablist" [attr.aria-label]="'products.detail.tabs_label' | translate">
+        <button type="button" role="tab" [attr.aria-selected]="activeSection() === 'overview'" [class.active]="activeSection() === 'overview'" (click)="activeSection.set('overview')">{{ 'products.detail.tab_overview' | translate }}</button>
+        <button type="button" role="tab" [attr.aria-selected]="activeSection() === 'images'" [class.active]="activeSection() === 'images'" (click)="activeSection.set('images')">{{ 'products.detail.tab_images' | translate }}</button>
+        <button type="button" role="tab" [attr.aria-selected]="activeSection() === 'references'" [class.active]="activeSection() === 'references'" (click)="activeSection.set('references')">{{ 'products.detail.tab_references' | translate }}</button>
+        <button type="button" role="tab" [attr.aria-selected]="activeSection() === 'attributes'" [class.active]="activeSection() === 'attributes'" (click)="activeSection.set('attributes')">{{ 'products.detail.tab_attributes' | translate }}</button>
+        <button type="button" role="tab" [attr.aria-selected]="activeSection() === 'units'" [class.active]="activeSection() === 'units'" (click)="activeSection.set('units')">{{ 'products.detail.tab_units' | translate }}</button>
+        <button type="button" role="tab" [attr.aria-selected]="activeSection() === 'pricing'" [class.active]="activeSection() === 'pricing'" (click)="activeSection.set('pricing')">{{ 'products.detail.tab_pricing' | translate }}</button>
+        <button type="button" role="tab" [attr.aria-selected]="activeSection() === 'suppliers'" [class.active]="activeSection() === 'suppliers'" (click)="activeSection.set('suppliers')">{{ 'products.detail.tab_suppliers' | translate }}</button>
+        <button type="button" role="tab" [attr.aria-selected]="activeSection() === 'history'" [class.active]="activeSection() === 'history'" (click)="activeSection.set('history')">{{ 'products.detail.tab_history' | translate }}</button>
+      </nav>
 
-      <section class="detail-card">
+      <!-- OVERVIEW -->
+      <section class="detail-card" *ngIf="activeSection() === 'overview'">
         <h3>{{ 'products.detail.identity_label' | translate }}</h3>
         <div class="detail-grid">
-          <div><strong>{{ 'products.detail.sku' | translate }}</strong><span>{{ current.sku ?? current.reference ?? '-' }}</span></div>
-          <div><strong>{{ 'products.detail.barcode' | translate }}</strong><span>{{ current.barcode ?? current.codeBarres ?? '-' }}</span></div>
+          <div><strong>{{ 'products.detail.sku' | translate }}</strong><span class="mono-val">{{ current.sku ?? current.reference ?? '-' }}</span></div>
+          <div><strong>{{ 'products.detail.barcode' | translate }}</strong><span class="mono-val">{{ current.barcode ?? current.codeBarres ?? '-' }}</span></div>
           <div><strong>{{ 'products.detail.brand_label' | translate }}</strong><span>{{ productBrand(current) || '-' }}</span></div>
-          <div><strong>{{ 'products.detail.category' | translate }}</strong><span>{{ resolvedCategory(current) }}</span></div>
-          <div><strong>{{ 'products.detail.description' | translate }}</strong><span>{{ current.description ?? '-' }}</span></div>
+          <div><strong>{{ 'products.detail.category' | translate }}</strong><span><a *ngIf="current.categoryId; else plainCat" class="inline-link" [routerLink]="['/app/products']" [queryParams]="{ categoryId: current.categoryId }">{{ resolvedCategory(current) }}</a><ng-template #plainCat>{{ resolvedCategory(current) }}</ng-template></span></div>
+          <div class="span-2"><strong>{{ 'products.detail.description' | translate }}</strong><span>{{ current.description ?? '-' }}</span></div>
         </div>
 
-        <h3>{{ 'products.detail.pricing_label' | translate }}</h3>
+        <h3 class="section-spacer">{{ 'products.detail.pricing_label' | translate }}</h3>
         <div class="detail-grid">
-          <div>
+          <div *ngIf="isAdmin()">
             <strong>{{ 'products.detail.purchase_price' | translate }}</strong>
             <app-price-display [value]="current.purchasePriceAmount" [currency]="current.pricing?.currency ?? null" [taxBasis]="current.purchasePriceAmount?.basis ?? 'LEGACY_UNKNOWN'" [showTaxBasis]="true" />
             <small *ngIf="current.purchasePriceDisplayStatus === 'LEGACY_BASIS_UNKNOWN'">{{ 'products.detail.purchase_price_legacy_unavailable' | translate }}</small>
@@ -113,16 +118,130 @@ import { invoiceRoute, normalizedMovementType, unitLabel, toUiUnit } from '../..
           </div>
           <div><strong>{{ 'products.detail.sale_price' | translate }}</strong><app-price-display [value]="current.salePriceAmount" [currency]="current.pricing?.currency ?? null" [taxBasis]="'TTC'" [showTaxBasis]="true" /></div>
           <div><strong>{{ 'products.detail.vat' | translate }}</strong><span>{{ vatLabel(current) }}</span></div>
+          <div><strong>{{ 'products.detail.stock_summary' | translate }}</strong><span>{{ stockLabel(current) }} {{ unitLabel(bestStockUnit) }}</span></div>
         </div>
       </section>
 
-      <section class="detail-card traceability-section">
-        <h3>{{ 'products.detail.movements_label' | translate }}</h3>
-        <a
-          class="smp-action-secondary btn-xs timeline-link"
-          [routerLink]="['/app/causal/timeline']"
-          [queryParams]="{ productId: detailStore.product()?.id }"
-        >{{ 'causal.timeline.title' | translate }}</a>
+      <!-- IMAGES -->
+      <app-product-image-manager
+        *ngIf="activeSection() === 'images'"
+        class="image-panel"
+        [product]="current"
+        [canEdit]="isAdmin()"
+        (imagesChanged)="refreshProductImages(current, $event)"
+      />
+
+      <!-- IDENTIFICATION & REFERENCES -->
+      <section class="detail-card" *ngIf="activeSection() === 'references'">
+        <h3>{{ 'products.detail.tab_references' | translate }}</h3>
+        <div class="detail-grid">
+          <div><strong>{{ 'products.detail.sku' | translate }}</strong><span class="mono-val">{{ current.sku ?? current.reference ?? '-' }}</span></div>
+          <div><strong>{{ 'products.detail.barcode' | translate }}</strong><span class="mono-val">{{ current.barcode ?? current.codeBarres ?? '-' }}</span></div>
+          <div><strong>{{ 'products.shell.ref_manufacturer' | translate }}</strong><span class="mono-val">{{ attrString(current, 'manufacturerRef') || '-' }}</span></div>
+          <div><strong>{{ 'products.shell.ref_oem' | translate }}</strong><span class="mono-val">{{ attrString(current, 'oemRef') || '-' }}</span></div>
+          <div><strong>{{ 'products.shell.ref_supplier' | translate }}</strong><span class="mono-val">{{ attrString(current, 'supplierRef') || '-' }}</span></div>
+        </div>
+        <div class="structured-list" *ngIf="current.references?.length; else noDetailRefs">
+          <div class="structured-row" *ngFor="let ref of current.references; trackBy: trackByIndex">
+            <span class="type-pill">{{ ref.type }}</span>
+            <strong class="mono-val">{{ ref.code }}</strong>
+            <span class="muted-text">{{ ref.brandOrSource || '—' }}</span>
+            <span class="primary-pill" *ngIf="ref.isPrimary">{{ 'products.shell.ref_primary' | translate }}</span>
+          </div>
+        </div>
+        <ng-template #noDetailRefs>
+          <p class="empty-inline">{{ 'products.shell.no_references' | translate }}</p>
+        </ng-template>
+      </section>
+
+      <!-- TECHNICAL ATTRIBUTES -->
+      <section class="detail-card" *ngIf="activeSection() === 'attributes'">
+        <h3>{{ 'products.detail.tab_attributes' | translate }}</h3>
+        <div class="detail-grid" *ngIf="attributeEntries(current).length; else noDetailAttrs">
+          <div *ngFor="let item of attributeEntries(current); trackBy: trackByIndex">
+            <strong>{{ item.key }}</strong>
+            <span>{{ item.value }}</span>
+          </div>
+        </div>
+        <ng-template #noDetailAttrs>
+          <p class="empty-inline">{{ 'products.shell.no_attributes' | translate }}</p>
+        </ng-template>
+        <div class="chip-strip" *ngIf="current.sectors?.length">
+          <strong class="strip-label">{{ 'products.shell.sectors_label' | translate }}</strong>
+          <span class="type-pill" *ngFor="let sector of current.sectors; trackBy: trackByIndex">{{ sector }}</span>
+        </div>
+      </section>
+
+      <!-- UNITS & STOCK -->
+      <ng-container *ngIf="activeSection() === 'units'">
+        <app-product-unit-section [product]="current" />
+        <section class="detail-card" *ngIf="stockByUnitKeys(current).length">
+          <h3>{{ 'products.shell.stock_by_location' | translate }}</h3>
+          <div class="loc-group" *ngFor="let uKey of stockByUnitKeys(current); trackBy: trackByIndex">
+            <h4 class="loc-heading">{{ unitLabel(uKey) }}</h4>
+            <div class="structured-list">
+              <div class="structured-row" *ngFor="let loc of current.stockByUnit?.[uKey]?.locations ?? []; trackBy: trackByIndex">
+                <div>
+                  <strong>{{ loc.label }}</strong>
+                  <small class="mono-val muted-text"> · {{ loc.code }}</small>
+                </div>
+                <strong class="qty-pill">{{ loc.quantity }}</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+      </ng-container>
+
+      <!-- PRICING -->
+      <section class="detail-card" *ngIf="activeSection() === 'pricing'">
+        <div class="card-head-row">
+          <h3>{{ 'products.detail.pricing_label' | translate }}</h3>
+          <a class="smp-action-secondary btn-xs" *ngIf="isAdmin()" [routerLink]="['/app/products', current.id, 'pricing']">{{ 'products.detail.pricing_btn' | translate }}</a>
+        </div>
+        <div class="detail-grid">
+          <div *ngIf="isAdmin()">
+            <strong>{{ 'products.detail.purchase_price' | translate }}</strong>
+            <app-price-display [value]="current.purchasePriceAmount" [currency]="current.pricing?.currency ?? null" [taxBasis]="current.purchasePriceAmount?.basis ?? 'LEGACY_UNKNOWN'" [showTaxBasis]="true" />
+            <small *ngIf="current.purchasePriceDisplayStatus === 'LEGACY_BASIS_UNKNOWN'">{{ 'products.detail.purchase_price_legacy_unavailable' | translate }}</small>
+            <small *ngIf="current.purchasePriceDisplayStatus === 'TAX_CONFIGURATION_UNAVAILABLE'">{{ 'products.detail.purchase_price_tax_unavailable' | translate }}</small>
+          </div>
+          <div><strong>{{ 'products.detail.sale_price' | translate }}</strong><app-price-display [value]="current.salePriceAmount" [currency]="current.pricing?.currency ?? null" [taxBasis]="'TTC'" [showTaxBasis]="true" /></div>
+          <div><strong>{{ 'products.detail.vat' | translate }}</strong><span>{{ vatLabel(current) }}</span></div>
+          <div *ngIf="isAdmin()"><strong>{{ 'products.shell.pricing_margin' | translate }}</strong><span>{{ current.pricing?.marginRate ?? 0 | number:'1.0-1' }}%</span></div>
+          <div><strong>{{ 'products.shell.pricing_currency' | translate }}</strong><span>{{ current.pricing?.currency || '—' }}</span></div>
+        </div>
+      </section>
+
+      <!-- SUPPLIERS -->
+      <section class="detail-card" *ngIf="activeSection() === 'suppliers'">
+        <h3>{{ 'products.detail.tab_suppliers' | translate }}</h3>
+        <div class="structured-list" *ngIf="current.fournisseurs?.length; else noDetailSuppliers">
+          <div class="structured-row" *ngFor="let sup of current.fournisseurs; trackBy: trackByIndex">
+            <div>
+              <strong>{{ sup.name }}</strong>
+              <small class="mono-val muted-text" *ngIf="sup.code"> · {{ sup.code }}</small>
+            </div>
+            <div class="sup-right">
+              <span class="muted-text" *ngIf="sup.leadTimeDays != null">{{ sup.leadTimeDays }} j</span>
+              <strong *ngIf="isAdmin() && sup.lastPurchasePrice != null">{{ sup.lastPurchasePrice | number:'1.2-3' }} {{ current.pricing?.currency || 'TND' }}</strong>
+            </div>
+          </div>
+        </div>
+        <ng-template #noDetailSuppliers>
+          <p class="empty-inline">{{ 'products.shell.no_suppliers' | translate }}</p>
+        </ng-template>
+      </section>
+
+      <!-- HISTORY -->
+      <section class="detail-card traceability-section" *ngIf="activeSection() === 'history'">
+        <div class="card-head-row">
+          <h3>{{ 'products.detail.movements_label' | translate }}</h3>
+          <a
+            class="smp-action-secondary btn-xs timeline-link"
+            [routerLink]="['/app/causal/timeline']"
+            [queryParams]="{ productId: detailStore.product()?.id }"
+          >{{ 'causal.timeline.title' | translate }}</a>
+        </div>
         <div class="trace-grid">
           <div class="trace-stat"><strong>{{ 'products.detail.incoming' | translate }}</strong><span>{{ traceDisplay(traceability().inQty) }}</span></div>
           <div class="trace-stat"><strong>{{ 'products.detail.outgoing' | translate }}</strong><span>{{ traceDisplay(traceability().outQty) }}</span></div>
@@ -155,15 +274,48 @@ import { invoiceRoute, normalizedMovementType, unitLabel, toUiUnit } from '../..
     </ng-container>
   `,
   styles: [`
-    .detail-card { background:var(--smp-surface); border:1px solid var(--smp-border-soft); border-radius:12px; padding:var(--smp-space-4) var(--smp-space-5); margin-bottom:24px }
+    .detail-tabs {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; gap: 6px; overflow-x: auto;
+      padding: 8px 10px; margin: 14px 0;
+      background: var(--smp-surface); border: 1px solid var(--smp-border); border-radius: 10px;
+      box-shadow: var(--smp-shadow-soft);
+    }
+    .detail-tabs button {
+      flex: 0 0 auto; padding: 6px 12px; border-radius: 7px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--smp-muted); font-size: 0.78rem; font-weight: 750; cursor: pointer; white-space: nowrap;
+    }
+    .detail-tabs button:hover { background: var(--smp-surface-soft); color: var(--smp-text); }
+    .detail-tabs button.active { background: var(--smp-primary-soft); color: var(--smp-primary); border-color: var(--smp-primary-soft); }
+    .detail-card { background:var(--smp-surface); border:1px solid var(--smp-border-soft); border-radius:12px; padding:var(--smp-space-4) var(--smp-space-5); margin-bottom:20px }
     .detail-card h3 { font-size:var(--smp-text-md); font-weight:800; margin:0 0 var(--smp-space-3) 0; color:var(--smp-primary) }
+    .card-head-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:var(--smp-space-3); }
+    .card-head-row h3 { margin:0; }
+    .section-spacer { margin-top:20px !important; }
     .detail-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:var(--smp-space-3) }
     .detail-grid div { display:flex; flex-direction:column; gap:2px }
+    .detail-grid .span-2 { grid-column: 1 / -1; }
     .detail-grid strong { font-size:var(--smp-text-xs); color:var(--smp-muted); text-transform:uppercase; letter-spacing:.5px }
     .detail-grid span, .detail-grid app-price-display { font-size:var(--smp-text-md); font-weight:600 }
+    .inline-link { color:var(--smp-primary); text-decoration:none; }
+    .inline-link:hover { text-decoration:underline; }
+    .mono-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .structured-list { display:grid; gap:8px; margin-top:12px; }
+    .structured-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--smp-border); border-radius:9px; background:var(--smp-surface-soft); }
+    .type-pill { padding:2px 8px; border-radius:6px; background:var(--smp-primary-soft); color:var(--smp-primary); font-size:0.7rem; font-weight:800; text-transform:uppercase; }
+    .primary-pill { padding:2px 8px; border-radius:999px; background:var(--smp-success-soft); color:var(--smp-success); font-size:0.68rem; font-weight:800; }
+    .qty-pill { padding:2px 10px; border-radius:999px; background:var(--smp-surface); border:1px solid var(--smp-border); font-size:0.84rem; font-variant-numeric:tabular-nums; }
+    .muted-text { color:var(--smp-muted); font-size:0.78rem; }
+    .sup-right { display:flex; align-items:center; gap:12px; font-variant-numeric:tabular-nums; }
+    .chip-strip { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:14px; }
+    .strip-label { font-size:var(--smp-text-xs); color:var(--smp-muted); text-transform:uppercase; }
+    .loc-group { margin-top:12px; }
+    .loc-heading { margin:0 0 6px; font-size:0.82rem; font-weight:800; color:var(--smp-text); }
+    .empty-inline { margin:12px 0 0; color:var(--smp-muted); font-size:0.82rem; padding:14px; border:1px dashed var(--smp-border); border-radius:9px; text-align:center; }
     .image-panel { display:block; margin-bottom:24px }
     .traceability-section { margin-bottom:24px }
-    .timeline-link { margin-bottom:16px }
+    .timeline-link { margin-bottom:0 }
     .trace-grid { display:flex; gap:24px; margin-bottom:16px }
     .trace-stat { display:flex; flex-direction:column; gap:2px }
     .trace-stat strong { font-size:var(--smp-text-xs); color:var(--smp-muted); text-transform:uppercase }
@@ -208,6 +360,7 @@ export class ProductDetailPage implements OnInit {
 
   readonly isAdmin = computed(() => (this.session.role() ?? 'ADMIN') === 'ADMIN');
   readonly isAgent = computed(() => this.session.role() === 'AGENT');
+  readonly activeSection = signal<'overview' | 'images' | 'references' | 'attributes' | 'units' | 'pricing' | 'suppliers' | 'history'>('overview');
   readonly isFullscreenImage = signal(false);
   readonly archiving = signal(false);
   readonly archiveConfirmOpen = signal(false);
@@ -460,8 +613,27 @@ export class ProductDetailPage implements OnInit {
   }
 
   productBrand(product: ProductSummary): string {
+    if (product.brandName?.trim()) return product.brandName.trim();
     const value = product.attributs?.['brand'] ?? product.attributs?.['marque'];
     return typeof value === 'string' ? value.trim() : '';
+  }
+
+  attrString(product: ProductSummary, key: string): string {
+    const val = product.attributs?.[key];
+    return val == null ? '' : String(val).trim();
+  }
+
+  attributeEntries(product: ProductSummary): Array<{ key: string; value: string }> {
+    if (!product.attributs) return [];
+    const ignored = new Set(['brand', 'marque', 'manufacturerRef', 'oemRef', 'supplierRef']);
+    return Object.entries(product.attributs)
+      .filter(([key, val]) => !ignored.has(key) && val != null && String(val).trim() !== '')
+      .map(([key, val]) => ({ key, value: String(val) }));
+  }
+
+  stockByUnitKeys(product: ProductSummary): string[] {
+    if (!product.stockByUnit) return [];
+    return Object.keys(product.stockByUnit).filter((k) => (product.stockByUnit![k]?.locations?.length ?? 0) > 0);
   }
 
   refreshProductImages(product: ProductSummary, images: ProductImageMeta[]): void {

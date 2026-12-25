@@ -3,372 +3,579 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, debounceTime, distinctUntilChanged, finalize, from, map, mergeMap, of, Subject, switchMap, toArray } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { catchError, debounceTime, distinctUntilChanged, finalize, from, map, mergeMap, of, Subject, switchMap, toArray } from 'rxjs';
+import { PagedResponse } from '../../../core/models/paged-response.model';
+import { AuthSessionService } from '../../../core/services/auth-session.service';
+import { CurrencyService } from '../../../core/services/currency.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { UserContextService } from '../../../core/services/user-context.service';
+import { ProductSelectorComponent } from '../../../shared/business-selectors/product-selector/product-selector.component';
+import { ConfirmModalComponent } from '../../../shared/ui/confirm-modal.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/ui/error-state.component';
-import { KpiCardComponent } from '../../../shared/ui/kpi-card.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { SkeletonListComponent } from '../../../shared/ui/skeleton-list.component';
-import { AuthSessionService } from '../../../core/services/auth-session.service';
-import { UserContextService } from '../../../core/services/user-context.service';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 import { CategoryRepository } from '../data/category.repository';
-import { CategoryIntentFactory } from '../services/category-intent.factory';
 import { ProductPage, ProductRepository } from '../data/product.repository';
 import { CategoryUpsertRequest, ProductCategory } from '../models/category.model';
 import { ProductSummary } from '../models/product.model';
-import { ProductSelectorComponent } from '../../../shared/business-selectors/product-selector/product-selector.component';
-import { BusinessSearchToolbarComponent } from '../../../shared/business-search/business-search-toolbar.component';
-import { ProductImageService } from '../services/product-image.service';
-import { CurrencyService } from '../../../core/services/currency.service';
-import { ConfirmModalComponent } from '../../../shared/ui/confirm-modal.component';
-import { ToastService } from '../../../core/services/toast.service';
 import { CATEGORY_ICON_CATALOG } from '../presentation/category-icon-catalog';
+import { CategoryIntentFactory } from '../services/category-intent.factory';
+import { ProductImageService } from '../services/product-image.service';
+
+interface CategoryTreeNode {
+  category: ProductCategory;
+  depth: number;
+  hasChildren: boolean;
+  childCount: number;
+  directCount: number;
+  totalCount: number;
+  expanded: boolean;
+  isEmpty: boolean;
+}
+
+type TreeFilterMode = 'all' | 'empty' | 'roots';
 
 @Component({
   selector: 'app-product-categories-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, PageHeaderComponent, KpiCardComponent, EmptyStateComponent, ErrorStateComponent, SkeletonListComponent, ProductSelectorComponent, BusinessSearchToolbarComponent, ConfirmModalComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    TranslatePipe,
+    PageHeaderComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    SkeletonListComponent,
+    ProductSelectorComponent,
+    ConfirmModalComponent,
+    SmpButtonComponent,
+  ],
   template: `
     <app-page-header
       [eyebrow]="'products.categories.eyebrow' | translate"
       [title]="'products.categories.title' | translate"
       [description]="'products.categories.description' | translate"
     >
-      <a class="smp-action-secondary" routerLink="/app/products">{{ 'products.categories.backToProducts' | translate }}</a>
-      <button class="smp-action-primary" type="button" *ngIf="isAdmin()" (click)="openCreateModal()">{{ 'products.categories.newCategory' | translate }}</button>
+      <a smpButton variant="secondary" size="sm" routerLink="/app/products">
+        {{ 'products.categories.backToProducts' | translate }}
+      </a>
+      <button
+        *ngIf="isAdmin()"
+        smpButton
+        variant="primary"
+        size="sm"
+        type="button"
+        (click)="openCreateModal()"
+      >
+        + {{ 'products.categories.newCategory' | translate }}
+      </button>
     </app-page-header>
 
-    <div class="smp-card" *ngIf="error()">
-      <app-error-state [title]="'error.default_title' | translate" [description]="error() ?? ''" [retryLabel]="'error.retry_btn' | translate" (retry)="loadCategories()" />
+    <!-- CONCEPT SEPARATION NOTICE -->
+    <section class="concept-banner" role="note">
+      <div class="concept-icon" aria-hidden="true">i</div>
+      <div class="concept-copy">
+        <strong>{{ 'products.categories.concept_title' | translate }}</strong>
+        <span>{{ 'products.categories.concept_desc' | translate }}</span>
+      </div>
+      <a smpButton variant="secondary" size="sm" routerLink="/app/entreprise/configuration">
+        {{ 'products.categories.concept_link' | translate }}
+      </a>
+    </section>
+
+    <div class="smp-card error-wrap" *ngIf="error()">
+      <app-error-state
+        [title]="'error.default_title' | translate"
+        [description]="error() ?? ''"
+        [retryLabel]="'error.retry_btn' | translate"
+        (retry)="loadCategories()"
+      />
     </div>
 
-    <section class="kpi-row">
-      <app-kpi-card
-        [label]="'products.categories.kpiCategoriesLabel' | translate"
-        [value]="String(categoriesPage()?.totalElements || 0)"
-        [hint]="'products.categories.kpiCategoriesHint' | translate"
-        [trend]="'products.categories.trendCategories' | translate"
-        tone="primary"
-      />
-      <app-kpi-card
-        [label]="'products.categories.kpiTotalProductsLabel' | translate"
-        [value]="String(totalProductsCount())"
-        [hint]="'products.categories.kpiTotalProductsHint' | translate"
-        [trend]="'products.categories.trendProducts' | translate"
-        tone="success"
-      />
+    <!-- COMPACT KPI STRIP -->
+    <section class="kpi-strip">
+      <article class="kpi-tile tone-primary">
+        <span class="kpi-label">{{ 'products.categories.kpiCategoriesLabel' | translate }}</span>
+        <strong class="kpi-value tabular">{{ allCategoriesCount() }}</strong>
+        <small class="kpi-sub">{{ 'products.categories.kpiCategoriesHint' | translate }}</small>
+      </article>
+      <article class="kpi-tile">
+        <span class="kpi-label">{{ 'products.categories.kpiHierarchyLabel' | translate }}</span>
+        <strong class="kpi-value tabular">{{ rootCategoriesCount() }} / {{ subCategoriesCount() }}</strong>
+        <small class="kpi-sub">{{ 'products.categories.kpiHierarchyHint' | translate }}</small>
+      </article>
+      <article class="kpi-tile tone-success">
+        <span class="kpi-label">{{ 'products.categories.kpiTotalProductsLabel' | translate }}</span>
+        <strong class="kpi-value tabular">{{ totalProductsCount() }}</strong>
+        <small class="kpi-sub">{{ 'products.categories.kpiTotalProductsHint' | translate }}</small>
+      </article>
+      <article class="kpi-tile" [class.tone-warning]="emptyCategoriesCount() > 0">
+        <span class="kpi-label">{{ 'products.categories.kpiEmptyLabel' | translate }}</span>
+        <strong class="kpi-value tabular">{{ emptyCategoriesCount() }}</strong>
+        <small class="kpi-sub">{{ 'products.categories.kpiEmptyHint' | translate }}</small>
+      </article>
     </section>
 
-    <section class="role-workflow smp-card smp-grid-auto-1fr-auto">
-      <img [src]="userContext.rolePersona().icon" class="workflow-icon" alt="" />
-      <div>
-        <strong>{{ workflowTitle() }}</strong>
-        <span>{{ workflowDescription() }}</span>
-      </div>
-      <a class="smp-action-secondary" *ngIf="isAgent()" routerLink="/app/invoices/sale">{{ 'products.categories.open_sale_btn' | translate }}</a>
-      <a class="smp-action-secondary" *ngIf="isAdmin()" routerLink="/app/products">{{ 'products.categories.backToProducts' | translate }}</a>
-    </section>
-
-    <section class="categories-list-section">
-      <app-business-search-toolbar
-        [searchTerm]="query"
-        [totalElements]="categoriesPage()?.totalElements ?? 0"
-        [totalPages]="categoriesPage()?.totalPages ?? 0"
-        [page]="categoryPageIndex()"
-        [pageSize]="12"
-        [placeholder]="'products.categories.searchPlaceholder' | translate"
-        (searchChange)="onSearch($event)"
-        (pageChange)="changePage($event)"
-      />
-
-      <app-skeleton-list *ngIf="loadingCategories()" [rows]="6" />
-
-      <div class="categories-grid" *ngIf="!loadingCategories() && (categoriesPage()?.content?.length || 0) > 0">
-        <div
-          *ngFor="let category of categoriesPage()?.content; trackBy: trackById"
-          class="category-card"
-          [class.active]="selectedCategory()?.id === category.id"
-          (click)="selectCategory(category)"
-        >
-          <div class="category-header">
-            <div class="category-icon">
-              <img [src]="categoryIcons.asset(category.icon)" alt="" aria-hidden="true" />
-            </div>
-            <div class="category-info">
-              <strong>{{ category.name }}</strong>
-              <span>{{ category.description || ('products.categories.noDescription' | translate) }}</span>
-            </div>
-            <div class="category-count">
-              <span>{{ category.productsCount }}</span>
-              <small>{{ 'products.categories.products' | translate }}</small>
-            </div>
-          </div>
-          <div class="category-actions" (click)="$event.stopPropagation()">
-            <button class="icon-button" type="button" *ngIf="isAdmin()" (click)="editCategory(category)" [title]="'products.categories.edit' | translate" [attr.aria-label]="'products.categories.edit' | translate">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-              </svg>
-            </button>
-            <button class="icon-button danger" type="button" *ngIf="isAdmin()" (click)="deleteCategory(category)" [title]="'products.categories.delete' | translate" [attr.aria-label]="'products.categories.delete' | translate">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-              </svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <app-empty-state
-        *ngIf="!loadingCategories() && (categoriesPage()?.content?.length || 0) === 0"
-        icon="CAT"
-        [title]="'products.categories.emptyTitle' | translate"
-        [description]="'products.categories.emptyDescription' | translate"
-      />
-    </section>
-
-    <!-- CATEGORY DETAIL DRAWER -->
-    <div class="category-drawer" [class.open]="selectedCategory() !== null" role="region" aria-label="Category details">
-      <div class="drawer-backdrop" (click)="closeDrawer()"></div>
-      <div class="drawer-content">
-        <div class="drawer-header">
-          <div>
-            <span class="smp-pill">{{ 'products.categories.details' | translate }}</span>
-            <h3>{{ selectedCategory()?.name }}</h3>
-            <p>{{ selectedCategory()?.description || ('products.categories.categoryNoDescription' | translate) }}</p>
-          </div>
-          <button class="icon-button" type="button" (click)="closeDrawer()" [attr.aria-label]="'common.close' | translate">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-
-        <div class="drawer-stats">
-          <div class="stat-item">
-            <span>{{ 'products.categories.products' | translate }}</span>
-            <strong>{{ selectedCategory()?.productsCount ?? 0 }}</strong>
-          </div>
-          <div class="stat-item">
-            <span>{{ 'products.categories.stockValue' | translate }}</span>
-            <strong>{{ money(selectedCategory()?.stockValue) }}</strong>
-          </div>
-        </div>
-
-        <section class="assign-panel">
-          <app-product-selector
-            [noHeader]="true"
-            [placeholder]="'products.categories.addProductPlaceholder' | translate"
-            inputName="categoryProductSearch"
-            (productSelected)="selectProductForCategory($event)"
-          />
-          <div class="assign-card" *ngIf="selectedProductForCategory() as product">
-            <div class="thumb">
-              <img *ngIf="productImage.thumbnail$(product, 96) | async as imageSrc; else assignInitials" [src]="imageSrc" [alt]="product.designation" loading="lazy" />
-              <ng-template #assignInitials>{{ initials(product) }}</ng-template>
-            </div>
-            <div>
-              <strong>{{ product.designation }}</strong>
-              <span>{{ 'products.categories.currentCategoryLabel' | translate }} {{ product.category || ('products.categories.noCategory' | translate) }}</span>
-            </div>
-            <button class="smp-action-primary" type="button" [disabled]="assigningProduct()" (click)="assignSelectedProduct(selectedCategory()!)">
-              {{ 'products.categories.classifyHere' | translate }}
-            </button>
-          </div>
-          <p class="success" *ngIf="success()">{{ success() }}</p>
-        </section>
-
-        <div class="product-filter-toolbar">
+    <!-- TWO-ZONE HIERARCHICAL WORKSPACE -->
+    <section class="workspace-grid">
+      <!-- LEFT ZONE: TREE -->
+      <aside class="tree-pane smp-card" [attr.aria-label]="'products.categories.tree_label' | translate">
+        <div class="tree-header">
           <input
             type="search"
-            [ngModel]="productSearchTerm()"
-            [ngModelOptions]="{ standalone: true }"
-            [attr.aria-label]="'products.categories.searchProducts' | translate"
-            [placeholder]="'products.categories.searchProductsPlaceholder' | translate"
-            (ngModelChange)="onProductSearch($event)"
+            class="tree-search"
+            [ngModel]="query"
+            (ngModelChange)="onSearch($event)"
+            [placeholder]="'products.categories.searchPlaceholder' | translate"
+            [attr.aria-label]="'products.categories.searchPlaceholder' | translate"
           />
-          <select
-            [ngModel]="productSort()"
-            [ngModelOptions]="{ standalone: true }"
-            [attr.aria-label]="'products.categories.sortProducts' | translate"
-            (ngModelChange)="setProductSort($event)"
-          >
-            <option value="recent">{{ 'products.categories.sortRecent' | translate }}</option>
-            <option value="name-asc">{{ 'products.categories.sortNameAsc' | translate }}</option>
-            <option value="name-desc">{{ 'products.categories.sortNameDesc' | translate }}</option>
-          </select>
-          <select
-            [ngModel]="productStockFilter()"
-            [ngModelOptions]="{ standalone: true }"
-            [attr.aria-label]="'products.categories.filterStock' | translate"
-            (ngModelChange)="setProductStockFilter($event)"
-          >
-            <option value="all">{{ 'products.categories.stockFilterAll' | translate }}</option>
-            <option value="instock">{{ 'products.categories.stockFilterInStock' | translate }}</option>
-            <option value="out">{{ 'products.categories.stockFilterOut' | translate }}</option>
-          </select>
-        </div>
-
-        <div class="product-toolbar">
-          <div class="product-toolbar-selection">
-            <label class="select-visible" *ngIf="products().length > 0 && !loadingProducts()">
-              <input
-                class="product-selection-control"
-                type="checkbox"
-                [checked]="areAllVisibleProductsSelected()"
-                [indeterminate]="areSomeVisibleProductsSelected() && !areAllVisibleProductsSelected()"
-                [attr.aria-label]="'products.categories.selectVisibleProducts' | translate"
-                (change)="setVisibleProductsSelected($any($event.target).checked)"
-              />
-              <span>{{ 'products.categories.selectVisibleProducts' | translate }}</span>
-            </label>
-            <span
-              class="selection-count"
-              [class.selection-count-empty]="selectedProductCount() === 0"
-              aria-live="polite"
-              aria-atomic="true"
-            >{{ 'products.categories.selectedCount' | translate:{ count: selectedProductCount() } }}</span>
-            <span>{{ productsPage()?.totalElements ?? 0 }} {{ 'products.categories.productsClassified' | translate }}</span>
-          </div>
-          <div>
-            <button type="button" [disabled]="productPageIndex() === 0 || loadingProducts()" (click)="changeProductPage(-1)">{{ 'products.categories.previous' | translate }}</button>
-            <b>{{ 'products.categories.pageIndicator' | translate:{current: productPageIndex() + 1, total: productsPage()?.totalPages || 1} }}</b>
-            <button type="button" [disabled]="!canNextProducts() || loadingProducts()" (click)="changeProductPage(1)">{{ 'products.categories.next' | translate }}</button>
+          <div class="tree-filters" role="group">
+            <button type="button" [class.active]="treeFilter() === 'all'" (click)="treeFilter.set('all')">
+              {{ 'products.categories.filter_all' | translate }}
+            </button>
+            <button type="button" [class.active]="treeFilter() === 'roots'" (click)="treeFilter.set('roots')">
+              {{ 'products.categories.filter_roots' | translate }}
+            </button>
+            <button type="button" [class.active]="treeFilter() === 'empty'" (click)="treeFilter.set('empty')">
+              {{ 'products.categories.filter_empty' | translate }}
+            </button>
           </div>
         </div>
 
-        <div class="bulk-assignment-bar" *ngIf="isAdmin() && selectedProductCount() > 0">
-          <span class="bulk-assignment-count">{{ 'products.categories.selectedCount' | translate:{ count: selectedProductCount() } }}</span>
-          <div class="bulk-assignment-controls">
-            <select
-              [ngModel]="bulkCategoryTarget()"
-              [ngModelOptions]="{ standalone: true }"
-              [attr.aria-label]="'products.categories.bulkDestinationCategory' | translate"
-              [disabled]="loadingAvailableCategories() || bulkAssigning()"
-              (ngModelChange)="bulkCategoryTarget.set($event)"
-            >
-              <option value="">{{ 'products.categories.chooseDestinationCategory' | translate }}</option>
-              <option
-                *ngFor="let category of availableCategories(); trackBy: trackById"
-                [value]="category.id"
-                [disabled]="category.id === selectedCategory()?.id"
-              >{{ category.name }}</option>
-            </select>
+        <app-skeleton-list *ngIf="loadingCategories()" [rows]="6" />
+
+        <div class="tree-list" *ngIf="!loadingCategories() && visibleTreeNodes().length > 0" role="tree">
+          <div
+            *ngFor="let node of visibleTreeNodes(); trackBy: trackByTreeNode"
+            class="tree-row"
+            role="treeitem"
+            [attr.aria-level]="node.depth + 1"
+            [attr.aria-selected]="selectedCategory()?.id === node.category.id"
+            [attr.aria-expanded]="node.hasChildren ? node.expanded : null"
+            [class.active]="selectedCategory()?.id === node.category.id"
+            [class.is-empty]="node.isEmpty"
+            [class.is-inactive]="node.category.active === false"
+            [style.padding-inline-start.px]="10 + node.depth * 18"
+            (click)="selectCategory(node.category)"
+          >
             <button
-              class="smp-action-primary"
               type="button"
-              [disabled]="!canBulkAssign() || bulkAssigning()"
-              (click)="requestBulkCategoryChange()"
-            >{{ 'products.categories.changeCategory' | translate }}</button>
-          </div>
-        </div>
+              class="chevron-btn"
+              [class.hidden]="!node.hasChildren"
+              (click)="toggleNode(node.category.id, $event)"
+              [attr.aria-label]="node.expanded ? ('products.categories.collapse' | translate) : ('products.categories.expand' | translate)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="13" height="13" [class.rotated]="node.expanded" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
 
-        <app-skeleton-list *ngIf="loadingProducts()" [rows]="5" />
-        <div class="product-list" *ngIf="!loadingProducts() && products().length > 0">
-          <div class="product-row" *ngFor="let product of products(); trackBy: trackById" [class.selected]="isProductSelected(product.id)" (click)="onProductRowClick(product.id, $event)">
-            <label class="product-select-area">
-              <input
-                class="product-selection-control"
-                type="checkbox"
-                [checked]="isProductSelected(product.id)"
-                [attr.aria-label]="'products.categories.selectProduct' | translate:{ product: product.designation }"
-                (change)="setProductSelected(product.id, $any($event.target).checked)"
-              />
-              <span class="thumb">
-                <img *ngIf="productImage.thumbnail$(product, 96) | async as imageSrc; else productInitials" [src]="imageSrc" [alt]="product.designation" loading="lazy" />
-                <ng-template #productInitials>{{ initials(product) }}</ng-template>
-              </span>
-              <span class="product-copy">
-                <strong>{{ product.designation }}</strong>
-                <span>{{ product.reference || ('products.categories.noSku' | translate) }} - {{ product.barcode || ('products.categories.noBarcode' | translate) }}</span>
-              </span>
-              <span class="stock" [class.low]="(product.stockTotal ?? 0) <= 0">
-                <span>{{ 'products.categories.stock' | translate }}</span>
-                <b>{{ product.stockTotal ?? 0 }}</b>
-              </span>
-              <strong class="product-price">{{ productSalePrice(product) }}</strong>
-            </label>
-            <a class="product-details-link" [routerLink]="['/app/products', product.id]">
-              {{ 'products.categories.viewProduct' | translate }}
-            </a>
-            <div class="product-row-actions" *ngIf="isAdmin()">
-              <select
-                [ngModel]="individualCategoryTarget(product.id)"
-                [ngModelOptions]="{ standalone: true }"
-                [attr.aria-label]="'products.categories.changeProductCategory' | translate:{ product: product.designation }"
-                [disabled]="loadingAvailableCategories() || assigningProductId() !== null"
-                (ngModelChange)="setIndividualCategoryTarget(product.id, $event)"
-              >
-                <option value="">{{ 'products.categories.chooseDestinationCategory' | translate }}</option>
-                <option
-                  *ngFor="let category of availableCategories(); trackBy: trackById"
-                  [value]="category.id"
-                  [disabled]="category.id === (product.categoryId || selectedCategory()?.id)"
-                >{{ category.name }}</option>
-              </select>
-              <button
-                class="smp-action-secondary"
-                type="button"
-                [disabled]="!canAssignProduct(product) || assigningProductId() !== null"
-                [attr.aria-label]="'products.categories.changeProductCategory' | translate:{ product: product.designation }"
-                (click)="assignProductToCategory(product)"
-              >
-                {{ assigningProductId() === product.id ? ('products.categories.changingCategory' | translate) : ('products.categories.changeCategory' | translate) }}
-              </button>
+            <span class="tree-icon" [style.border-color]="node.category.color || null">
+              <img [src]="categoryIcons.asset(node.category.icon)" alt="" aria-hidden="true" />
+            </span>
+
+            <div class="tree-copy">
+              <div class="tree-title-row">
+                <span class="status-dot" [class.inactive]="node.category.active === false" [title]="node.category.active === false ? ('products.categories.status_inactive' | translate) : ('products.categories.status_active' | translate)"></span>
+                <strong>{{ node.category.name }}</strong>
+              </div>
+              <small *ngIf="node.isEmpty" class="empty-tag">{{ 'products.categories.empty_badge' | translate }}</small>
+              <small *ngIf="!node.isEmpty && node.hasChildren" class="tree-sub">
+                {{ 'products.categories.subcat_count' | translate:{ count: node.childCount } }}
+              </small>
             </div>
+
+            <span class="count-pill tabular" [class.empty]="node.totalCount === 0">
+              <ng-container *ngIf="node.hasChildren && node.totalCount !== node.directCount; else directOnly">
+                {{ node.directCount }}/{{ node.totalCount }}
+              </ng-container>
+              <ng-template #directOnly>{{ node.directCount }}</ng-template>
+            </span>
+
+            <button
+              *ngIf="isAdmin()"
+              type="button"
+              class="quick-add-btn"
+              (click)="openCreateSubcategoryModal(node.category, $event)"
+              [title]="'products.categories.add_subcategory' | translate"
+              [attr.aria-label]="'products.categories.add_subcategory' | translate"
+            >
+              +
+            </button>
           </div>
         </div>
 
         <app-empty-state
-          *ngIf="!loadingProducts() && products().length === 0"
+          *ngIf="!loadingCategories() && visibleTreeNodes().length === 0"
           icon="CAT"
-          [title]="'products.categories.noProductsTitle' | translate"
-          [description]="'products.categories.noProductsDescription' | translate"
+          [title]="'products.categories.emptyTitle' | translate"
+          [description]="'products.categories.emptyDescription' | translate"
         />
-      </div>
-    </div>
+      </aside>
 
-    <!-- CATEGORY MODAL -->
+      <!-- RIGHT ZONE: DETAIL & MANAGEMENT -->
+      <section class="detail-pane smp-card">
+        <ng-container *ngIf="selectedCategory() as category; else noSelection">
+          <div class="detail-breadcrumb" *ngIf="breadcrumbFor(category).length">
+            <ng-container *ngFor="let crumb of breadcrumbFor(category); let last = last; trackBy: trackById">
+              <button type="button" *ngIf="!last" class="crumb-btn" (click)="selectCategory(crumb)">{{ crumb.name }}</button>
+              <span *ngIf="!last" class="crumb-sep" aria-hidden="true">›</span>
+              <strong *ngIf="last" class="crumb-current">{{ crumb.name }}</strong>
+            </ng-container>
+          </div>
+
+          <header class="detail-header">
+            <div class="detail-title-group">
+              <div class="detail-icon" [style.border-color]="category.color || null">
+                <img [src]="categoryIcons.asset(category.icon)" alt="" aria-hidden="true" />
+              </div>
+              <div class="detail-copy">
+                <div class="detail-name-row">
+                  <h2>{{ category.name }}</h2>
+                  <span class="status-pill" [class.inactive]="category.active === false">
+                    {{ (category.active === false ? 'products.categories.status_inactive' : 'products.categories.status_active') | translate }}
+                  </span>
+                </div>
+                <p>{{ category.description || ('products.categories.categoryNoDescription' | translate) }}</p>
+              </div>
+            </div>
+
+            <div class="detail-actions">
+              <a
+                smpButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="['/app/products']"
+                [queryParams]="{ categoryId: category.id }"
+              >
+                {{ 'products.categories.filter_in_catalog' | translate }}
+              </a>
+              <button
+                *ngIf="isAdmin()"
+                smpButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="openCreateSubcategoryModal(category)"
+              >
+                + {{ 'products.categories.add_subcategory' | translate }}
+              </button>
+              <button
+                *ngIf="isAdmin()"
+                smpButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="editCategory(category)"
+              >
+                {{ 'products.categories.edit' | translate }}
+              </button>
+              <button
+                *ngIf="isAdmin()"
+                smpButton
+                variant="danger"
+                size="sm"
+                type="button"
+                (click)="deleteCategory(category)"
+              >
+                {{ 'products.categories.delete' | translate }}
+              </button>
+            </div>
+          </header>
+
+          <!-- STATS STRIP -->
+          <div class="detail-stats">
+            <div class="stat-box">
+              <span>{{ 'products.categories.stat_direct' | translate }}</span>
+              <strong class="tabular">{{ category.productsCount }}</strong>
+            </div>
+            <div class="stat-box">
+              <span>{{ 'products.categories.stat_subtree' | translate }}</span>
+              <strong class="tabular">{{ category.totalProductsCount ?? category.productsCount }}</strong>
+            </div>
+            <div class="stat-box">
+              <span>{{ 'products.categories.stat_children' | translate }}</span>
+              <strong class="tabular">{{ childCountFor(category) }}</strong>
+            </div>
+            <div class="stat-box">
+              <span>{{ 'products.categories.stockValue' | translate }}</span>
+              <strong class="tabular">{{ money(category.stockValue) }}</strong>
+            </div>
+          </div>
+
+          <!-- DEPENDENCY WARNING -->
+          <div class="dependency-warning" *ngIf="hasDependencies(category)" role="alert">
+            <strong>{{ 'products.categories.dependencies_title' | translate }}</strong>
+            <span>{{ dependencyMessage(category) }}</span>
+          </div>
+
+          <!-- ASSIGN PRODUCT BAR -->
+          <section class="assign-panel" *ngIf="isAdmin()">
+            <app-product-selector
+              [noHeader]="true"
+              [placeholder]="'products.categories.addProductPlaceholder' | translate"
+              inputName="categoryProductSearch"
+              (productSelected)="selectProductForCategory($event)"
+            />
+            <div class="assign-card" *ngIf="selectedProductForCategory() as product">
+              <div class="thumb">
+                <img *ngIf="productImage.thumbnail$(product, 96) | async as imageSrc; else assignInitials" [src]="imageSrc" [alt]="product.designation" loading="lazy" />
+                <ng-template #assignInitials>{{ initials(product) }}</ng-template>
+              </div>
+              <div class="assign-copy">
+                <strong>{{ product.designation }}</strong>
+                <span>{{ 'products.categories.currentCategoryLabel' | translate }} {{ product.category || ('products.categories.noCategory' | translate) }}</span>
+              </div>
+              <button smpButton variant="primary" size="sm" type="button" [disabled]="assigningProduct()" (click)="assignSelectedProduct(category)">
+                {{ 'products.categories.classifyHere' | translate }}
+              </button>
+            </div>
+            <p class="success-inline" *ngIf="success()">{{ success() }}</p>
+          </section>
+
+          <!-- PRODUCTS FILTER & TOOLBAR -->
+          <div class="product-filter-toolbar">
+            <input
+              type="search"
+              [ngModel]="productSearchTerm()"
+              [ngModelOptions]="{ standalone: true }"
+              [attr.aria-label]="'products.categories.searchProducts' | translate"
+              [placeholder]="'products.categories.searchProductsPlaceholder' | translate"
+              (ngModelChange)="onProductSearch($event)"
+            />
+            <select
+              [ngModel]="productSort()"
+              [ngModelOptions]="{ standalone: true }"
+              [attr.aria-label]="'products.categories.sortProducts' | translate"
+              (ngModelChange)="setProductSort($event)"
+            >
+              <option value="recent">{{ 'products.categories.sortRecent' | translate }}</option>
+              <option value="name-asc">{{ 'products.categories.sortNameAsc' | translate }}</option>
+              <option value="name-desc">{{ 'products.categories.sortNameDesc' | translate }}</option>
+            </select>
+            <select
+              [ngModel]="productStockFilter()"
+              [ngModelOptions]="{ standalone: true }"
+              [attr.aria-label]="'products.categories.filterStock' | translate"
+              (ngModelChange)="setProductStockFilter($event)"
+            >
+              <option value="all">{{ 'products.categories.stockFilterAll' | translate }}</option>
+              <option value="instock">{{ 'products.categories.stockFilterInStock' | translate }}</option>
+              <option value="out">{{ 'products.categories.stockFilterOut' | translate }}</option>
+            </select>
+          </div>
+
+          <div class="product-toolbar">
+            <div class="product-toolbar-selection">
+              <label class="select-visible" *ngIf="products().length > 0 && !loadingProducts()">
+                <input
+                  class="product-selection-control"
+                  type="checkbox"
+                  [checked]="areAllVisibleProductsSelected()"
+                  [indeterminate]="areSomeVisibleProductsSelected() && !areAllVisibleProductsSelected()"
+                  [attr.aria-label]="'products.categories.selectVisibleProducts' | translate"
+                  (change)="setVisibleProductsSelected($any($event.target).checked)"
+                />
+                <span>{{ 'products.categories.selectVisibleProducts' | translate }}</span>
+              </label>
+              <span
+                class="selection-count"
+                [class.selection-count-empty]="selectedProductCount() === 0"
+                aria-live="polite"
+                aria-atomic="true"
+              >{{ 'products.categories.selectedCount' | translate:{ count: selectedProductCount() } }}</span>
+              <span class="classified-total">{{ productsPage()?.totalElements ?? 0 }} {{ 'products.categories.productsClassified' | translate }}</span>
+            </div>
+            <div class="pager-inline">
+              <button type="button" [disabled]="productPageIndex() === 0 || loadingProducts()" (click)="changeProductPage(-1)">
+                {{ 'products.categories.previous' | translate }}
+              </button>
+              <b class="tabular">{{ 'products.categories.pageIndicator' | translate:{ current: productPageIndex() + 1, total: productsPage()?.totalPages || 1 } }}</b>
+              <button type="button" [disabled]="!canNextProducts() || loadingProducts()" (click)="changeProductPage(1)">
+                {{ 'products.categories.next' | translate }}
+              </button>
+            </div>
+          </div>
+
+          <div class="bulk-assignment-bar" *ngIf="isAdmin() && selectedProductCount() > 0">
+            <span class="bulk-assignment-count">{{ 'products.categories.selectedCount' | translate:{ count: selectedProductCount() } }}</span>
+            <div class="bulk-assignment-controls">
+              <select
+                [ngModel]="bulkCategoryTarget()"
+                [ngModelOptions]="{ standalone: true }"
+                [attr.aria-label]="'products.categories.bulkDestinationCategory' | translate"
+                [disabled]="loadingAvailableCategories() || bulkAssigning()"
+                (ngModelChange)="bulkCategoryTarget.set($event)"
+              >
+                <option value="">{{ 'products.categories.chooseDestinationCategory' | translate }}</option>
+                <option
+                  *ngFor="let target of availableCategories(); trackBy: trackById"
+                  [value]="target.id"
+                  [disabled]="target.id === selectedCategory()?.id"
+                >{{ target.name }}</option>
+              </select>
+              <button
+                smpButton
+                variant="primary"
+                size="sm"
+                type="button"
+                [disabled]="!canBulkAssign() || bulkAssigning()"
+                (click)="requestBulkCategoryChange()"
+              >{{ 'products.categories.changeCategory' | translate }}</button>
+            </div>
+          </div>
+
+          <app-skeleton-list *ngIf="loadingProducts()" [rows]="4" />
+
+          <div class="product-list" *ngIf="!loadingProducts() && products().length > 0">
+            <div
+              class="product-row"
+              *ngFor="let product of products(); trackBy: trackById"
+              [class.selected]="isProductSelected(product.id)"
+              (click)="onProductRowClick(product.id, $event)"
+            >
+              <label class="product-select-area">
+                <input
+                  class="product-selection-control"
+                  type="checkbox"
+                  [checked]="isProductSelected(product.id)"
+                  [attr.aria-label]="'products.categories.selectProduct' | translate:{ product: product.designation }"
+                  (change)="setProductSelected(product.id, $any($event.target).checked)"
+                />
+                <span class="thumb">
+                  <img *ngIf="productImage.thumbnail$(product, 96) | async as imageSrc; else productInitials" [src]="imageSrc" [alt]="product.designation" loading="lazy" />
+                  <ng-template #productInitials>{{ initials(product) }}</ng-template>
+                </span>
+                <span class="product-copy">
+                  <strong>{{ product.designation }}</strong>
+                  <span>{{ product.reference || ('products.categories.noSku' | translate) }} · {{ product.barcode || ('products.categories.noBarcode' | translate) }}</span>
+                </span>
+                <span class="stock" [class.low]="(product.stockTotal ?? 0) <= 0">
+                  <b class="tabular">{{ product.stockTotal ?? 0 }}</b>
+                  <small>{{ 'products.categories.stock' | translate }}</small>
+                </span>
+                <strong class="product-price tabular">{{ productSalePrice(product) }}</strong>
+              </label>
+
+              <a smpButton variant="secondary" size="sm" [routerLink]="['/app/products', product.id]">
+                {{ 'products.categories.viewProduct' | translate }}
+              </a>
+
+              <div class="product-row-actions" *ngIf="isAdmin()">
+                <select
+                  [ngModel]="individualCategoryTarget(product.id)"
+                  [ngModelOptions]="{ standalone: true }"
+                  [attr.aria-label]="'products.categories.changeProductCategory' | translate:{ product: product.designation }"
+                  [disabled]="loadingAvailableCategories() || assigningProductId() !== null"
+                  (ngModelChange)="setIndividualCategoryTarget(product.id, $event)"
+                >
+                  <option value="">{{ 'products.categories.chooseDestinationCategory' | translate }}</option>
+                  <option
+                    *ngFor="let target of availableCategories(); trackBy: trackById"
+                    [value]="target.id"
+                    [disabled]="target.id === (product.categoryId || selectedCategory()?.id)"
+                  >{{ target.name }}</option>
+                </select>
+                <button
+                  smpButton
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [disabled]="!canAssignProduct(product) || assigningProductId() !== null"
+                  [attr.aria-label]="'products.categories.changeProductCategory' | translate:{ product: product.designation }"
+                  (click)="assignProductToCategory(product)"
+                >
+                  {{ assigningProductId() === product.id ? ('products.categories.changingCategory' | translate) : ('products.categories.changeCategory' | translate) }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <app-empty-state
+            *ngIf="!loadingProducts() && products().length === 0"
+            icon="CAT"
+            [title]="'products.categories.noProductsTitle' | translate"
+            [description]="'products.categories.noProductsDescription' | translate"
+          />
+        </ng-container>
+
+        <ng-template #noSelection>
+          <app-empty-state
+            icon="CAT"
+            [title]="'products.categories.select_prompt_title' | translate"
+            [description]="'products.categories.select_prompt_desc' | translate"
+          />
+        </ng-template>
+      </section>
+    </section>
+
+    <!-- CREATE / EDIT MODAL -->
     <div class="category-modal" [class.open]="showModal()" role="dialog" aria-modal="true" aria-labelledby="category-modal-title">
       <div class="modal-backdrop" (click)="closeModal()"></div>
       <div class="modal-content">
         <div class="modal-header">
           <h3 id="category-modal-title">{{ (editingId() ? 'products.categories.editCategory' : 'products.categories.newCategory') | translate }}</h3>
-          <button class="icon-button" type="button" (click)="closeModal()" [attr.aria-label]="'common.close' | translate">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
+          <button class="icon-close" type="button" (click)="closeModal()" [attr.aria-label]="'common.close' | translate">×</button>
         </div>
+
         <form class="category-form" (ngSubmit)="saveCategory()">
           <label>
             <span>{{ 'products.categories.categoryNameLabel' | translate }}</span>
             <input name="categoryName" [(ngModel)]="form.nom" [placeholder]="'products.categories.categoryNamePlaceholder' | translate" required />
           </label>
+
+          <label>
+            <span>{{ 'products.categories.parent_label' | translate }}</span>
+            <select name="categoryParent" [(ngModel)]="form.parentId">
+              <option [ngValue]="null">{{ 'products.categories.parent_none' | translate }}</option>
+              <option
+                *ngFor="let opt of validParentOptions(); trackBy: trackById"
+                [ngValue]="opt.id"
+              >{{ opt.name }}</option>
+            </select>
+          </label>
+
           <label>
             <span>{{ 'products.categories.descriptionLabel' | translate }}</span>
             <textarea name="categoryDescription" [(ngModel)]="form.description" rows="3" [placeholder]="'products.categories.descriptionPlaceholder' | translate"></textarea>
           </label>
-          <label class="icon-picker">
-            <span>{{ 'products.categories.icon_label' | translate }}</span>
-            <span class="icon-picker-control">
-              <img [src]="categoryIcons.asset(form.icon)" alt="" aria-hidden="true" />
-              <select name="categoryIcon" [(ngModel)]="form.icon">
-                <option *ngFor="let option of categoryIcons.options; trackBy: trackByIndex" [value]="option.code">{{ option.labelKey | translate }}</option>
-              </select>
-            </span>
+
+          <div class="modal-row-2">
+            <label class="icon-picker">
+              <span>{{ 'products.categories.icon_label' | translate }}</span>
+              <span class="icon-picker-control">
+                <img [src]="categoryIcons.asset(form.icon)" alt="" aria-hidden="true" />
+                <select name="categoryIcon" [(ngModel)]="form.icon">
+                  <option *ngFor="let option of categoryIcons.options; trackBy: trackByIndex" [value]="option.code">{{ option.labelKey | translate }}</option>
+                </select>
+              </span>
+            </label>
+
+            <label>
+              <span>{{ 'products.categories.color_label' | translate }}</span>
+              <input class="color-input" type="color" name="categoryColor" [(ngModel)]="form.couleur" />
+            </label>
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" name="categoryActive" [(ngModel)]="form.actif" />
+            <span>{{ 'products.categories.active_toggle' | translate }}</span>
           </label>
+
           <div class="smp-card" *ngIf="error()">
             <app-error-state [title]="'error.default_title' | translate" [description]="error() ?? ''" />
           </div>
+
           <div class="form-actions">
-            <button class="smp-action-secondary" type="button" (click)="closeModal()">{{ 'products.categories.cancel' | translate }}</button>
-            <button class="smp-action-primary" type="submit" [disabled]="saving()">{{ (editingId() ? 'products.categories.save' : 'products.categories.create') | translate }}</button>
+            <button smpButton variant="secondary" size="sm" type="button" (click)="closeModal()">{{ 'products.categories.cancel' | translate }}</button>
+            <button smpButton variant="primary" size="sm" type="submit" [disabled]="saving()">
+              {{ (editingId() ? 'products.categories.save' : 'products.categories.create') | translate }}
+            </button>
           </div>
         </form>
       </div>
@@ -399,128 +606,287 @@ import { CATEGORY_ICON_CATALOG } from '../presentation/category-icon-catalog';
       (cancel)="cancelBulkCategoryChange()"
     />
   `,
-  styles: [
-    `
-      .kpi-row { display:grid; grid-template-columns:repeat(2,1fr); gap:var(--smp-space-3); margin-bottom:var(--smp-space-4); }
-      .categories-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:var(--smp-space-3); }
-      .category-card { border:1px solid var(--smp-border); border-radius:12px; background:var(--smp-surface-soft); padding:var(--smp-space-4); cursor:pointer; transition:border-color .2s, box-shadow .2s, background .2s; display:grid; gap:var(--smp-space-3); min-width:0; }
-      .category-card:hover { border-color:var(--smp-primary-soft); box-shadow:var(--smp-shadow-soft); }
-      .category-card.active { border-color:var(--smp-primary); background:var(--smp-primary-soft); box-shadow:0 0 0 2px var(--smp-primary-soft); }
-      .category-header { display:flex; align-items:center; gap:var(--smp-space-3); }
-      .category-icon { width:42px; height:42px; border-radius:14px; background:var(--smp-surface); display:grid; place-items:center; flex-shrink:0; overflow:hidden; }
-      .category-icon img { width:100%; height:100%; object-fit:contain; }
-      .category-info { flex:1; min-width:0; }
-      .category-info strong { display:block; font-size:.95rem; letter-spacing:-.02em; }
-      .category-info span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--smp-muted); font-size:.8rem; margin-top:2px; line-height:1.35; }
-      .category-count { text-align:center; flex-shrink:0; }
-      .category-count span { font-size:1.1rem; font-weight:850; display:block; line-height:1; }
-      .category-count small { font-size:.7rem; color:var(--smp-muted); text-transform:uppercase; letter-spacing:.04em; }
-      .category-actions { display:flex; gap:6px; justify-content:flex-end; border-top:1px solid var(--smp-border); padding-top:var(--smp-space-2); margin-top:auto; }
-      .icon-button { width:var(--smp-density-touch-target); height:var(--smp-density-touch-target); border-radius:10px; border:1px solid var(--smp-border); background:var(--smp-surface-soft); color:var(--smp-muted); cursor:pointer; display:grid; place-items:center; transition:all .2s; }
-      .icon-button:hover { background:var(--smp-surface); color:var(--smp-text); border-color:var(--smp-text-soft); }
-      .icon-button.danger { color:var(--smp-danger); border-color:var(--smp-danger-soft); }
-      .icon-button.danger:hover { background:var(--smp-danger-soft); border-color:var(--smp-danger); }
-      .category-drawer { position:fixed; inset:0; z-index:1000; visibility:hidden; }
-      .category-drawer.open { visibility:visible; }
-      .drawer-backdrop { position:absolute; inset:0; background:rgba(0,0,0,.15); opacity:0; transition:opacity .25s; }
-      .category-drawer.open .drawer-backdrop { opacity:1; }
-      .drawer-content { position:absolute; top:0; bottom:0; width:520px; max-width:100%; background:var(--smp-surface); padding:var(--smp-space-5); overflow-y:auto; display:grid; gap:var(--smp-space-4); align-content:start; transition:transform .3s ease; inset-inline-end:0; box-shadow:-4px 0 24px rgba(0,0,0,.08); transform:translateX(100%); }
-      :host-context(html[dir="rtl"]) .drawer-content { inset-inline-end:0; inset-inline-start:auto; box-shadow:4px 0 24px rgba(0,0,0,.08); transform:translateX(-100%); }
-      .category-drawer.open .drawer-content { transform:translateX(0); }
-      .drawer-header { display:flex; gap:var(--smp-space-3); align-items:flex-start; }
-      .drawer-header h3 { margin:8px 0 4px; font-size:1.15rem; letter-spacing:-.04em; }
-      .drawer-header p { margin:0; color:var(--smp-muted); line-height:1.4; font-size:.9rem; }
-      .drawer-stats { display:grid; grid-template-columns:1fr 1fr; gap:var(--smp-space-2); }
-      .stat-item { border:1px solid var(--smp-border); border-radius:10px; padding:var(--smp-space-3); display:grid; gap:4px; background:var(--smp-surface-soft); }
-      .stat-item span { font-size:.8rem; color:var(--smp-muted); font-weight:700; }
-      .stat-item strong { font-size:1.3rem; letter-spacing:-.04em; }
-      .assign-panel { border:1px solid var(--smp-border); border-radius:12px; background:var(--smp-surface-soft); padding:var(--smp-space-4); display:grid; gap:var(--smp-space-3); }
-      .assign-card { display:flex; align-items:center; gap:var(--smp-space-3); padding:var(--smp-space-3); border:1px solid var(--smp-border); border-radius:10px; background:var(--smp-surface); }
-      .assign-card .thumb { width:48px; height:48px; border-radius:12px; background:var(--smp-primary-soft); display:grid; place-items:center; font-weight:900; font-size:.85rem; color:var(--smp-primary); overflow:hidden; flex-shrink:0; }
-      .assign-card .thumb img { width:100%; height:100%; object-fit:cover; }
-      .assign-card div { flex:1; min-width:0; }
-      .assign-card div strong { display:block; font-size:.9rem; }
-      .assign-card div span { display:block; font-size:.8rem; color:var(--smp-muted); margin-top:2px; }
-      .product-filter-toolbar { display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,auto) minmax(120px,auto); gap:var(--smp-space-2); }
-      .product-filter-toolbar input,.product-filter-toolbar select { box-sizing:border-box; width:100%; min-width:0; min-height:44px; padding:8px 10px; border:1px solid var(--smp-border); border-radius:10px; background:var(--smp-surface-soft); color:var(--smp-text); font:inherit; font-size:var(--smp-density-text-body); }
-      .product-filter-toolbar input:focus-visible,.product-filter-toolbar select:focus-visible { outline:2px solid var(--smp-primary); outline-offset:2px; }
-      .product-toolbar { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:var(--smp-density-text-body); color:var(--smp-muted); position:sticky; top:0; z-index:1; background:var(--smp-surface); padding:8px 0; }
-      .product-toolbar div { display:flex; gap:8px; align-items:center; }
-      .product-toolbar-selection { min-width:0; flex-wrap:wrap; }
-      .select-visible { display:inline-flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; font-size:var(--smp-density-text-body); }
-      .selection-count { font-size:var(--smp-density-text-body); font-weight:750; color:var(--smp-primary); }
-      .selection-count-empty { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
-      .product-selection-control { flex:0 0 auto; width:20px; height:20px; margin:0; accent-color:var(--smp-primary); cursor:pointer; }
-      .product-selection-control:focus-visible { outline:2px solid var(--smp-primary); outline-offset:3px; }
-      .product-toolbar button { border:1px solid var(--smp-border); border-radius:12px; background:var(--smp-surface-soft); color:var(--smp-text); padding:7px 14px; cursor:pointer; transition:all .2s; font-size:var(--smp-density-text-body); min-height:44px; }
-      .product-toolbar button:disabled { opacity:.5; cursor:default; }
-      .product-toolbar button:hover:not(:disabled) { border-color:var(--smp-primary); background:var(--smp-primary-soft); }
-      .product-toolbar b { font-size:var(--smp-density-text-body); }
-      .bulk-assignment-bar { display:flex; align-items:center; justify-content:space-between; gap:var(--smp-space-2); flex-wrap:wrap; padding:var(--smp-space-2); border:1px solid var(--smp-primary-soft); border-radius:12px; background:var(--smp-primary-soft); color:var(--smp-text); }
-      .bulk-assignment-count { font-weight:750; font-size:var(--smp-density-text-body); }
-      .bulk-assignment-controls { display:flex; align-items:center; gap:var(--smp-space-2); flex:1 1 320px; justify-content:flex-end; min-width:0; }
-      .bulk-assignment-controls select { box-sizing:border-box; flex:1 1 180px; min-width:0; min-height:44px; padding:8px 10px; border:1px solid var(--smp-border); border-radius:10px; background:var(--smp-surface); color:var(--smp-text); font:inherit; font-size:var(--smp-density-text-body); }
-      .bulk-assignment-controls select:focus-visible { outline:2px solid var(--smp-primary); outline-offset:2px; }
-      .bulk-assignment-controls button { flex:0 0 auto; min-height:44px; }
-      .product-list { display:grid; gap:8px; }
-      .product-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--smp-space-2); min-width:0; padding:var(--smp-space-2); border:1px solid transparent; border-radius:16px; background:var(--smp-surface-soft); color:var(--smp-text); transition:background .15s,border-color .15s,box-shadow .15s; }
-      .product-row:hover { border-color:var(--smp-primary-soft); background:var(--smp-surface); box-shadow:var(--smp-shadow-soft); }
-      .product-row.selected { border-color:var(--smp-primary); background:var(--smp-primary-soft); }
-      .product-row:focus-within { border-color:var(--smp-primary); }
-      .product-select-area { display:flex; align-items:center; flex:1 1 auto; gap:var(--smp-space-2); min-width:0; padding:2px; border-radius:12px; cursor:pointer; }
-      .product-row .thumb { width:44px; height:44px; flex:0 0 44px; border-radius:12px; background:var(--smp-primary-soft); display:grid; place-items:center; font-weight:900; font-size:.8rem; color:var(--smp-primary); overflow:hidden; }
-      .product-row .thumb img { width:100%; height:100%; object-fit:cover; }
-      .product-row .product-copy { flex:1 1 auto; min-width:0; }
-      .product-row .product-copy strong { display:block; font-size:.9rem; }
-      .product-row .product-copy > span { display:block; font-size:.78rem; color:var(--smp-muted); margin-top:1px; overflow-wrap:anywhere; }
-      .product-row .stock { flex:0 0 74px; text-align:center; }
-      .product-row .stock span { font-size:.7rem; color:var(--smp-muted); text-transform:uppercase; display:block; letter-spacing:.04em; }
-      .product-row .stock b { font-size:.95rem; }
-      .product-row .stock.low b { color:var(--smp-danger); }
-      .product-row .product-price { font-size:1rem; letter-spacing:-.02em; flex:0 0 auto; }
-      .product-details-link { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; min-height:44px; padding:6px 10px; border:1px solid var(--smp-border); border-radius:10px; background:var(--smp-surface); color:var(--smp-primary); text-decoration:none; font-size:var(--smp-density-text-body); font-weight:750; white-space:nowrap; }
-      .product-details-link:hover { border-color:var(--smp-primary); background:var(--smp-primary-soft); }
-      .product-details-link:focus-visible { outline:2px solid var(--smp-primary); outline-offset:2px; }
-      .product-row-actions { display:flex; align-items:center; flex:1 0 100%; gap:8px; min-width:0; padding-inline-start:calc(20px + var(--smp-space-2)); }
-      .product-row-actions select { box-sizing:border-box; flex:1 1 180px; min-width:0; min-height:44px; padding:8px 10px; border:1px solid var(--smp-border); border-radius:10px; background:var(--smp-surface); color:var(--smp-text); font:inherit; font-size:var(--smp-density-text-body); }
-      .product-row-actions select:focus-visible { outline:2px solid var(--smp-primary); outline-offset:2px; }
-      .product-row-actions button { flex:0 0 auto; min-height:44px; }
-      @media(max-width:620px) {
-        .product-filter-toolbar { grid-template-columns:1fr; }
-        .bulk-assignment-controls { flex-basis:100%; flex-wrap:wrap; }
-        .bulk-assignment-controls select { flex-basis:100%; }
-        .bulk-assignment-controls button { width:100%; }
-        .product-select-area { flex:1 1 100%; flex-wrap:wrap; }
-        .product-row .product-copy { flex:1 1 calc(100% - 88px); }
-        .product-row .stock { margin-inline-start:auto; }
-        .product-details-link { margin-inline-start:auto; }
-        .product-row-actions { flex-wrap:wrap; padding-inline-start:0; }
-        .product-row-actions select { flex-basis:100%; }
-      }
+  styles: [`
+    .concept-banner {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 10px 14px; margin-bottom: 12px;
+      border-radius: 10px; border: 1px solid var(--smp-border);
+      background: var(--smp-surface-soft);
+    }
+    .concept-icon {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      display: grid; place-items: center;
+      background: var(--smp-primary-soft); color: var(--smp-primary);
+      font-weight: 800; font-size: 0.78rem;
+    }
+    .concept-copy { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 1px; font-size: 0.78rem; }
+    .concept-copy strong { color: var(--smp-text); }
+    .concept-copy span { color: var(--smp-muted); }
 
-      .category-modal { position:fixed; inset:0; z-index:1100; visibility:hidden; display:grid; place-items:center; }
-      .category-modal.open { visibility:visible; }
-      .modal-backdrop { position:absolute; inset:0; background:rgba(0,0,0,.35); backdrop-filter:blur(3px); opacity:0; transition:opacity .25s; }
-      .category-modal.open .modal-backdrop { opacity:1; }
-      .modal-content { position:relative; box-sizing:border-box; background:var(--smp-surface); border-radius:12px; padding:18px; width:min(480px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow-y:auto; box-shadow:0 8px 40px rgba(0,0,0,.18); transform:scale(.94) translateY(12px); opacity:0; transition:all .3s ease; }
-      .category-modal.open .modal-content { transform:scale(1) translateY(0); opacity:1; }
-      .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--smp-space-3); }
-      .modal-header h3 { margin:0; font-size:1.05rem; line-height:1.3; letter-spacing:-.03em; }
-      .category-form { display:grid; gap:var(--smp-space-3); }
-      .category-form label { display:grid; gap:4px; color:var(--smp-muted); font-weight:850; font-size:var(--smp-density-text-body); }
-      .category-form input,.category-form textarea,.category-form select { box-sizing:border-box; width:100%; min-height:var(--smp-density-control-height); border:1px solid var(--smp-border); border-radius:10px; background:var(--smp-surface-soft); color:var(--smp-text); padding:8px 10px; font-size:var(--smp-density-text-body); outline:0; }
-      .category-form input:focus,.category-form textarea:focus,.category-form select:focus { border-color:var(--smp-primary); box-shadow:0 0 0 3px var(--smp-primary-soft); }
-      .icon-picker-control{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:center}.icon-picker-control img{width:40px;height:40px;object-fit:contain;border-radius:10px}
-      .form-actions { display:flex; gap:var(--smp-space-2); flex-wrap:wrap; }
-      .success { margin:0; color:var(--smp-success); font-weight:900; }
+    .error-wrap { margin-bottom: 12px; }
 
-      .role-workflow { padding:14px 16px; margin-bottom:16px; border-color:var(--smp-role-border,var(--smp-border)); background-image:var(--smp-role-gradient); }
-      .role-workflow .workflow-icon { width:42px; height:42px; object-fit:contain; }
-      .role-workflow span { display:block; color:var(--smp-muted); margin-top:4px; line-height:1.35; }
-      .categories-list-section { min-height:200px; }
-      @media(max-width:860px){ .kpi-row{grid-template-columns:1fr} .categories-grid{grid-template-columns:1fr} .drawer-content{width:100%} }
-    `,
-  ],
+    .kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .kpi-tile {
+      display: flex; flex-direction: column; gap: 2px;
+      padding: 10px 14px; border-radius: 10px;
+      border: 1px solid var(--smp-border); background: var(--smp-surface);
+    }
+    .kpi-tile.tone-primary { border-inline-start: 3px solid var(--smp-primary); }
+    .kpi-tile.tone-success { border-inline-start: 3px solid var(--smp-success); }
+    .kpi-tile.tone-warning { border-inline-start: 3px solid var(--smp-warning); }
+    .kpi-label { font-size: 0.7rem; font-weight: 750; text-transform: uppercase; letter-spacing: 0.03em; color: var(--smp-muted); }
+    .kpi-value { font-size: 1.2rem; font-weight: 800; color: var(--smp-text); }
+    .kpi-sub { font-size: 0.72rem; color: var(--smp-muted); }
+
+    .workspace-grid { display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 14px; align-items: start; }
+
+    /* LEFT TREE PANE */
+    .tree-pane {
+      padding: 0; overflow: hidden; border: 1px solid var(--smp-border);
+      border-radius: 12px; background: var(--smp-surface);
+      display: flex; flex-direction: column; max-height: calc(100dvh - 220px);
+    }
+    .tree-header {
+      padding: 10px; border-bottom: 1px solid var(--smp-border);
+      background: var(--smp-surface-soft); display: grid; gap: 8px; flex-shrink: 0;
+    }
+    .tree-search {
+      box-sizing: border-box; width: 100%; height: 34px; padding: 0 10px;
+      border: 1px solid var(--smp-border); border-radius: 8px;
+      background: var(--smp-surface); color: var(--smp-text); font-size: 0.8rem; outline: none;
+    }
+    .tree-search:focus { border-color: var(--smp-primary); }
+    .tree-filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .tree-filters button {
+      height: 28px; border-radius: 7px; border: 1px solid var(--smp-border);
+      background: var(--smp-surface); color: var(--smp-muted);
+      font-size: 0.72rem; font-weight: 700; cursor: pointer;
+    }
+    .tree-filters button.active { background: var(--smp-primary); border-color: var(--smp-primary); color: #fff; }
+
+    .tree-list { overflow-y: auto; display: flex; flex-direction: column; padding: 6px 0; }
+    .tree-row {
+      display: flex; align-items: center; gap: 7px; min-height: 42px;
+      padding-inline-end: 8px; padding-block: 5px;
+      cursor: pointer; border-inline-start: 3px solid transparent;
+      transition: background 0.12s ease;
+    }
+    .tree-row:hover { background: var(--smp-surface-soft); }
+    .tree-row.active { background: var(--smp-primary-soft); border-inline-start-color: var(--smp-primary); }
+    .tree-row.is-inactive { opacity: 0.65; }
+    .tree-row.is-empty .tree-copy strong { color: var(--smp-muted); }
+
+    .chevron-btn {
+      width: 20px; height: 20px; flex-shrink: 0; border: 0; background: transparent;
+      color: var(--smp-muted); cursor: pointer; display: grid; place-items: center; padding: 0;
+    }
+    .chevron-btn.hidden { visibility: hidden; pointer-events: none; }
+    .chevron-btn svg { transition: transform 0.15s ease; }
+    .chevron-btn svg.rotated { transform: rotate(90deg); }
+    :host-context(html[dir="rtl"]) .chevron-btn svg:not(.rotated) { transform: rotate(180deg); }
+
+    .tree-icon {
+      width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+      background: var(--smp-surface-soft); border: 1.5px solid var(--smp-border);
+      display: grid; place-items: center; overflow: hidden;
+    }
+    .tree-icon img { width: 20px; height: 20px; object-fit: contain; }
+
+    .tree-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .tree-title-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .tree-title-row strong { font-size: 0.81rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--smp-success); flex-shrink: 0; }
+    .status-dot.inactive { background: var(--smp-muted); }
+    .empty-tag { font-size: 0.66rem; font-weight: 700; color: var(--smp-warning); }
+    .tree-sub { font-size: 0.68rem; color: var(--smp-muted); }
+
+    .count-pill {
+      padding: 2px 7px; border-radius: 999px; font-size: 0.69rem; font-weight: 800;
+      background: var(--smp-surface-soft); border: 1px solid var(--smp-border); color: var(--smp-text); flex-shrink: 0;
+    }
+    .count-pill.empty { color: var(--smp-warning); border-color: var(--smp-warning-soft); background: var(--smp-warning-soft); }
+
+    .quick-add-btn {
+      width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+      border: 1px solid var(--smp-border); background: var(--smp-surface);
+      color: var(--smp-primary); font-weight: 800; font-size: 0.82rem;
+      display: grid; place-items: center; cursor: pointer; padding: 0; opacity: 0.7;
+    }
+    .tree-row:hover .quick-add-btn, .tree-row.active .quick-add-btn { opacity: 1; }
+    .quick-add-btn:hover { background: var(--smp-primary); border-color: var(--smp-primary); color: #fff; }
+
+    /* RIGHT DETAIL PANE */
+    .detail-pane {
+      padding: 16px; border: 1px solid var(--smp-border);
+      border-radius: 12px; background: var(--smp-surface);
+      display: grid; gap: 14px; align-content: start;
+    }
+    .detail-breadcrumb { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.75rem; color: var(--smp-muted); }
+    .crumb-btn { border: 0; background: transparent; color: var(--smp-primary); font-weight: 700; cursor: pointer; padding: 0; }
+    .crumb-btn:hover { text-decoration: underline; }
+    .crumb-current { color: var(--smp-text); font-weight: 700; }
+
+    .detail-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .detail-title-group { display: flex; align-items: flex-start; gap: 12px; min-width: 0; flex: 1; }
+    .detail-icon {
+      width: 44px; height: 44px; border-radius: 11px; flex-shrink: 0;
+      border: 2px solid var(--smp-border); background: var(--smp-surface-soft);
+      display: grid; place-items: center; overflow: hidden;
+    }
+    .detail-icon img { width: 32px; height: 32px; object-fit: contain; }
+    .detail-copy { min-width: 0; }
+    .detail-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .detail-name-row h2 { margin: 0; font-size: 1.15rem; font-weight: 800; color: var(--smp-text); }
+    .detail-copy p { margin: 4px 0 0; font-size: 0.82rem; color: var(--smp-muted); line-height: 1.4; }
+    .status-pill {
+      padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 800;
+      background: var(--smp-success-soft); color: var(--smp-success);
+    }
+    .status-pill.inactive { background: var(--smp-surface-soft); color: var(--smp-muted); border: 1px solid var(--smp-border); }
+    .detail-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .detail-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .stat-box {
+      padding: 9px 12px; border-radius: 9px;
+      border: 1px solid var(--smp-border); background: var(--smp-surface-soft);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .stat-box span { font-size: 0.68rem; font-weight: 700; color: var(--smp-muted); text-transform: uppercase; }
+    .stat-box strong { font-size: 1rem; font-weight: 800; color: var(--smp-text); }
+
+    .dependency-warning {
+      display: flex; flex-direction: column; gap: 2px;
+      padding: 9px 12px; border-radius: 9px;
+      border: 1px solid var(--smp-warning-soft); border-inline-start: 3px solid var(--smp-warning);
+      background: var(--smp-warning-soft); font-size: 0.78rem;
+    }
+    .dependency-warning strong { color: var(--smp-text); }
+    .dependency-warning span { color: var(--smp-muted); }
+
+    .assign-panel {
+      padding: 12px; border-radius: 10px;
+      border: 1px solid var(--smp-border); background: var(--smp-surface-soft);
+      display: grid; gap: 10px;
+    }
+    .assign-card {
+      display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+      border-radius: 9px; border: 1px solid var(--smp-border); background: var(--smp-surface);
+    }
+    .assign-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .assign-copy strong { font-size: 0.82rem; }
+    .assign-copy span { font-size: 0.74rem; color: var(--smp-muted); }
+    .thumb {
+      width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0;
+      background: var(--smp-primary-soft); color: var(--smp-primary);
+      font-weight: 800; font-size: 0.74rem; display: grid; place-items: center; overflow: hidden;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .success-inline { margin: 0; font-size: 0.78rem; font-weight: 700; color: var(--smp-success); }
+
+    .product-filter-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 150px 140px; gap: 8px; }
+    .product-filter-toolbar input, .product-filter-toolbar select {
+      box-sizing: border-box; width: 100%; height: 34px; padding: 0 9px;
+      border: 1px solid var(--smp-border); border-radius: 8px;
+      background: var(--smp-surface-soft); color: var(--smp-text); font-size: 0.78rem; outline: none;
+    }
+    .product-filter-toolbar input:focus, .product-filter-toolbar select:focus { border-color: var(--smp-primary); }
+
+    .product-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.76rem; color: var(--smp-muted); }
+    .product-toolbar-selection { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .select-visible { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; color: var(--smp-text); }
+    .selection-count { font-weight: 800; color: var(--smp-primary); }
+    .selection-count-empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .product-selection-control { width: 16px; height: 16px; accent-color: var(--smp-primary); cursor: pointer; margin: 0; }
+    .pager-inline { display: flex; align-items: center; gap: 6px; }
+    .pager-inline button {
+      height: 28px; padding: 0 9px; border-radius: 7px;
+      border: 1px solid var(--smp-border); background: var(--smp-surface-soft);
+      color: var(--smp-text); font-size: 0.74rem; font-weight: 700; cursor: pointer;
+    }
+    .pager-inline button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .bulk-assignment-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 8px 10px; border-radius: 9px;
+      border: 1px solid var(--smp-primary-soft); background: var(--smp-primary-soft);
+    }
+    .bulk-assignment-count { font-size: 0.78rem; font-weight: 800; color: var(--smp-primary); }
+    .bulk-assignment-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .bulk-assignment-controls select {
+      height: 32px; padding: 0 8px; border-radius: 7px;
+      border: 1px solid var(--smp-border); background: var(--smp-surface); color: var(--smp-text); font-size: 0.78rem;
+    }
+
+    .product-list { display: grid; gap: 6px; }
+    .product-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 9px;
+      border: 1px solid var(--smp-border); background: var(--smp-surface-soft);
+    }
+    .product-row.selected { border-color: var(--smp-primary); background: var(--smp-primary-soft); }
+    .product-select-area { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; cursor: pointer; }
+    .product-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .product-copy strong { font-size: 0.82rem; color: var(--smp-text); }
+    .product-copy span { font-size: 0.72rem; color: var(--smp-muted); }
+    .stock { display: flex; flex-direction: column; align-items: flex-end; min-width: 48px; }
+    .stock b { font-size: 0.84rem; }
+    .stock small { font-size: 0.65rem; color: var(--smp-muted); text-transform: uppercase; }
+    .stock.low b { color: var(--smp-danger); }
+    .product-price { font-size: 0.82rem; color: var(--smp-text); min-width: 78px; text-align: end; }
+    .product-row-actions { display: flex; align-items: center; gap: 6px; flex: 1 0 100%; padding-inline-start: 26px; }
+    .product-row-actions select {
+      flex: 1 1 180px; max-width: 260px; height: 30px; padding: 0 8px;
+      border-radius: 7px; border: 1px solid var(--smp-border);
+      background: var(--smp-surface); color: var(--smp-text); font-size: 0.75rem;
+    }
+
+    /* MODAL */
+    .category-modal { position: fixed; inset: 0; z-index: 1100; visibility: hidden; display: grid; place-items: center; }
+    .category-modal.open { visibility: visible; }
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(15,23,42,.38); backdrop-filter: blur(2px); opacity: 0; transition: opacity 0.2s; }
+    .category-modal.open .modal-backdrop { opacity: 1; }
+    .modal-content {
+      position: relative; box-sizing: border-box; width: min(500px, calc(100vw - 32px));
+      max-height: calc(100dvh - 32px); overflow-y: auto;
+      background: var(--smp-surface); border-radius: 12px; padding: 18px;
+      box-shadow: 0 14px 42px rgba(0,0,0,.2);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-header h3 { margin: 0; font-size: 1rem; font-weight: 800; }
+    .icon-close {
+      width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--smp-border);
+      background: var(--smp-surface-soft); color: var(--smp-text); font-size: 1.15rem; cursor: pointer;
+    }
+    .category-form { display: grid; gap: 11px; }
+    .category-form label { display: grid; gap: 4px; font-size: 0.75rem; font-weight: 750; color: var(--smp-muted); }
+    .category-form input[type="text"], .category-form input:not([type]), .category-form textarea, .category-form select {
+      box-sizing: border-box; width: 100%; min-height: 36px; padding: 7px 10px;
+      border-radius: 8px; border: 1px solid var(--smp-border);
+      background: var(--smp-surface-soft); color: var(--smp-text); font-size: 0.82rem; outline: none;
+    }
+    .category-form input:focus, .category-form textarea:focus, .category-form select:focus { border-color: var(--smp-primary); }
+    .modal-row-2 { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 10px; }
+    .color-input { width: 100%; height: 36px; border: 1px solid var(--smp-border); border-radius: 8px; padding: 2px; background: var(--smp-surface-soft); cursor: pointer; }
+    .icon-picker-control { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; align-items: center; }
+    .icon-picker-control img { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; border: 1px solid var(--smp-border); background: var(--smp-surface-soft); }
+    .toggle-row { display: flex !important; align-items: center; gap: 8px; color: var(--smp-text) !important; cursor: pointer; }
+    .toggle-row input { width: 16px; height: 16px; accent-color: var(--smp-primary); }
+    .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    @media (max-width: 1080px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+      .tree-pane { max-height: 360px; }
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .detail-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .kpi-strip { grid-template-columns: 1fr; }
+      .product-filter-toolbar { grid-template-columns: 1fr; }
+      .modal-row-2 { grid-template-columns: 1fr; }
+      .product-row-actions { padding-inline-start: 0; }
+    }
+  `],
 })
 export class ProductCategoriesPage implements OnInit {
   private readonly categoryRepository = inject(CategoryRepository);
@@ -540,6 +906,7 @@ export class ProductCategoriesPage implements OnInit {
   readonly userContext = inject(UserContextService);
   readonly trackByIndex = (i: number) => i;
   readonly trackById = (_: number, item: { id?: string }) => item.id;
+  readonly trackByTreeNode = (_: number, node: CategoryTreeNode) => node.category.id;
   readonly String = String;
 
   readonly isAdmin = computed(() => this.session.role() === 'ADMIN');
@@ -553,7 +920,7 @@ export class ProductCategoriesPage implements OnInit {
     return this.translate.instant(this.userContext.rolePersona().descriptionKey);
   });
 
-  readonly categoriesPage = signal<import('../../../core/models/paged-response.model').PagedResponse<ProductCategory> | null>(null);
+  readonly categoriesPage = signal<PagedResponse<ProductCategory> | null>(null);
   readonly availableCategories = signal<ProductCategory[]>([]);
   readonly categoryPageIndex = signal(0);
   readonly selectedCategory = signal<ProductCategory | null>(null);
@@ -586,9 +953,130 @@ export class ProductCategoriesPage implements OnInit {
   readonly deleteTarget = signal<ProductCategory | null>(null);
   readonly deleting = signal(false);
 
+  readonly treeFilter = signal<TreeFilterMode>('all');
+  readonly collapsedIds = signal<Set<string>>(new Set());
+  private readonly querySignal = signal('');
+
   private readonly productSearchChanges = new Subject<string>();
   query = '';
-  form: CategoryUpsertRequest = { nom: '', description: '', icon: this.categoryIcons.defaultCode };
+  form: CategoryUpsertRequest = {
+    nom: '',
+    description: '',
+    icon: this.categoryIcons.defaultCode,
+    couleur: '#2563eb',
+    parentId: null,
+    actif: true,
+  };
+
+  readonly allTreeSource = computed<ProductCategory[]>(() => {
+    const avail = this.availableCategories();
+    if (avail.length > 0) return avail;
+    return this.categoriesPage()?.content ?? [];
+  });
+
+  readonly allCategoriesCount = computed(() =>
+    this.allTreeSource().length || this.categoriesPage()?.totalElements || 0
+  );
+  readonly rootCategoriesCount = computed(() =>
+    this.allTreeSource().filter((c) => !c.parentId).length
+  );
+  readonly subCategoriesCount = computed(() =>
+    this.allTreeSource().filter((c) => Boolean(c.parentId)).length
+  );
+  readonly emptyCategoriesCount = computed(() =>
+    this.allTreeSource().filter((c) => (c.totalProductsCount ?? c.productsCount) === 0 && this.childCountFor(c) === 0).length
+  );
+
+  readonly visibleTreeNodes = computed<CategoryTreeNode[]>(() => {
+    const all = this.allTreeSource();
+    const knownIds = new Set(all.map((c) => c.id));
+    const search = this.querySignal().trim().toLowerCase();
+    const filter = this.treeFilter();
+    const collapsed = this.collapsedIds();
+
+    const childrenByParent = new Map<string | null, ProductCategory[]>();
+    for (const cat of all) {
+      const parentKey = cat.parentId && knownIds.has(cat.parentId) ? cat.parentId : null;
+      const list = childrenByParent.get(parentKey) ?? [];
+      list.push(cat);
+      childrenByParent.set(parentKey, list);
+    }
+
+    const matchesNode = (cat: ProductCategory): boolean => {
+      if (search && !cat.name.toLowerCase().includes(search) && !(cat.description ?? '').toLowerCase().includes(search)) {
+        return false;
+      }
+      if (filter === 'roots') return !cat.parentId;
+      if (filter === 'empty') {
+        const directChildren = childrenByParent.get(cat.id) ?? [];
+        return (cat.totalProductsCount ?? cat.productsCount) === 0 && directChildren.length === 0;
+      }
+      return true;
+    };
+
+    const result: CategoryTreeNode[] = [];
+    if (search || filter === 'empty') {
+      for (const cat of all) {
+        if (!matchesNode(cat)) continue;
+        const directChildren = childrenByParent.get(cat.id) ?? [];
+        const depth = cat.parentId && knownIds.has(cat.parentId) ? 1 : 0;
+        const total = cat.totalProductsCount ?? cat.productsCount;
+        result.push({
+          category: cat,
+          depth,
+          hasChildren: directChildren.length > 0,
+          childCount: directChildren.length,
+          directCount: cat.productsCount,
+          totalCount: total,
+          expanded: true,
+          isEmpty: total === 0 && directChildren.length === 0,
+        });
+      }
+      return result;
+    }
+
+    const visit = (parentId: string | null, depth: number) => {
+      const siblings = (childrenByParent.get(parentId) ?? []).sort((a, b) => a.name.localeCompare(b.name));
+      for (const cat of siblings) {
+        const children = childrenByParent.get(cat.id) ?? [];
+        if (filter === 'roots' && depth > 0) continue;
+        const expanded = !collapsed.has(cat.id);
+        const total = cat.totalProductsCount ?? cat.productsCount;
+        result.push({
+          category: cat,
+          depth,
+          hasChildren: filter !== 'roots' && children.length > 0,
+          childCount: children.length,
+          directCount: cat.productsCount,
+          totalCount: total,
+          expanded,
+          isEmpty: total === 0 && children.length === 0,
+        });
+        if (filter !== 'roots' && expanded && children.length > 0) {
+          visit(cat.id, depth + 1);
+        }
+      }
+    };
+    visit(null, 0);
+    return result;
+  });
+
+  readonly validParentOptions = computed<ProductCategory[]>(() => {
+    const editing = this.editingId();
+    const all = this.allTreeSource();
+    if (!editing) return all;
+    const blocked = new Set<string>([editing]);
+    const collectDescendants = (parentId: string) => {
+      for (const cat of all) {
+        if (cat.parentId === parentId && !blocked.has(cat.id)) {
+          blocked.add(cat.id);
+          collectDescendants(cat.id);
+        }
+      }
+    };
+    collectDescendants(editing);
+    return all.filter((cat) => !blocked.has(cat.id));
+  });
 
   ngOnInit(): void {
     this.loadCategories();
@@ -599,6 +1087,45 @@ export class ProductCategoriesPage implements OnInit {
         this.productPageIndex.set(0);
         this.loadProducts();
       });
+  }
+
+  toggleNode(categoryId: string, event: MouseEvent): void {
+    event.stopPropagation();
+    this.collapsedIds.update((current) => {
+      const next = new Set(current);
+      if (next.has(categoryId)) next.delete(categoryId);
+      else next.add(categoryId);
+      return next;
+    });
+  }
+
+  breadcrumbFor(category: ProductCategory): ProductCategory[] {
+    const all = this.allTreeSource();
+    const byId = new Map(all.map((c) => [c.id, c]));
+    const chain: ProductCategory[] = [];
+    const seen = new Set<string>();
+    let current: ProductCategory | undefined = category;
+    while (current && !seen.has(current.id)) {
+      seen.add(current.id);
+      chain.unshift(current);
+      current = current.parentId ? byId.get(current.parentId) : undefined;
+    }
+    return chain;
+  }
+
+  childCountFor(category: ProductCategory): number {
+    if (category.childCount != null) return category.childCount;
+    return this.allTreeSource().filter((c) => c.parentId === category.id).length;
+  }
+
+  hasDependencies(category: ProductCategory): boolean {
+    return this.childCountFor(category) > 0 || category.productsCount > 0;
+  }
+
+  dependencyMessage(category: ProductCategory): string {
+    const children = this.childCountFor(category);
+    const prods = category.productsCount;
+    return this.translate.instant('products.categories.dependencies_desc', { children, products: prods });
   }
 
   loadCategories(): void {
@@ -618,7 +1145,7 @@ export class ProductCategoriesPage implements OnInit {
         this.categoriesPage.set(page);
         const selected = this.selectedCategory();
         if (selected) {
-          this.selectedCategory.set(page.content.find((category) => category.id === selected.id) ?? null);
+          this.selectedCategory.set(page.content.find((category) => category.id === selected.id) ?? selected);
         }
       });
   }
@@ -635,7 +1162,17 @@ export class ProductCategoriesPage implements OnInit {
         finalize(() => this.loadingAvailableCategories.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((categories) => this.availableCategories.set(categories));
+      .subscribe((categories) => {
+        this.availableCategories.set(categories);
+        const selected = this.selectedCategory();
+        if (selected) {
+          const refreshed = categories.find((c) => c.id === selected.id);
+          if (refreshed) this.selectedCategory.set(refreshed);
+        } else if (categories.length > 0 && !this.selectedCategory()) {
+          const firstRoot = categories.find((c) => !c.parentId) ?? categories[0];
+          this.selectCategory(firstRoot);
+        }
+      });
   }
 
   changePage(page: number): void {
@@ -646,6 +1183,7 @@ export class ProductCategoriesPage implements OnInit {
 
   onSearch(term: string): void {
     this.query = term;
+    this.querySignal.set(term);
     this.categoryPageIndex.set(0);
     this.loadCategories();
   }
@@ -668,13 +1206,43 @@ export class ProductCategoriesPage implements OnInit {
 
   editCategory(category: ProductCategory): void {
     this.editingId.set(category.id);
-    this.form = { nom: category.name, description: category.description ?? '', icon: this.categoryIcons.normalize(category.icon) };
+    this.form = {
+      nom: category.name,
+      description: category.description ?? '',
+      icon: this.categoryIcons.normalize(category.icon),
+      couleur: category.color || '#2563eb',
+      parentId: category.parentId ?? null,
+      actif: category.active !== false,
+    };
+    this.error.set(null);
     this.showModal.set(true);
   }
 
   openCreateModal(): void {
     this.editingId.set(null);
-    this.form = { nom: '', description: '', icon: this.categoryIcons.defaultCode };
+    this.form = {
+      nom: '',
+      description: '',
+      icon: this.categoryIcons.defaultCode,
+      couleur: '#2563eb',
+      parentId: null,
+      actif: true,
+    };
+    this.error.set(null);
+    this.showModal.set(true);
+  }
+
+  openCreateSubcategoryModal(parent: ProductCategory, event?: MouseEvent): void {
+    event?.stopPropagation();
+    this.editingId.set(null);
+    this.form = {
+      nom: '',
+      description: '',
+      icon: this.categoryIcons.normalize(parent.icon),
+      couleur: parent.color || '#2563eb',
+      parentId: parent.id,
+      actif: true,
+    };
     this.error.set(null);
     this.showModal.set(true);
   }
@@ -698,7 +1266,14 @@ export class ProductCategoriesPage implements OnInit {
 
   resetForm(): void {
     this.editingId.set(null);
-    this.form = { nom: '', description: '', icon: this.categoryIcons.defaultCode };
+    this.form = {
+      nom: '',
+      description: '',
+      icon: this.categoryIcons.defaultCode,
+      couleur: '#2563eb',
+      parentId: null,
+      actif: true,
+    };
     this.error.set(null);
   }
 
@@ -707,6 +1282,9 @@ export class ProductCategoriesPage implements OnInit {
       nom: this.form.nom.trim(),
       description: this.form.description?.trim() || undefined,
       icon: this.categoryIcons.normalize(this.form.icon),
+      ...(this.form.couleur ? { couleur: this.form.couleur } : {}),
+      ...(this.form.parentId !== undefined ? { parentId: this.form.parentId } : {}),
+      ...(this.form.actif !== undefined ? { actif: this.form.actif } : {}),
     };
     if (!request.nom) {
       this.error.set(this.translate.instant('products.categories.nameRequired'));
@@ -721,11 +1299,18 @@ export class ProductCategoriesPage implements OnInit {
     } else {
       this.categoryIntentFactory.create(request);
     }
-    const request$ = editingId ? this.categoryRepository.update(editingId, request) : this.categoryRepository.create(request);
+    const request$ = editingId
+      ? this.categoryRepository.update(editingId, request)
+      : this.categoryRepository.create(request);
     request$
       .pipe(
-        catchError(() => {
-          this.toast.error(this.translate.instant('products.categories.saveBackendError'));
+        catchError((err) => {
+          const code = err?.error?.code ?? err?.error?.error;
+          if (code === 'CATEGORY_CYCLE') {
+            this.toast.error(this.translate.instant('products.categories.cycle_error'));
+          } else {
+            this.toast.error(this.translate.instant('products.categories.saveBackendError'));
+          }
           return of(null);
         }),
         finalize(() => this.saving.set(false)),
@@ -744,6 +1329,10 @@ export class ProductCategoriesPage implements OnInit {
   }
 
   deleteCategory(category: ProductCategory): void {
+    if (this.childCountFor(category) > 0) {
+      this.error.set(this.translate.instant('products.categories.delete_has_children'));
+      return;
+    }
     if (category.productsCount > 0) {
       this.error.set(this.translate.instant('products.categories.deleteUxRefused'));
       return;
@@ -760,8 +1349,15 @@ export class ProductCategoriesPage implements OnInit {
     this.categoryRepository
       .delete(category.id)
       .pipe(
-        catchError(() => {
-          this.toast.error(this.translate.instant('products.categories.deleteBackendError'));
+        catchError((err) => {
+          const code = err?.error?.code ?? err?.error?.error;
+          if (code === 'CATEGORY_HAS_CHILDREN') {
+            this.toast.error(this.translate.instant('products.categories.delete_has_children'));
+          } else if (code === 'CATEGORY_HAS_PRODUCTS') {
+            this.toast.error(this.translate.instant('products.categories.deleteUxRefused'));
+          } else {
+            this.toast.error(this.translate.instant('products.categories.deleteBackendError'));
+          }
           return of(null);
         }),
         finalize(() => { this.deleting.set(false); this.deleteConfirmOpen.set(false); this.deleteTarget.set(null); }),
@@ -846,6 +1442,7 @@ export class ProductCategoriesPage implements OnInit {
         this.clearIndividualCategoryTarget(product.id);
         this.productPageIndex.set(0);
         this.loadCategories();
+        this.loadAvailableCategories();
         this.loadProducts();
       });
   }
@@ -1035,6 +1632,7 @@ export class ProductCategoriesPage implements OnInit {
         this.success.set(this.translate.instant('products.categories.bulkSuccess', { count: productIds.length }));
       }
       this.loadCategories();
+      this.loadAvailableCategories();
       this.loadProducts();
     });
   }
@@ -1072,6 +1670,7 @@ export class ProductCategoriesPage implements OnInit {
         this.selectedProductForCategory.set(null);
         this.productPageIndex.set(0);
         this.loadCategories();
+        this.loadAvailableCategories();
         this.loadProducts();
       });
   }
@@ -1091,14 +1690,15 @@ export class ProductCategoriesPage implements OnInit {
     return this.currencySvc.format(value);
   }
 
-  productSalePrice(product: import('../models/product.model').ProductSummary): string {
+  productSalePrice(product: ProductSummary): string {
     if (product.pricing?.saleTtc === null) return '—';
     const amount = product.salePrice ?? product.pricing?.saleTtc;
     return this.currencySvc.formatInCurrency(amount, product.pricing?.currency ?? null);
   }
 
   totalProductsCount(): number {
-    return (this.categoriesPage()?.content || []).reduce((sum, category) => sum + (category.productsCount ?? 0), 0);
+    const source = this.allTreeSource();
+    return source.reduce((sum, category) => sum + (category.productsCount ?? 0), 0);
   }
 
   initials(product: ProductSummary): string {

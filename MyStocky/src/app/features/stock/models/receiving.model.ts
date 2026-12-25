@@ -44,18 +44,33 @@ export interface ReceiptHistoryEntry {
   receivedAt: string;
 }
 
+export interface PurchaseOrderEvent {
+  id: string;
+  type: string;
+  label: string;
+  actor: string;
+  timestamp: string;
+}
+
 export interface PurchaseOrderResponse {
   id: string;
   supplierId: string;
   supplierName?: string;
   supplierCode?: string;
   supplierInvoiceRef?: string;
+  expectedDate?: string | null;
+  notes?: string;
+  totalHT?: number;
+  totalVAT?: number;
   totalTTC?: number;
+  orderedQuantityTotal?: number;
+  receivedQuantityTotal?: number;
   locationCode: string;
   currency: string;
   status: PurchaseOrderStatus;
   lines: PurchaseOrderLineResponse[];
   receiptHistory?: ReceiptHistoryEntry[];
+  events?: PurchaseOrderEvent[];
   createdAt: string;
   approvedAt: string | null;
   closedAt: string | null;
@@ -67,6 +82,8 @@ export interface CreatePurchaseOrderRequest {
   locationCode: string;
   currency?: string;
   supplierInvoiceRef?: string;
+  expectedDate?: string | null;
+  notes?: string;
   lines: CreatePurchaseOrderLine[];
 }
 
@@ -81,6 +98,22 @@ export interface CreatePurchaseOrderLine {
   vatRate?: number;
 }
 
+export interface SupplierContact {
+  name: string;
+  role?: string;
+  phone?: string;
+  email?: string;
+  primary?: boolean;
+}
+
+export interface SupplierActivityEntry {
+  id: string;
+  type: string;
+  message: string;
+  timestamp: string;
+  user?: string;
+}
+
 export interface SupplierResponse {
   id: string;
   name: string;
@@ -88,6 +121,16 @@ export interface SupplierResponse {
   matriculeFiscal: string;
   contactEmail: string;
   phone: string;
+  address?: string;
+  city?: string;
+  paymentTerms?: string;
+  contacts?: SupplierContact[];
+  activity?: SupplierActivityEntry[];
+  ordersCount?: number;
+  openOrdersCount?: number;
+  receptionsCount?: number;
+  totalOrderedTTC?: number;
+  lastActivityAt?: string | null;
   active: boolean;
 }
 
@@ -97,6 +140,9 @@ export interface CreateSupplierRequest {
   matriculeFiscal: string;
   contactEmail?: string | null;
   phone?: string | null;
+  address?: string | null;
+  city?: string | null;
+  paymentTerms?: string | null;
 }
 
 export interface ReceiveRequest {

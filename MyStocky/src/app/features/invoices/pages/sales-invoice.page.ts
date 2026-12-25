@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -5,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
+import { ApiUrlService } from '../../../core/services/api-url.service';
 import { CartDraftStorageService, CartRecoverySnapshot } from '../../../core/services/cart-draft-storage.service';
 import { UserContextService } from '../../../core/services/user-context.service';
 import { AuthSessionService } from '../../../core/services/auth-session.service';
@@ -19,6 +21,7 @@ import { ProductRepository } from '../../products/data/product.repository';
 import { ProductSummary } from '../../products/models/product.model';
 import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
 import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
+import { SmpDocumentActionBarComponent } from '../../../shared/ui/smp-document-action-bar.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { PaymentSummaryComponent } from '../../../shared/ui/payment-summary.component';
 import { InvoiceHeaderComponent } from '../components/invoice-header/invoice-header.component';
@@ -35,39 +38,38 @@ import { ProductImageCarouselComponent } from '../../products/components/product
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {class: 'smp-page-host'},
-  imports: [CommonModule, FormsModule, CustomerInsightsPanelComponent, InvoicePageSkeletonComponent, TranslatePipe, SmpEnumPipe, RouterLink, SmpButtonComponent, StatusBadgeComponent, PaymentSummaryComponent, InvoiceHeaderComponent, ServicePriceDialogComponent, InvoiceLineGridComponent, ConfirmModalComponent, SessionContextBannerComponent, NumericPadComponent, ProductImageCarouselComponent],
+  imports: [CommonModule, FormsModule, CustomerInsightsPanelComponent, InvoicePageSkeletonComponent, TranslatePipe, SmpEnumPipe, RouterLink, SmpButtonComponent, SmpDocumentActionBarComponent, StatusBadgeComponent, PaymentSummaryComponent, InvoiceHeaderComponent, ServicePriceDialogComponent, InvoiceLineGridComponent, ConfirmModalComponent, SessionContextBannerComponent, NumericPadComponent, ProductImageCarouselComponent],
   template: `
     <app-invoice-page-skeleton *ngIf="facade.loading()" />
     <article class="invoice-workspace sale" [class.mobile-payment-dock-visible]="showMobilePaymentDock()" *ngIf="!facade.loading()">
-      <!-- Zone A: Compact Commercial Document Titlebar -->
-      <header class="doc-titlebar">
-        <div class="doc-title-block">
-          <div class="doc-eyebrow-row">
-            <span class="doc-eyebrow">{{ 'invoices.sale_page.workspace.doc_eyebrow' | translate }}</span>
-            <app-status-badge
-              [label]="statusLabel()"
-              [tone]="facade.createdInvoice() ? 'primary' : 'secondary'"
-            />
-          </div>
-          <h2 class="doc-title tabular">{{ pageTitle() }}</h2>
-        </div>
+      <!-- Zone A: Compact Commercial Document Action Bar -->
+      <app-smp-document-action-bar
+        [label]="'invoices.sale_page.workspace.doc_eyebrow' | translate"
+        [reference]="pageTitle()"
+        [statusLabel]="statusLabel()"
+        [statusTone]="facade.createdInvoice() ? 'primary' : 'secondary'"
+        [hint]="documentBarHint()"
+        [ariaLabel]="'invoices.sale_page.workspace.zone_header' | translate"
+      >
+        <button
+          *ngIf="facade.selectedCustomer()"
+          smpButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          (click)="customerInsightsOpen.set(!customerInsightsOpen())"
+        >
+          {{ (customerInsightsOpen() ? 'invoices.sale_page.workspace.hide_doc_options' : 'invoices.sale_page.workspace.more_doc_options') | translate }}
+        </button>
+        <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/sale">{{ 'invoices.sale_page.catalog_title' | translate }}</a>
+        <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/history">{{ 'invoices.sale_page.workspace.back_to_history' | translate }}</a>
+        <button smpButton variant="primary" size="sm" type="button" (click)="onNewSale()">{{ 'invoices.sale_page.new_sale' | translate }}</button>
+      </app-smp-document-action-bar>
 
-        <div class="doc-title-actions">
-          <button
-            *ngIf="facade.selectedCustomer()"
-            smpButton
-            variant="ghost"
-            size="sm"
-            type="button"
-            (click)="customerInsightsOpen.set(!customerInsightsOpen())"
-          >
-            {{ (customerInsightsOpen() ? 'invoices.sale_page.workspace.hide_doc_options' : 'invoices.sale_page.workspace.more_doc_options') | translate }}
-          </button>
-          <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/sale">{{ 'invoices.sale_page.catalog_title' | translate }}</a>
-          <a smpButton variant="secondary" size="sm" routerLink="/app/invoices/history">{{ 'invoices.sale_page.workspace.back_to_history' | translate }}</a>
-          <button smpButton variant="primary" size="sm" type="button" (click)="onNewSale()">{{ 'invoices.sale_page.new_sale' | translate }}</button>
-        </div>
-      </header>
+      <div class="preview-memory-banner" *ngIf="isInMemoryPreview()" role="note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span>{{ 'invoices.sale_page.workspace.preview_memory_note' | translate }}</span>
+      </div>
 
       <app-session-context-banner />
 
@@ -250,12 +252,14 @@ import { ProductImageCarouselComponent } from '../../products/components/product
                 (linePriceEnter)="focusLinePrice($event)"
                 (lineDiscountChange)="facade.touchCart()"
                 (lineRemove)="onRemoveLine($event)"
+                (lineDuplicate)="onDuplicateLine($event)"
                 (lineFocused)="onLineFocused($event)"
+                (lineFieldFocused)="onLineFieldFocused($event)"
                 (priceSubmit)="focusPaymentAmount()"
                 (addManualLine)="facade.addManualLine()"
               />
 
-              <!-- Integrated POS Numeric Keypad for Active Cart Line Quantity -->
+              <!-- Integrated POS Numeric Keypad for Active Cart Line Quantity or Unit Price -->
               <section
                 class="cart-keypad-panel"
                 *ngIf="keypadOpen() && facade.lines().length > 0"
@@ -275,12 +279,33 @@ import { ProductImageCarouselComponent } from '../../products/components/product
                       <strong>{{ line.designation || ('invoices.sale_page.empty_line' | translate) }}</strong>
                     </div>
                   </div>
-                  <button type="button" class="ckp-close" (click)="keypadOpen.set(false)" [attr.aria-label]="'common.close' | translate">×</button>
+                  <div class="ckp-head-actions">
+                    <div class="ckp-target-switch" role="group" [attr.aria-label]="'invoices.cart_keypad.title' | translate">
+                      <button
+                        type="button"
+                        class="ckp-target-btn"
+                        [class.active]="keypadTarget() === 'quantity'"
+                        (click)="keypadTarget.set('quantity')"
+                      >
+                        {{ 'invoices.sale_page.workspace.keypad_target_qty' | translate }}
+                      </button>
+                      <button
+                        type="button"
+                        class="ckp-target-btn"
+                        [class.active]="keypadTarget() === 'price'"
+                        [disabled]="!!activeLine()?.unitPriceUnavailable"
+                        (click)="keypadTarget.set('price')"
+                      >
+                        {{ 'invoices.sale_page.workspace.keypad_target_price' | translate }}
+                      </button>
+                    </div>
+                    <button type="button" class="ckp-close" (click)="keypadOpen.set(false)" [attr.aria-label]="'common.close' | translate">×</button>
+                  </div>
                 </div>
 
                 <div class="ckp-body" *ngIf="activeLine() as line">
                   <div class="ckp-side">
-                    <div class="ckp-presets">
+                    <div class="ckp-presets" *ngIf="keypadTarget() === 'quantity'">
                       <span class="ckp-preset-label">{{ 'invoices.cart_keypad.presets_label' | translate }}</span>
                       <div class="ckp-preset-grid">
                         <button type="button" class="ckp-preset-btn" *ngFor="let p of qtyPresets" [disabled]="facade.saving()" (click)="applyPresetQty(p)">{{ p }}</button>
@@ -308,6 +333,7 @@ import { ProductImageCarouselComponent } from '../../products/components/product
                     </div>
                   </div>
                   <app-numeric-pad
+                    *ngIf="keypadTarget() === 'quantity'"
                     mode="QUANTITY"
                     [value]="line.quantity"
                     [unit]="line.unit"
@@ -316,6 +342,18 @@ import { ProductImageCarouselComponent } from '../../products/components/product
                     [disabled]="facade.saving()"
                     [contextLabel]="'invoices.cart_keypad.qty_label' | translate"
                     (valueChange)="onKeypadQuantityChange($event)"
+                  />
+                  <app-numeric-pad
+                    *ngIf="keypadTarget() === 'price'"
+                    mode="MONEY"
+                    [value]="line.unitPrice ?? 0"
+                    [unit]="facade.currencySvc.symbol()"
+                    [locale]="facade.currencySvc.locale()"
+                    [max]="null"
+                    [maxFractionDigits]="facade.currencySvc.decimals() ?? 3"
+                    [disabled]="facade.saving() || !!line.unitPriceUnavailable"
+                    [contextLabel]="'invoices.sale_page.workspace.col_unit_price' | translate"
+                    (valueChange)="onKeypadPriceChange($event)"
                   />
                 </div>
               </section>
@@ -339,6 +377,8 @@ import { ProductImageCarouselComponent } from '../../products/components/product
           (click)="facade.createPendingInvoice()"
         >{{ 'invoices.sale_page.create_pending' | translate }}</button>
         <app-payment-summary
+          [compactCommercialSummary]="true"
+          [grossSubtotal]="displayGrossSubtotal()"
           [totalAmount]="displayPaymentAmount()"
           [lineCount]="facade.paymentLineCount()"
           [paymentMode]="facade.paymentMode"
@@ -498,7 +538,7 @@ import { ProductImageCarouselComponent } from '../../products/components/product
 
       .active-workspace {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(320px, 360px);
+        grid-template-columns: minmax(0, 1fr) minmax(300px, 330px);
         gap: 12px;
         align-items: start;
         min-width: 0;
@@ -506,7 +546,7 @@ import { ProductImageCarouselComponent } from '../../products/components/product
         max-width: none;
       }
       :host-context(.shell.collapsed) .active-workspace {
-        grid-template-columns: minmax(0, 1fr) minmax(340px, 384px);
+        grid-template-columns: minmax(0, 1fr) minmax(310px, 336px);
         gap: 14px;
       }
 
@@ -625,6 +665,20 @@ import { ProductImageCarouselComponent } from '../../products/components/product
       }
       .draft-banner span { font-weight: 700; font-size: .86rem; flex: 1; }
 
+      .preview-memory-banner {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px;
+        border: 1px solid color-mix(in srgb, var(--smp-info, #2563eb) 28%, var(--smp-border));
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--smp-info, #2563eb) 8%, var(--smp-surface));
+        color: var(--smp-text-secondary);
+        font-size: .76rem;
+        font-weight: 600;
+      }
+      .preview-memory-banner svg { flex-shrink: 0; color: var(--smp-info, #2563eb); }
+
       .payment-column { position: sticky; inset-block-start: 10px; display: grid; gap: 10px; align-content: start; min-width: 0; }
       .payment-column > .pending-create-btn { width: 100%; min-height: 40px; justify-content: center; }
       .smart-action-dock[hidden] { display: none; }
@@ -632,7 +686,33 @@ import { ProductImageCarouselComponent } from '../../products/components/product
       .persisted-prod-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
       .persisted-prod-row > div { display: grid; gap: 2px; min-width: 0; }
       .cart-keypad-panel { display: grid; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--smp-border-strong); background: var(--smp-surface-soft); }
-      .ckp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .ckp-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+      .ckp-head-actions { display: flex; align-items: center; gap: 8px; }
+      .ckp-target-switch {
+        display: inline-flex;
+        padding: 2px;
+        border: 1px solid var(--smp-border-strong);
+        border-radius: 7px;
+        background: var(--smp-surface);
+        gap: 2px;
+      }
+      .ckp-target-btn {
+        height: 26px;
+        padding: 0 9px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--smp-muted);
+        font: inherit;
+        font-size: .74rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .ckp-target-btn.active {
+        background: var(--smp-primary);
+        color: #fff;
+      }
+      .ckp-target-btn:disabled { opacity: .45; cursor: not-allowed; }
       .ckp-line-selector { display: flex; align-items: center; gap: 9px; min-width: 0; }
       .ckp-line-copy { display: grid; gap: 1px; min-width: 0; }
       .ckp-eyebrow { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--smp-muted); }
@@ -713,6 +793,8 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
   readonly cartLineSubtotals = computed(() => this.facade.lines().map((line) => this.facade.lineTotal(line)));
   readonly activeClientLineId = signal<string | null>(null);
   readonly keypadOpen = signal(false);
+  readonly keypadTarget = signal<'quantity' | 'price'>('quantity');
+  readonly isInMemoryPreview = signal(false);
   readonly customerInsightsOpen = signal(false);
   readonly quickSearchResults = signal<ProductSummary[]>([]);
   readonly quickSearchLoading = signal(false);
@@ -754,6 +836,8 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
   private readonly customerRepo = inject(CustomerRepository);
   private readonly productRepo = inject(ProductRepository);
   private readonly toast = inject(ToastService);
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = inject(ApiUrlService);
   private pendingSnapshot: CartRecoverySnapshot | null = null;
   private newSaleNavigationPending = false;
   @ViewChild('quickSearchInput') private readonly quickSearchInput?: ElementRef<HTMLInputElement>;
@@ -845,6 +929,37 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
       ? this.translate.instant('financial_breakdown.amount_unavailable')
       : this.facade.currencySvc.format(amount);
   }
+
+  displayGrossSubtotal(): ReturnType<InvoiceFacade['totalTTC']> | null {
+    const invoice = this.facade.createdInvoice();
+    return invoice ? (invoice.montantTTC ?? invoice.netAEncaisser ?? null) : (this.facade.totalTTC() ?? null);
+  }
+
+  displayGrossSubtotalLabel(): string {
+    const raw = this.displayGrossSubtotal();
+    if (raw == null) return this.translate.instant('financial_breakdown.amount_unavailable');
+    return this.facade.currencySvc.format(raw);
+  }
+
+  readonly documentBarHint = computed(() => {
+    this.languageChange();
+    const parts: string[] = [
+      this.translate.instant('invoices.sale_page.workspace.lines_badge', { count: this.facade.lines().length }),
+    ];
+    const stock = this.stockKpi();
+    if (stock && stock.lowCount > 0) {
+      parts.push(this.translate.instant('invoices.sale_page.workspace.stock_alert_count', { count: stock.lowCount }));
+    }
+    const cash = this.userContext.context().cash;
+    parts.push(
+      this.translate.instant(
+        cash.status === 'OUVERTE'
+          ? 'invoices.sale_page.workspace.origin_session'
+          : 'invoices.sale_page.workspace.origin_out_of_session',
+      ),
+    );
+    return parts.join(' · ');
+  });
 
   paymentActionLabel(): string {
     return this.auth.role() === 'ADMIN'
@@ -944,6 +1059,15 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     this.facade.init();
+
+    this.http.get<{ dbStatus?: string }>(this.apiUrl.url('/system/health')).pipe(
+      catchError(() => of(null)),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((health) => {
+      if (health?.dbStatus === 'IN_MEMORY_STUB') {
+        this.isInMemoryPreview.set(true);
+      }
+    });
 
     this.quickSearch$.pipe(
       debounceTime(200),
@@ -1233,6 +1357,20 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
     if (clientLineId) this.activeClientLineId.set(clientLineId);
   }
 
+  onLineFieldFocused(event: { clientLineId: string; field: 'quantity' | 'price' }): void {
+    if (event.clientLineId) this.activeClientLineId.set(event.clientLineId);
+    this.keypadTarget.set(event.field);
+  }
+
+  onDuplicateLine(index: number): void {
+    if (this.facade.saving()) return;
+    const newId = this.facade.duplicateLine(index);
+    if (newId) {
+      this.activeClientLineId.set(newId);
+      this.toast.success(this.translate.instant('invoices.sale_page.workspace.line_duplicated'));
+    }
+  }
+
   toggleCartKeypad(): void {
     const next = !this.keypadOpen();
     this.keypadOpen.set(next);
@@ -1243,6 +1381,9 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
 
   selectLineForKeypad(line: InvoiceLineDraft): void {
     if (line.clientLineId) this.activeClientLineId.set(line.clientLineId);
+    if (this.keypadTarget() === 'price' && line.unitPriceUnavailable) {
+      this.keypadTarget.set('quantity');
+    }
   }
 
   onKeypadQuantityChange(value: number): void {
@@ -1253,6 +1394,15 @@ export class SalesInvoicePage implements OnInit, AfterViewInit, OnDestroy {
     const max = this.activeLineStockMax();
     const safeVal = Math.max(0, Number.isFinite(value) ? value : 0);
     line.quantity = max !== null ? Math.min(safeVal, max) : safeVal;
+    this.facade.touchCart();
+  }
+
+  onKeypadPriceChange(value: number): void {
+    const idx = this.activeLineIndex();
+    if (idx < 0 || this.facade.saving()) return;
+    const line = this.facade.lines()[idx];
+    if (!line || line.unitPriceUnavailable) return;
+    line.unitPrice = Math.max(0, Number.isFinite(value) ? value : 0);
     this.facade.touchCart();
   }
 

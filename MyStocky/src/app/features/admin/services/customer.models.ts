@@ -36,6 +36,15 @@ export interface CustomerSegmentResponse {
   summary?: string;
 }
 
+export interface CustomerListSummary {
+  totalCustomers: number;
+  activeCustomers: number;
+  inactiveCustomers: number;
+  segmentedCustomers: number;
+  active30d?: number;
+  withBalance?: number;
+}
+
 export interface CustomerInsights {
   customerId: number;
   customerName: string;
@@ -43,6 +52,10 @@ export interface CustomerInsights {
   loyaltyLevel: string | null;
   totalInvoices: number;
   totalRevenue: number;
+  collectedAmount?: number;
+  returnedAmount?: number;
+  returnsCount?: number;
+  remainingBalance?: number;
   averageBasket: number;
   firstPurchaseDate: string | null;
   lastPurchaseDate: string | null;

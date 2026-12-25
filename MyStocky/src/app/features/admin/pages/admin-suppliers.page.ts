@@ -28,10 +28,38 @@ interface SupplierEdit {
   matriculeFiscal: string;
   contactEmail: string;
   phone: string;
+  address: string;
+  city: string;
+  paymentTerms: string;
   active: boolean;
 }
 
-type SupplierTab = 'identity' | 'orders' | 'products' | 'documents';
+type SupplierTab = 'identity' | 'contacts' | 'products' | 'orders' | 'receptions' | 'documents' | 'activity';
+
+interface SupplierReceptionItem {
+  id: string;
+  orderId: string;
+  productId: string;
+  productName: string;
+  unit: string;
+  quantityReceived: number;
+  baseUnit: string;
+  factorToBase: number;
+  baseQuantityAdded: number;
+  locationCode: string;
+  supplierInvoiceRef?: string;
+  receivedBy: string;
+  receivedAt: string;
+}
+
+interface SupplierActivityItem {
+  id: string;
+  kind: 'supplier' | 'order' | 'reception';
+  title: string;
+  meta: string;
+  timestamp: string;
+  orderId?: string;
+}
 
 interface SupplierProductRef {
   productId: string;
@@ -108,8 +136,8 @@ interface SupplierProductRef {
               <strong class="kpi-value">{{ inactiveCount() }}</strong>
             </article>
             <article class="kpi-tile tone-violet">
-              <span class="kpi-label">{{ 'commercial.suppliers.kpi_contact_page' | translate }}</span>
-              <strong class="kpi-value">{{ withContactCount() }}</strong>
+              <span class="kpi-label">{{ 'commercial.suppliers.kpi_open_orders' | translate }}</span>
+              <strong class="kpi-value">{{ directoryOpenOrdersCount() }}</strong>
             </article>
           </section>
 
@@ -173,8 +201,9 @@ interface SupplierProductRef {
               <div class="table-row head">
                 <span>{{ 'admin.suppliers.col_name' | translate }}</span>
                 <span>{{ 'admin.suppliers.col_code' | translate }}</span>
-                <span>{{ 'admin.suppliers.col_tax_id' | translate }}</span>
                 <span>{{ 'admin.suppliers.col_phone' | translate }}</span>
+                <span>{{ 'commercial.suppliers.col_orders' | translate }}</span>
+                <span>{{ 'commercial.suppliers.col_last_activity' | translate }}</span>
                 <span>{{ 'commercial.common.col_status' | translate }}</span>
                 <span></span>
               </div>
@@ -193,11 +222,16 @@ interface SupplierProductRef {
               >
                 <span class="cell-primary">
                   <strong>{{ s.name }}</strong>
-                  <small>{{ s.contactEmail || s.code }}</small>
+                  <small>{{ s.contactEmail || s.city || s.matriculeFiscal || s.code }}</small>
                 </span>
                 <span class="cell-mono"><small class="mobile-label">{{ 'admin.suppliers.col_code' | translate }}</small>{{ s.code || '—' }}</span>
-                <span class="cell-mono"><small class="mobile-label">{{ 'admin.suppliers.col_tax_id' | translate }}</small>{{ s.matriculeFiscal || '—' }}</span>
                 <span class="cell-mono"><small class="mobile-label">{{ 'admin.suppliers.col_phone' | translate }}</small>{{ s.phone || '—' }}</span>
+                <span class="cell-orders">
+                  <small class="mobile-label">{{ 'commercial.suppliers.col_orders' | translate }}</small>
+                  <strong>{{ s.ordersCount ?? 0 }}</strong>
+                  <span class="orders-sub" *ngIf="(s.openOrdersCount ?? 0) > 0">· {{ s.openOrdersCount }} {{ 'commercial.suppliers.open_short' | translate }}</span>
+                </span>
+                <span class="cell-mono cell-muted"><small class="mobile-label">{{ 'commercial.suppliers.col_last_activity' | translate }}</small>{{ s.lastActivityAt ? (s.lastActivityAt | date:'dd/MM/yyyy') : '—' }}</span>
                 <span class="cell-status">
                   <span class="status-pill" [class.active]="s.active" [class.inactive]="!s.active">
                     {{ s.active ? ('admin.suppliers.status_active' | translate) : ('admin.suppliers.status_inactive' | translate) }}
@@ -205,17 +239,8 @@ interface SupplierProductRef {
                 </span>
                 <div class="row-actions" (click)="$event.stopPropagation()">
                   <button smpButton variant="ghost" size="sm" type="button" (click)="openPanel(s)">{{ 'commercial.suppliers.open_panel' | translate }}</button>
-                  <a smpButton variant="link" size="sm" routerLink="/app/stock/receiving/new" [queryParams]="{ supplierId: s.id }">{{ 'commercial.suppliers.quick_order_short' | translate }}</a>
                   <button smpButton variant="ghost" size="sm" type="button" (click)="editSupplier(s)">{{ 'admin.suppliers.edit' | translate }}</button>
-                  <button
-                    smpButton
-                    size="sm"
-                    type="button"
-                    [variant]="s.active ? 'warning' : 'success'"
-                    (click)="confirmToggleActivation(s)"
-                  >
-                    {{ s.active ? ('admin.suppliers.deactivate' | translate) : ('admin.suppliers.activate' | translate) }}
-                  </button>
+                  <a smpButton variant="link" size="sm" routerLink="/app/stock/receiving/new" [queryParams]="{ supplierId: s.id }">{{ 'commercial.suppliers.quick_order_short' | translate }}</a>
                 </div>
               </div>
             </div>
@@ -291,6 +316,18 @@ interface SupplierProductRef {
                 <span>{{ 'admin.suppliers.phone' | translate }}</span>
                 <input type="tel" [(ngModel)]="edit.phone" name="phone" autocomplete="tel" />
               </label>
+              <label>
+                <span>{{ 'commercial.suppliers.address' | translate }}</span>
+                <input type="text" [(ngModel)]="edit.address" name="address" autocomplete="street-address" />
+              </label>
+              <label>
+                <span>{{ 'commercial.suppliers.city' | translate }}</span>
+                <input type="text" [(ngModel)]="edit.city" name="city" autocomplete="address-level2" />
+              </label>
+              <label class="tax-id-field">
+                <span>{{ 'commercial.suppliers.payment_terms' | translate }}</span>
+                <input type="text" [(ngModel)]="edit.paymentTerms" name="paymentTerms" placeholder="30 jours fin de mois" />
+              </label>
             </div>
           </div>
 
@@ -327,23 +364,32 @@ interface SupplierProductRef {
           {{ s.active ? ('admin.suppliers.status_active' | translate) : ('admin.suppliers.status_inactive' | translate) }}
         </span>
 
-        <!-- Tabs -->
+        <!-- 7-Tab Navigation -->
         <nav class="panel-tabs" role="tablist">
           <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'identity'" [attr.aria-selected]="activeTab() === 'identity'" (click)="activeTab.set('identity')">
             {{ 'commercial.suppliers.tab_identity' | translate }}
           </button>
-          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'orders'" [attr.aria-selected]="activeTab() === 'orders'" (click)="activeTab.set('orders')">
-            {{ 'commercial.suppliers.tab_orders' | translate }} ({{ linkedOrders().length }})
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'contacts'" [attr.aria-selected]="activeTab() === 'contacts'" (click)="activeTab.set('contacts')">
+            {{ 'commercial.suppliers.tab_contacts' | translate }} ({{ s.contacts?.length ?? 0 }})
           </button>
           <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'products'" [attr.aria-selected]="activeTab() === 'products'" (click)="activeTab.set('products')">
             {{ 'commercial.suppliers.tab_products' | translate }} ({{ productReferences().length }})
           </button>
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'orders'" [attr.aria-selected]="activeTab() === 'orders'" (click)="activeTab.set('orders')">
+            {{ 'commercial.suppliers.tab_orders' | translate }} ({{ linkedOrders().length }})
+          </button>
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'receptions'" [attr.aria-selected]="activeTab() === 'receptions'" (click)="activeTab.set('receptions')">
+            {{ 'commercial.suppliers.tab_receptions' | translate }} ({{ linkedReceptions().length }})
+          </button>
           <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'documents'" [attr.aria-selected]="activeTab() === 'documents'" (click)="activeTab.set('documents')">
             {{ 'commercial.suppliers.tab_documents' | translate }} ({{ documentsCount() }})
           </button>
+          <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'activity'" [attr.aria-selected]="activeTab() === 'activity'" (click)="activeTab.set('activity')">
+            {{ 'commercial.suppliers.tab_activity' | translate }} ({{ activityTimeline().length }})
+          </button>
         </nav>
 
-        <!-- TAB 1: IDENTITY & PROCUREMENT FLOW -->
+        <!-- TAB 1: GENERAL & PROCUREMENT FLOW -->
         <ng-container *ngIf="activeTab() === 'identity'">
           <section class="panel-card">
             <header class="panel-card-head">
@@ -365,6 +411,14 @@ interface SupplierProductRef {
               <div>
                 <dt>{{ 'admin.suppliers.phone' | translate }}</dt>
                 <dd class="mono">{{ s.phone || '—' }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'commercial.suppliers.address' | translate }}</dt>
+                <dd>{{ s.address || '—' }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'commercial.suppliers.payment_terms' | translate }}</dt>
+                <dd>{{ s.paymentTerms || '—' }}</dd>
               </div>
             </dl>
           </section>
@@ -410,7 +464,33 @@ interface SupplierProductRef {
           </section>
         </ng-container>
 
-        <!-- TAB 2: PURCHASE ORDERS & RECEIVINGS -->
+        <!-- TAB 2: CONTACTS -->
+        <ng-container *ngIf="activeTab() === 'contacts'">
+          <section class="panel-card">
+            <header class="panel-card-head">
+              <h3>{{ 'commercial.suppliers.contacts_title' | translate }}</h3>
+            </header>
+
+            <p class="panel-empty" *ngIf="!s.contacts || s.contacts.length === 0">
+              {{ 'commercial.suppliers.no_contacts' | translate }}
+            </p>
+
+            <div class="linked-list" *ngIf="s.contacts && s.contacts.length > 0">
+              <div *ngFor="let c of s.contacts" class="linked-row static">
+                <div class="linked-main">
+                  <strong>
+                    {{ c.name }}
+                    <span class="po-badge primary" *ngIf="c.primary">{{ 'commercial.suppliers.primary_contact' | translate }}</span>
+                  </strong>
+                  <small>{{ c.role || '—' }}</small>
+                  <small class="mono">{{ c.phone || '—' }}<ng-container *ngIf="c.email"> · {{ c.email }}</ng-container></small>
+                </div>
+              </div>
+            </div>
+          </section>
+        </ng-container>
+
+        <!-- TAB 3: PURCHASE ORDERS & RECEIVINGS -->
         <ng-container *ngIf="activeTab() === 'orders'">
           <section class="panel-kpi-grid-3" *ngIf="!panelLoading() && linkedOrders().length > 0">
             <article class="panel-kpi">
@@ -495,11 +575,50 @@ interface SupplierProductRef {
           </section>
         </ng-container>
 
-        <!-- TAB 4: PURCHASE INVOICES & SUPPLIER DOCUMENT REFS -->
+        <!-- TAB 5: RECEPTIONS HISTORY -->
+        <ng-container *ngIf="activeTab() === 'receptions'">
+          <section class="panel-card">
+            <header class="panel-card-head">
+              <h3>{{ 'commercial.suppliers.receptions_title' | translate }}</h3>
+              <a class="panel-inline-link" routerLink="/app/stock/audit">
+                {{ 'commercial.suppliers.stock_movements_btn' | translate }} ↗
+              </a>
+            </header>
+
+            <app-skeleton-list *ngIf="panelLoading()" variant="table-row" [rows]="2" />
+
+            <p class="panel-empty" *ngIf="!panelLoading() && linkedReceptions().length === 0">
+              {{ 'commercial.suppliers.no_receptions' | translate }}
+            </p>
+
+            <div class="linked-list" *ngIf="!panelLoading() && linkedReceptions().length > 0">
+              <div *ngFor="let r of linkedReceptions()" class="linked-row static">
+                <div class="linked-main">
+                  <strong>{{ r.productName }}</strong>
+                  <small class="mono">
+                    {{ r.orderId }} · +{{ r.quantityReceived }} {{ r.unit }}
+                    <ng-container *ngIf="r.factorToBase > 1"> (×{{ r.factorToBase }} = +{{ r.baseQuantityAdded }} {{ r.baseUnit }})</ng-container>
+                    · {{ r.locationCode }}
+                  </small>
+                  <small>{{ r.receivedAt | date:'dd/MM/yyyy HH:mm' }} · {{ r.receivedBy }}</small>
+                </div>
+                <div class="linked-side">
+                  <a class="panel-inline-link" [routerLink]="['/app/stock/receiving', r.orderId]">{{ 'commercial.suppliers.open_po' | translate }}</a>
+                  <a class="panel-inline-link" [routerLink]="['/app/stock/movements', r.productId]">{{ 'commercial.suppliers.view_movement' | translate }} ↗</a>
+                </div>
+              </div>
+            </div>
+          </section>
+        </ng-container>
+
+        <!-- TAB 6: PURCHASE INVOICES & SUPPLIER DOCUMENT REFS -->
         <ng-container *ngIf="activeTab() === 'documents'">
           <section class="panel-card">
             <header class="panel-card-head">
               <h3>{{ 'commercial.suppliers.linked_invoices_title' | translate }}</h3>
+              <a class="panel-inline-link" routerLink="/app/invoices/purchase/create" [queryParams]="{ supplierId: s.id }">
+                + {{ 'commercial.suppliers.new_purchase_invoice' | translate }}
+              </a>
             </header>
 
             <app-skeleton-list *ngIf="invoicesLoading()" variant="table-row" [rows]="2" />
@@ -549,6 +668,30 @@ interface SupplierProductRef {
                   <span class="po-badge neutral">{{ 'commercial.suppliers.open_po' | translate }} ↗</span>
                 </div>
               </a>
+            </div>
+          </section>
+        </ng-container>
+
+        <!-- TAB 7: CHRONOLOGICAL ACTIVITY -->
+        <ng-container *ngIf="activeTab() === 'activity'">
+          <section class="panel-card">
+            <header class="panel-card-head">
+              <h3>{{ 'commercial.suppliers.activity_title' | translate }}</h3>
+            </header>
+
+            <p class="panel-empty" *ngIf="activityTimeline().length === 0">
+              {{ 'commercial.suppliers.no_activity' | translate }}
+            </p>
+
+            <div class="activity-list" *ngIf="activityTimeline().length > 0">
+              <div *ngFor="let ev of activityTimeline()" class="activity-row" [class]="ev.kind">
+                <span class="activity-dot" aria-hidden="true"></span>
+                <div class="activity-body">
+                  <strong>{{ ev.title }}</strong>
+                  <small>{{ ev.timestamp | date:'dd/MM/yyyy HH:mm' }} · {{ ev.meta }}</small>
+                </div>
+                <a *ngIf="ev.orderId" class="panel-inline-link" [routerLink]="['/app/stock/receiving', ev.orderId]">{{ ev.orderId }}</a>
+              </div>
             </div>
           </section>
         </ng-container>
@@ -629,7 +772,7 @@ interface SupplierProductRef {
     /* Compact Table */
     .table-card{display:grid;gap:0;padding:0;overflow:hidden;border-radius:var(--smp-radius-md)}
     .data-table{display:grid;gap:0}
-    .table-row{display:grid;grid-template-columns:minmax(180px,1.5fr) minmax(90px,.65fr) minmax(125px,.9fr) minmax(115px,.8fr) minmax(85px,.6fr) auto;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--smp-border-soft);transition:background .12s}
+    .table-row{display:grid;grid-template-columns:minmax(180px,1.5fr) minmax(85px,.6fr) minmax(115px,.8fr) minmax(90px,.65fr) minmax(95px,.7fr) minmax(80px,.55fr) auto;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--smp-border-soft);transition:background .12s}
     .table-row.head{background:var(--smp-surface-soft);border-bottom:1px solid var(--smp-border);font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--smp-muted);padding-block:10px}
     .table-row.clickable{cursor:pointer}
     .table-row.clickable:hover{background:var(--smp-surface-soft)}
@@ -640,11 +783,14 @@ interface SupplierProductRef {
     .cell-primary strong{font-size:.9rem;font-weight:700;color:var(--smp-text)}
     .cell-primary small{font-size:.74rem;color:var(--smp-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .cell-mono{font-size:.81rem;color:var(--smp-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .cell-muted{color:var(--smp-muted)}
+    .cell-orders{font-size:.84rem;color:var(--smp-text);font-variant-numeric:tabular-nums}
+    .orders-sub{font-size:.72rem;font-weight:600;color:var(--smp-primary)}
     .mobile-label{display:none}
     .status-pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:.68rem;font-weight:700}
     .status-pill.active{background:var(--smp-success-soft);color:var(--smp-success-deep,var(--smp-success))}
     .status-pill.inactive{background:var(--smp-warning-soft);color:var(--smp-warning-deep,var(--smp-warning))}
-    .row-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+    .row-actions{display:flex;align-items:center;gap:4px;justify-content:flex-end}
 
     .pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:11px 16px;border-top:1px solid var(--smp-border-soft);background:var(--smp-surface-soft)}
     .page-info{font-size:.8rem;color:var(--smp-muted);font-variant-numeric:tabular-nums}
@@ -722,6 +868,14 @@ interface SupplierProductRef {
     .po-badge.danger{background:var(--smp-danger-soft);color:var(--smp-danger)}
     .po-badge.neutral{background:var(--smp-surface);border:1px solid var(--smp-border);color:var(--smp-muted)}
     .panel-empty{margin:0;font-size:.8rem;color:var(--smp-muted)}
+    .activity-list{display:grid;gap:8px}
+    .activity-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:start;gap:10px;padding:9px 11px;border:1px solid var(--smp-border-soft);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft)}
+    .activity-dot{width:8px;height:8px;border-radius:999px;background:var(--smp-muted);margin-top:5px}
+    .activity-row.order .activity-dot{background:var(--smp-primary)}
+    .activity-row.reception .activity-dot{background:var(--smp-success)}
+    .activity-body{display:grid;gap:2px;min-width:0}
+    .activity-body strong{font-size:.82rem;color:var(--smp-text)}
+    .activity-body small{font-size:.72rem;color:var(--smp-muted)}
     .mono{font-variant-numeric:tabular-nums}
 
     :host-context(html[dir="rtl"]) .table-row,:host-context(html[dir="rtl"]) .form-card{direction:rtl}
@@ -731,9 +885,9 @@ interface SupplierProductRef {
 
     @media(max-width:1080px){
       .kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
-      .table-row{grid-template-columns:minmax(160px,1.4fr) minmax(110px,.85fr) minmax(90px,.65fr) auto}
-      .table-row.head>span:nth-child(2),.table-row:not(.head)>.cell-mono:nth-child(2),
-      .table-row.head>span:nth-child(3),.table-row:not(.head)>.cell-mono:nth-child(3){display:none}
+      .table-row{grid-template-columns:minmax(160px,1.4fr) minmax(90px,.7fr) minmax(85px,.6fr) minmax(85px,.6fr) auto}
+      .table-row.head>span:nth-child(2),.table-row:not(.head)>span:nth-child(2),
+      .table-row.head>span:nth-child(5),.table-row:not(.head)>span:nth-child(5){display:none}
     }
     @media(max-width:768px){
       .kpi-strip{grid-template-columns:1fr 1fr}
@@ -788,7 +942,9 @@ export class AdminSuppliersPage implements OnInit {
 
   readonly activeCount = computed(() => this.suppliers().filter((s) => s.active).length);
   readonly inactiveCount = computed(() => this.suppliers().filter((s) => !s.active).length);
-  readonly withContactCount = computed(() => this.suppliers().filter((s) => Boolean(s.phone || s.contactEmail)).length);
+  readonly directoryOpenOrdersCount = computed(() =>
+    this.suppliers().reduce((sum, s) => sum + Number(s.openOrdersCount ?? 0), 0),
+  );
 
   readonly hasActiveFilters = computed(() =>
     Boolean(this.searchTerm().trim() || this.activeFilter() !== null),
@@ -846,6 +1002,57 @@ export class AdminSuppliersPage implements OnInit {
   readonly documentsCount = computed(() =>
     this.linkedInvoices().length + this.poInvoiceRefs().length,
   );
+
+  readonly linkedReceptions = computed<SupplierReceptionItem[]>(() => {
+    const items: SupplierReceptionItem[] = [];
+    for (const po of this.linkedOrders()) {
+      for (const r of po.receiptHistory ?? []) {
+        items.push({
+          id: r.id,
+          orderId: po.id,
+          productId: r.productId,
+          productName: r.productName,
+          unit: r.unit,
+          quantityReceived: r.quantityReceived,
+          baseUnit: r.baseUnit,
+          factorToBase: r.factorToBase,
+          baseQuantityAdded: r.baseQuantityAdded,
+          locationCode: r.locationCode,
+          supplierInvoiceRef: r.supplierInvoiceRef,
+          receivedBy: r.receivedBy,
+          receivedAt: r.receivedAt,
+        });
+      }
+    }
+    return items.sort((a, b) => String(b.receivedAt).localeCompare(String(a.receivedAt)));
+  });
+
+  readonly activityTimeline = computed<SupplierActivityItem[]>(() => {
+    const s = this.selectedSupplier();
+    const items: SupplierActivityItem[] = [];
+    for (const a of s?.activity ?? []) {
+      items.push({
+        id: `sup-${a.id}`,
+        kind: 'supplier',
+        title: a.message,
+        meta: a.user || 'system',
+        timestamp: a.timestamp,
+      });
+    }
+    for (const po of this.linkedOrders()) {
+      for (const ev of po.events ?? []) {
+        items.push({
+          id: `po-${po.id}-${ev.id}`,
+          kind: ev.type === 'RECEIVED' ? 'reception' : 'order',
+          title: ev.label,
+          meta: ev.actor,
+          timestamp: ev.timestamp,
+          orderId: po.id,
+        });
+      }
+    }
+    return items.sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
+  });
 
   readonly activationMessage = computed(() => {
     const s = this.togglingActivation();
@@ -993,7 +1200,17 @@ export class AdminSuppliersPage implements OnInit {
   startNew(): void {
     this.closePanel();
     this.originalTaxId.set('');
-    this.editing.set({ name: '', code: '', matriculeFiscal: '', contactEmail: '', phone: '', active: true });
+    this.editing.set({
+      name: '',
+      code: '',
+      matriculeFiscal: '',
+      contactEmail: '',
+      phone: '',
+      address: '',
+      city: '',
+      paymentTerms: '',
+      active: true,
+    });
   }
 
   editSupplier(s: SupplierResponse): void {
@@ -1006,6 +1223,9 @@ export class AdminSuppliersPage implements OnInit {
       matriculeFiscal: s.matriculeFiscal || '',
       contactEmail: s.contactEmail || '',
       phone: s.phone || '',
+      address: s.address || '',
+      city: s.city || '',
+      paymentTerms: s.paymentTerms || '',
       active: s.active,
     });
   }
@@ -1059,6 +1279,9 @@ export class AdminSuppliersPage implements OnInit {
       matriculeFiscal: normalizeTaxId(edit.matriculeFiscal),
       contactEmail: edit.contactEmail?.trim() || null,
       phone: edit.phone?.trim() || null,
+      address: edit.address?.trim() || null,
+      city: edit.city?.trim() || null,
+      paymentTerms: edit.paymentTerms?.trim() || null,
     };
 
     this.saving.set(true);

@@ -3,7 +3,12 @@ export interface ProductCategory {
   name: string;
   description?: string;
   icon?: string;
+  color?: string;
+  parentId?: string | null;
+  active?: boolean;
+  childCount?: number;
   productsCount: number;
+  totalProductsCount?: number;
   stockValue: number;
   commercialValue: number;
   createdAt?: string;
@@ -15,5 +20,7 @@ export interface CategoryUpsertRequest {
   description?: string;
   icon?: string;
   couleur?: string;
+  parentId?: string | null;
+  actif?: boolean;
 }
 

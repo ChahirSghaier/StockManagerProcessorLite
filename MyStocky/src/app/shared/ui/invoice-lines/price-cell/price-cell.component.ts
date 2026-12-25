@@ -12,7 +12,7 @@ import { getCurrency } from '../../../../core/config/geo-currency.registry';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="price-cell">
+    <div class="price-cell" [class.compact]="compact">
       <label class="price-label" *ngIf="!editable; else editMode">
         <span>{{ exactValue ? currencySvc.format(exactValue) : value == null ? emptyLabel : formattedValue }}</span>
       </label>
@@ -98,6 +98,35 @@ import { getCurrency } from '../../../../core/config/geo-currency.registry';
       font-size: 0.85rem;
       white-space: nowrap;
     }
+
+    /* Compact B2B commercial row mode: 34px height, right-aligned tabular */
+    .price-cell.compact .price-label {
+      font-size: 0.84rem;
+      padding: 4px 2px;
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+    .price-cell.compact .price-input-wrapper {
+      min-height: 34px;
+      height: 34px;
+      border-radius: 7px;
+    }
+    .price-cell.compact .price-input {
+      height: 34px;
+      padding: 0 6px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+    .price-cell.compact .currency-suffix {
+      padding: 0 7px 0 2px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    :host-context(html[dir="rtl"]) .price-cell.compact .currency-suffix {
+      padding: 0 2px 0 7px;
+    }
     :host-context(html[dir="rtl"]) .price-input-wrapper { flex-direction: row-reverse; }
   `]
 })
@@ -119,6 +148,7 @@ export class PriceCellComponent {
   }
   @Input() editable: boolean = false;
   @Input() disabled: boolean = false;
+  @Input() compact: boolean = false;
   @Input() ariaLabel = 'Price';
   @Input() emptyLabel = '—';
   @Input() invalid = false;

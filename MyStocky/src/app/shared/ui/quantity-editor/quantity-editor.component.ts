@@ -8,7 +8,7 @@ import { FormsModule } from '@angular/forms';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="qty-stepper">
+    <div class="qty-stepper" [class.compact]="compact">
       <button
         class="qty-btn"
         type="button"
@@ -16,7 +16,7 @@ import { FormsModule } from '@angular/forms';
         [disabled]="disabled"
         [attr.aria-label]="decrementLabel"
       >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <svg [attr.width]="compact ? 12 : 16" [attr.height]="compact ? 12 : 16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
           <line x1="3" y1="8" x2="13" y2="8" />
         </svg>
       </button>
@@ -41,7 +41,7 @@ import { FormsModule } from '@angular/forms';
         [disabled]="disabled"
         [attr.aria-label]="incrementLabel"
       >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <svg [attr.width]="compact ? 12 : 16" [attr.height]="compact ? 12 : 16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
           <line x1="3" y1="8" x2="13" y2="8" />
           <line x1="8" y1="3" x2="8" y2="13" />
         </svg>
@@ -104,6 +104,27 @@ import { FormsModule } from '@angular/forms';
     .qty-input::-webkit-outer-spin-button,
     .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     .qty-input[type=number] { -moz-appearance: textfield; }
+
+    /* Compact B2B commercial row mode: 34px height, 56–64px numeric field */
+    .qty-stepper.compact {
+      grid-template-columns: 26px minmax(52px, 1fr) 26px;
+      gap: 2px;
+    }
+    .qty-stepper.compact .qty-btn {
+      width: 26px;
+      height: 34px;
+      min-width: 26px;
+      min-height: 34px;
+      border-radius: 7px;
+      color: var(--smp-muted);
+    }
+    .qty-stepper.compact .qty-input {
+      height: 34px;
+      padding: 0 4px;
+      border-radius: 7px;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+    }
     :host-context(html[dir="rtl"]) .qty-stepper { direction: rtl; }
   `]
 })
@@ -112,6 +133,7 @@ export class QuantityEditorComponent {
   @Input() min: number = 0;
   @Input() step: number = 1;
   @Input() disabled: boolean = false;
+  @Input() compact: boolean = false;
   @Input() quantityLabel = 'Quantity';
   @Input() incrementLabel = 'Increment';
   @Input() decrementLabel = 'Decrement';

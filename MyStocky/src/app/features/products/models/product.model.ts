@@ -321,13 +321,42 @@ export interface ProductUnitStock {
   locations: ProductLocationStock[];
 }
 
+export interface ProductReferenceSummary {
+  id?: string;
+  type: string;
+  code: string;
+  brandOrSource?: string;
+  isPrimary?: boolean;
+  notes?: string;
+}
+
+export interface ProductSupplierSummary {
+  name: string;
+  code?: string;
+  leadTimeDays?: number;
+  lastPurchasePrice?: number;
+}
+
+export interface ProductCompatibilitySummary {
+  id?: string;
+  label?: string;
+  target?: string;
+  notes?: string;
+}
+
 export interface ProductSummary {
   id: string;
   designation: string;
   reference?: string;
   sku?: string;
   codeBarres?: string;
+  brandId?: string;
+  brandName?: string;
   attributs?: Record<string, unknown>;
+  references?: ProductReferenceSummary[];
+  fournisseurs?: ProductSupplierSummary[];
+  compatibilities?: ProductCompatibilitySummary[];
+  sectors?: string[];
   category?: string;
   categoryId?: string;
   unit?: CommercialUnit;

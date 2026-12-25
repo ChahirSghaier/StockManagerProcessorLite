@@ -2,7 +2,10 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { catchError, of } from 'rxjs';
 import { CustomerRepository } from './customer.repository';
 import { CustomerListQuery } from '../models/customer-list-query.model';
-import { Customer } from './customer.models';
+import { Customer, CustomerListSummary } from './customer.models';
+import { PagedResponse } from '../../../core/models/paged-response.model';
+
+type CustomerPagedResponse = PagedResponse<Customer> & { summary?: CustomerListSummary };
 
 @Injectable({ providedIn: 'root' })
 export class CustomerFacadeService {
@@ -12,6 +15,7 @@ export class CustomerFacadeService {
 
   readonly query = this.state.asReadonly();
   readonly customers = signal<Customer[]>([]);
+  readonly summary = signal<CustomerListSummary | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly totalElements = signal(0);
@@ -30,12 +34,14 @@ export class CustomerFacadeService {
     this.repository.listByQuery(query).pipe(
       catchError(() => {
         this.error.set('Client indisponible. Verifier authentification et backend.');
-        return of({ content: [], page: 0, pageSize: 20, totalElements: 0, totalPages: 0, hasNext: false, hasPrevious: false });
+        return of({ content: [], page: 0, pageSize: 20, totalElements: 0, totalPages: 0, hasNext: false, hasPrevious: false } as CustomerPagedResponse);
       }),
     ).subscribe((page) => {
-      this.customers.set(page.content ?? []);
-      this.totalElements.set(page.totalElements ?? 0);
-      this.totalPages.set(page.totalPages ?? 0);
+      const response = page as CustomerPagedResponse;
+      this.customers.set(response.content ?? []);
+      this.summary.set(response.summary ?? null);
+      this.totalElements.set(response.totalElements ?? 0);
+      this.totalPages.set(response.totalPages ?? 0);
       this.loading.set(false);
     });
   }

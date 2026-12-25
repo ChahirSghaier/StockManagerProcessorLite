@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, Output, ViewChild, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ProductSummary, toBackendUnit, toUiUnit, unitLabel } from '../../products/models/product.model';
+import { ProductSummary, toBackendUnit, toUiUnit, unitLabel, PRODUCT_MONEY_V2_CURRENCY_SCALES } from '../../products/models/product.model';
 import { InvoiceLineDraft, InvoiceLineStockLocation } from '../models/invoice.model';
 import { ServiceRegistry } from '../services/service-registry.service';
 import { CompanyService } from '../../../core/services/company.service';
@@ -14,8 +14,8 @@ import { UnitSelectorComponent } from '../../../shared/business-selectors/unit-s
 import { allowedInvoiceUnits } from '../utils/invoice-unit-policy.util';
 import { MoneyDecimal } from '../../../core/utils/money-decimal';
 import { qualifiedMoney } from '../../../core/models/money.model';
-import { PRODUCT_MONEY_V2_CURRENCY_SCALES } from '../../products/models/product.model';
 import { ProductImageCarouselComponent } from '../../products/components/product-image-carousel.component';
+import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 
 export type InvoiceBusinessItemMode = 'sale';
 
@@ -23,62 +23,120 @@ export type InvoiceBusinessItemMode = 'sale';
   selector: 'app-invoice-business-item',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, TranslatePipe, QuantityEditorComponent, PriceCellComponent, LocationSelectorComponent, UnitSelectorComponent, ProductImageCarouselComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    TranslatePipe,
+    QuantityEditorComponent,
+    PriceCellComponent,
+    LocationSelectorComponent,
+    UnitSelectorComponent,
+    ProductImageCarouselComponent,
+    SmpButtonComponent,
+  ],
   styles: [`
-    .line-stock-warning {
-      font-size: var(--smp-text-xs);
-      color: var(--smp-danger);
-      margin-top: 2px;
+    :host {
       display: block;
-      line-height: 1.35;
-    }
-    .unit-price-field {
       min-width: 0;
-      align-self: center;
-      display: grid;
-      align-content: center;
-      gap: 4px;
-      padding: 0;
-      border: 0;
-      border-radius: 0;
-      background: transparent;
     }
-    .unit-price-field.price-unavailable { padding: 4px 6px; border: 1px solid var(--smp-danger); border-radius: 6px; background: var(--smp-danger-soft); }
-    .line-total-cell {
-      min-width: 0;
-      align-self: center;
-      display: grid;
-      justify-items: end;
-      gap: 2px;
-      padding-top: 6px;
+    .row-shell {
+      border-bottom: 1px solid var(--smp-border-soft);
+      background: var(--smp-surface);
+      transition: background 120ms ease, box-shadow 120ms ease;
+      border-inline-start: 3px solid transparent;
     }
-    .line-total-value {
-      color: var(--smp-text);
-      font-size: .88rem;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      text-align: end;
-      white-space: nowrap;
+    .row-shell:hover {
+      background: color-mix(in srgb, var(--smp-primary) 2%, var(--smp-surface));
     }
-    .price-title { display: none; color: var(--smp-muted); font-size: .72rem; line-height: 1.25; font-weight: 700; }
-    .quantity-field, .unit-field { min-width: 0; display: grid; align-content: center; gap: 4px; padding-top: 2px; }
-    .responsive-field-title { display: none; color: var(--smp-muted); font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
-    .stock-multi {
-      display: block;
-      margin-top: 2px;
-      font-size: 0.72rem;
-      color: var(--smp-muted);
-      line-height: 1.35;
+    .row-shell.active-line {
+      border-inline-start-color: var(--smp-primary);
+      background: color-mix(in srgb, var(--smp-primary) 4%, var(--smp-surface));
     }
-    .service-line {
-      background: color-mix(in srgb, var(--smp-violet) 3%, var(--smp-surface));
+    .row-shell.service-line {
+      background: color-mix(in srgb, var(--smp-violet) 2.5%, var(--smp-surface));
+    }
+    .row-shell.service-line.active-line {
       border-inline-start-color: var(--smp-violet);
     }
-    .sale-item.active-line {
-      border-color: var(--smp-border-soft);
-      box-shadow: none;
+    .row-shell.has-issue {
+      border-inline-start-color: var(--smp-danger);
+    }
+
+    .business-item {
+      border-bottom: 0 !important;
+      border-inline-start: 0 !important;
+      background: transparent !important;
+      align-items: center;
+      padding: 6px 10px;
+      gap: 8px;
+      min-height: 58px;
+    }
+
+    .product-cell {
+      min-width: 0;
+    }
+    .product-main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .product-mark {
+      width: 32px;
+      height: 32px;
+      flex: 0 0 32px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: .7rem;
+      font-weight: 800;
+      letter-spacing: .02em;
+      background: var(--smp-surface-soft);
+      color: var(--smp-primary);
+      border: 1px solid var(--smp-border);
+    }
+    .service-line .product-mark {
+      background: var(--smp-violet-soft);
+      color: var(--smp-violet);
+      border-color: color-mix(in srgb, var(--smp-violet) 25%, var(--smp-border));
+    }
+
+    .product-summary {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+    .item-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex-wrap: nowrap;
+    }
+    .item-title-btn {
+      appearance: none;
+      border: 0;
+      padding: 0;
+      margin: 0;
+      background: transparent;
+      color: var(--smp-text);
+      font: inherit;
+      font-size: .86rem;
+      font-weight: 700;
+      line-height: 1.25;
+      text-align: start;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+      min-width: 0;
+    }
+    .item-title-btn:hover {
+      color: var(--smp-primary);
     }
     .item-sku-chip {
+      flex: 0 0 auto;
       display: inline-flex;
       align-items: center;
       padding: 1px 6px;
@@ -86,159 +144,592 @@ export type InvoiceBusinessItemMode = 'sale';
       border: 1px solid var(--smp-border);
       background: var(--smp-surface-soft);
       color: var(--smp-muted);
-      font-size: .7rem;
-      font-weight: 800;
+      font-size: .68rem;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: .02em;
     }
-    .unit-factor-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .unit-factor-chip {
+    .item-kind-badge {
+      flex: 0 0 auto;
       display: inline-flex;
       align-items: center;
-      padding: 2px 7px;
+      gap: 4px;
+      font-size: .66rem;
+      font-weight: 700;
+      padding: 1px 6px;
       border-radius: 5px;
-      background: var(--smp-primary-soft);
-      color: var(--smp-primary);
-      font-size: .72rem;
-      font-weight: 850;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .details-toggle-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 7px;
-      border: 1px solid var(--smp-border);
-      border-radius: 6px;
-      background: var(--smp-surface);
-      color: var(--smp-muted);
-      font-size: .72rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
-    }
-    .details-toggle-btn:hover { border-color: var(--smp-primary); color: var(--smp-primary); background: var(--smp-primary-soft); }
-    .details-toggle-btn:focus-visible { outline: 2px solid var(--smp-primary); outline-offset: 2px; }
-    .line-advanced-panel {
-      display: grid;
-      gap: 6px;
-      margin-top: 6px;
-      padding: 8px 10px;
-      border: 1px solid var(--smp-border);
-      border-inline-start: 3px solid var(--smp-primary);
-      border-radius: 8px;
       background: var(--smp-surface-soft);
-      font-size: .76rem;
       color: var(--smp-muted);
+      border: 1px solid var(--smp-border-soft);
     }
-    .line-advanced-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 4px 12px;
-    }
-    .line-advanced-row strong { color: var(--smp-text); font-weight: 750; }
-    .unit-locked-hint {
-      display: block;
-      margin-top: 2px;
-      color: var(--smp-muted);
-      font-size: .72rem;
-      line-height: 1.35;
-    }
-    .service-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: .72rem;
-      font-weight: 700;
+    .item-kind-badge.service {
+      background: var(--smp-violet-soft);
       color: var(--smp-violet);
-      letter-spacing: .02em;
+      border-color: color-mix(in srgb, var(--smp-violet) 24%, transparent);
+    }
+    .item-kind-badge.free {
+      background: var(--smp-warning-soft);
+      color: var(--smp-warning-deep);
+      border-color: color-mix(in srgb, var(--smp-warning) 28%, transparent);
     }
     .service-badge-icon {
-      width: 12px;
-      height: 12px;
+      width: 11px;
+      height: 11px;
       object-fit: contain;
-      flex-shrink: 0;
     }
-    .service-unit-label {
-      font-size: .8rem;
-      font-weight: 750;
-      color: var(--smp-violet);
-    }
-    .service-location-cell {
+
+    .item-meta-row {
       display: flex;
-      align-items: center;
-    }
-    .product-location-row {
-      display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-      margin-top: 2px;
+      flex-wrap: nowrap;
+      overflow: hidden;
+      min-width: 0;
+      font-size: .7rem;
+      line-height: 1.25;
+      color: var(--smp-muted);
     }
-    .product-location-row select,
-    .product-location-row input {
-      min-height: 26px;
-      max-width: 140px;
-      padding: 2px 6px;
-      font-size: .75rem;
-      border: 1px solid var(--smp-border);
-      border-radius: 6px;
-      background: var(--smp-surface);
-      color: var(--smp-text);
-    }
-    .loc-single {
-      max-width: 140px;
+    .meta-loc {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: var(--smp-text-secondary);
+      font-weight: 600;
+      max-width: 130px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: .75rem;
-      color: var(--smp-muted);
+      flex-shrink: 1;
+    }
+    .meta-sep {
+      color: var(--smp-border-strong);
     }
     .stock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       font-size: .72rem;
       font-weight: 700;
       white-space: nowrap;
       color: var(--smp-muted);
     }
+    .stock-badge::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: currentColor;
+      opacity: .85;
+      flex-shrink: 0;
+    }
+    .stock-badge.ok { color: var(--smp-success-deep); }
     .stock-badge.low { color: var(--smp-danger); }
-    .stock-badge.ok { color: var(--smp-success); }
-    .stock-badge.unavailable { color: var(--smp-warning); }
     .stock-badge.zero { color: var(--smp-danger); font-weight: 800; }
+    .stock-badge.unavailable { color: var(--smp-warning-deep); }
     .stock-badge.unknown { color: var(--smp-muted); font-style: italic; }
-    .cart-line-subtotal { display: none; }
-    .conversion-info { display:block; color:var(--smp-muted); font-size:.72rem; font-weight:650; margin-top:1px; white-space:nowrap; }
-    .line-search-button:focus-visible, .remove-line:focus-visible { outline: 2px solid var(--smp-primary); outline-offset: 2px; }
-    .skeleton-pulse{position:relative;overflow:hidden;pointer-events:none;opacity:.65;border-radius:8px}.skeleton-pulse::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 25%,rgba(255,255,255,.15) 50%,transparent 75%);background-size:200% 100%;animation:skeletonShimmer 1.6s ease-in-out infinite;border-radius:8px}@keyframes skeletonShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}:host-context(html[dir="rtl"]) .product-main{direction:rtl}:host-context(html[dir="rtl"]) .line-input-group{direction:rtl}:host-context(html[dir="rtl"]) .quantity-stepper{direction:rtl}
-    @media (max-width: 1180px) { .line-total-cell { justify-items: start; padding-top: 0; } .price-title { display: block; } }
+
+    .unit-factor-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--smp-primary-soft);
+      color: var(--smp-primary);
+      font-size: .68rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .quantity-field, .unit-field, .unit-price-field {
+      min-width: 0;
+      display: grid;
+      align-content: center;
+      gap: 3px;
+    }
+    .responsive-field-title, .price-title {
+      display: none;
+      color: var(--smp-muted);
+      font-size: .68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+    }
+    .unit-price-field.price-unavailable {
+      padding: 4px 6px;
+      border: 1px solid var(--smp-danger);
+      border-radius: 6px;
+      background: var(--smp-danger-soft);
+    }
+    .unit-locked-hint, .line-stock-warning {
+      font-size: .7rem;
+      line-height: 1.3;
+      color: var(--smp-danger);
+      font-weight: 600;
+    }
+    .unit-locked-hint { color: var(--smp-muted); font-weight: 500; }
+    .service-unit-label {
+      font-size: .8rem;
+      font-weight: 700;
+      color: var(--smp-violet);
+    }
+
+    .line-total-cell {
+      min-width: 0;
+      display: grid;
+      justify-items: end;
+      align-content: center;
+      gap: 2px;
+    }
+    .line-total-value {
+      color: var(--smp-text);
+      font-size: .92rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+      white-space: nowrap;
+    }
+    .line-total-sub {
+      font-size: .68rem;
+      color: var(--smp-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .action-cell {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 2px;
+    }
+    .row-action-btn {
+      width: 28px !important;
+      height: 28px !important;
+      min-width: 28px !important;
+      min-height: 28px !important;
+      border-radius: 6px !important;
+      border-color: transparent !important;
+      background: transparent !important;
+      color: var(--smp-muted) !important;
+      box-shadow: none !important;
+    }
+    .row-action-btn:hover:not(:disabled) {
+      background: var(--smp-surface-soft) !important;
+      color: var(--smp-text) !important;
+      border-color: var(--smp-border) !important;
+    }
+    .row-action-btn.active {
+      background: var(--smp-primary-soft) !important;
+      color: var(--smp-primary) !important;
+      border-color: color-mix(in srgb, var(--smp-primary) 30%, transparent) !important;
+    }
+    .row-action-btn.danger:hover:not(:disabled) {
+      background: var(--smp-danger-soft) !important;
+      color: var(--smp-danger) !important;
+      border-color: color-mix(in srgb, var(--smp-danger) 28%, transparent) !important;
+    }
+    .row-action-btn:disabled {
+      opacity: .3 !important;
+      cursor: not-allowed;
+    }
+
+    /* Contextual inline row editor drawer */
+    .row-drawer {
+      display: grid;
+      gap: 10px;
+      padding: 10px 14px 12px;
+      border-top: 1px dashed var(--smp-border);
+      background: color-mix(in srgb, var(--smp-surface-soft) 80%, var(--smp-surface));
+    }
+    .drawer-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.4fr) minmax(170px, .85fr) minmax(160px, .8fr);
+      gap: 10px 14px;
+      align-items: start;
+    }
+    .drawer-field {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .drawer-label {
+      font-size: .68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--smp-muted);
+    }
+    .line-input-group {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      min-width: 0;
+    }
+    .line-input-group input {
+      flex: 1;
+      min-width: 0;
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--smp-border-strong);
+      border-radius: 7px;
+      background: var(--smp-surface);
+      color: var(--smp-text);
+      font: inherit;
+      font-size: .83rem;
+      font-weight: 600;
+    }
+    .line-input-group input:focus {
+      outline: none;
+      border-color: var(--smp-primary);
+      box-shadow: 0 0 0 3px var(--smp-primary-soft);
+    }
+    .line-search-button {
+      width: 34px;
+      height: 34px;
+      flex: 0 0 34px;
+      border: 1px solid var(--smp-border-strong);
+      border-radius: 7px;
+      background: var(--smp-surface);
+      color: var(--smp-text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .line-search-button:hover:not(:disabled) {
+      border-color: var(--smp-primary);
+      color: var(--smp-primary);
+      background: var(--smp-primary-soft);
+    }
+    .line-search-button:disabled { opacity: .45; cursor: not-allowed; }
+    .line-suggestions {
+      margin-top: 4px;
+      border: 1px solid var(--smp-border-strong);
+      border-radius: 8px;
+      background: var(--smp-surface);
+      overflow: hidden;
+      display: grid;
+      box-shadow: var(--smp-shadow-md);
+    }
+    .line-suggestions button {
+      border: 0;
+      border-bottom: 1px solid var(--smp-border-soft);
+      padding: 7px 10px;
+      background: transparent;
+      color: var(--smp-text);
+      text-align: start;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font: inherit;
+      font-size: .82rem;
+    }
+    .line-suggestions button:last-child { border-bottom: 0; }
+    .line-suggestions button:hover { background: var(--smp-surface-soft); }
+    .line-suggestions span { color: var(--smp-muted); font-size: .72rem; }
+
+    .drawer-info-card {
+      display: grid;
+      gap: 3px;
+      padding: 7px 10px;
+      border: 1px solid var(--smp-border);
+      border-radius: 7px;
+      background: var(--smp-surface);
+      font-size: .76rem;
+    }
+    .drawer-info-card strong {
+      color: var(--smp-text);
+      font-weight: 700;
+    }
+    .drawer-info-card small {
+      color: var(--smp-muted);
+      font-size: .71rem;
+      line-height: 1.3;
+    }
+    .drawer-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: .74rem;
+      color: var(--smp-muted);
+    }
+    .drawer-close-link {
+      border: 0;
+      background: transparent;
+      color: var(--smp-primary);
+      font: inherit;
+      font-size: .75rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    .drawer-close-link:hover { text-decoration: underline; }
+
+    .drawer-stock-warning {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--smp-danger-soft);
+      border: 1px solid var(--smp-danger-border);
+      color: var(--smp-danger);
+      font-size: .76rem;
+      font-weight: 700;
+    }
+
+    .row-alert-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px 7px 58px;
+      font-size: .73rem;
+      color: var(--smp-danger);
+      font-weight: 600;
+    }
+
+    .skeleton-pulse {
+      position: relative;
+      overflow: hidden;
+      pointer-events: none;
+      opacity: .65;
+    }
+    :host-context(html[dir="rtl"]) .row-alert-strip {
+      padding: 4px 58px 7px 12px;
+    }
+    @media (max-width: 1180px) {
+      .price-title, .responsive-field-title { display: block; }
+      .line-total-cell { justify-items: start; }
+      .drawer-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .row-alert-strip { padding-inline: 12px; }
+      .row-action-btn { width: 32px !important; height: 32px !important; min-width: 32px !important; min-height: 32px !important; }
+    }
   `],
   template: `
-    <div class="line business-item sale-item" [class.free-line]="!line.productId" [class.service-line]="line.isService" [class.active-line]="active" [class.skeleton-pulse]="line.stockLoading && line.productId" [attr.aria-current]="active ? 'true' : null" (focusin)="focused.emit(line.clientLineId ?? '')">
-      <div class="product-cell">
-        <div class="product-main">
-          <app-product-image-carousel
-            *ngIf="line.productId; else initialsMark"
-            [productId]="line.productId"
-            [alt]="line.designation || emptyTitle"
-            [staticOnly]="true"
-            [thumbSize]="40"
-          />
-          <ng-template #initialsMark>
-            <div class="product-mark">{{ initials() }}</div>
-          </ng-template>
-          <div class="product-edit">
-            <div class="item-title-row">
-              <strong>{{ line.designation || emptyTitle }}</strong>
-              <span class="item-sku-chip" *ngIf="productReferenceLabel() as ref">{{ ref }}</span>
-              <span>{{ line.isService ? serviceLabel : (line.productId ? linkedLabel : freeLabel) }}</span>
+    <div
+      class="row-shell"
+      [class.active-line]="active"
+      [class.service-line]="line.isService"
+      [class.free-line]="!line.productId && !line.isService"
+      [class.has-issue]="stockIsLow() || stockIsZero() || !!line.unitPriceUnavailable || unitIsNotAllowed()"
+      [class.skeleton-pulse]="line.stockLoading && line.productId"
+      [attr.aria-current]="active ? 'true' : null"
+      (focusin)="focused.emit(line.clientLineId ?? '')"
+    >
+      <!-- Compact single-row B2B commercial item -->
+      <div class="line business-item sale-item" [class.service-line]="line.isService" [class.active-line]="active">
+        <!-- Col 1: Product identity -->
+        <div class="product-cell">
+          <div class="product-main">
+            <app-product-image-carousel
+              *ngIf="line.productId; else initialsMark"
+              [productId]="line.productId"
+              [alt]="line.designation || emptyTitle"
+              [staticOnly]="true"
+              [thumbSize]="32"
+            />
+            <ng-template #initialsMark>
+              <div class="product-mark" aria-hidden="true">{{ initials() }}</div>
+            </ng-template>
+
+            <div class="product-summary">
+              <div class="item-title-row">
+                <button
+                  type="button"
+                  class="item-title-btn"
+                  (click)="toggleDetails()"
+                  [attr.title]="line.designation || emptyTitle"
+                >
+                  {{ line.designation || emptyTitle }}
+                </button>
+                <span class="item-sku-chip" *ngIf="productReferenceLabel() as ref">{{ ref }}</span>
+                <span class="item-kind-badge service" *ngIf="line.isService">
+                  <img *ngIf="serviceIcon() as icon" [src]="icon" alt="" class="service-badge-icon" />
+                  {{ serviceLabel }}
+                </span>
+                <span class="item-kind-badge free" *ngIf="!line.isService && !line.productId">
+                  {{ freeLabel }}
+                </span>
+              </div>
+
+              <div class="item-meta-row">
+                <span
+                  class="stock-badge"
+                  [class.low]="stockIsLow()"
+                  [class.ok]="stockIsOk()"
+                  [class.zero]="stockIsZero()"
+                  [class.unknown]="stockIsUnknown()"
+                  [class.unavailable]="stockConversionUnavailable()"
+                >
+                  {{ stockAvailabilityLabel() }}
+                </span>
+                <ng-container *ngIf="!line.isService && line.productId && line.locationCode">
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                  <span class="meta-loc">{{ selectedLocationLabel() }}</span>
+                </ng-container>
+                <ng-container *ngIf="!line.isService && conversionFactorBadge() as badge">
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                  <span class="unit-factor-chip" dir="ltr">{{ badge }}</span>
+                </ng-container>
+              </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Col 2: Quantity -->
+        <div class="quantity-field" (focusin)="fieldFocused.emit({ clientLineId: line.clientLineId ?? '', field: 'quantity' })">
+          <small class="responsive-field-title">{{ 'invoices.sale_page.col_qty' | translate }}</small>
+          <app-quantity-editor
+            [compact]="true"
+            [value]="line.quantity"
+            [min]="0.001"
+            [step]="0.001"
+            [disabled]="locked"
+            [quantityLabel]="'invoices.business_item.quantity_label' | translate"
+            [incrementLabel]="'invoices.business_item.increment_quantity' | translate"
+            [decrementLabel]="'invoices.business_item.decrement_quantity' | translate"
+            (valueChange)="onQuantityChange($event)"
+            (increment)="increment.emit()"
+            (decrement)="decrement.emit()"
+            (enter)="priceEnter.emit()"
+          />
+        </div>
+
+        <!-- Col 3: Unit & packaging -->
+        <div class="unit-field">
+          <app-unit-selector
+            *ngIf="!line.isService; else serviceUnit"
+            [compact]="true"
+            [allowedUnits]="unitOptions()"
+            [unitLabels]="translatedUnitLabels()"
+            [unitSuffixes]="unitSuffixes()"
+            [selectedUnit]="line.unit"
+            [label]="'invoices.business_item.unit' | translate"
+            [ariaLabel]="'invoices.business_item.unit' | translate"
+            [name]="'invoiceUnit' + index"
+            [error]="unitIsNotAllowed() ? ('invoices.validation.unit_not_allowed' | translate) : null"
+            [errorId]="unitErrorId()"
+            [disabled]="locked"
+            [readonly]="unitOptions().length <= 1"
+            [locked]="unitSelectorDisabled()"
+            [lockedReason]="'invoices.sale_page.unit_locked_hint' | translate"
+            [lockedReasonId]="unitSelectorDisabled() ? unitLockedHintId() : ''"
+            [conversionHintText]="conversionHint() ?? ''"
+            (selectedUnitChange)="onUnitSelected($event)"
+          />
+        </div>
+        <ng-template #serviceUnit>
+          <label class="unit-cell">
+            <span class="responsive-field-title">{{ 'invoices.business_item.unit' | translate }}</span>
+            <strong class="service-unit-label">{{ 'invoices.business_item.service_unit' | translate }}</strong>
+          </label>
+        </ng-template>
+
+        <!-- Col 4: Unit price -->
+        <div
+          class="unit-price-field sale-price-field"
+          [class.price-unavailable]="line.unitPriceUnavailable"
+          (focusin)="fieldFocused.emit({ clientLineId: line.clientLineId ?? '', field: 'price' })"
+        >
+          <small class="price-title">{{ 'invoices.business_item.price_label_ttc' | translate }}</small>
+          <app-price-cell
+            [compact]="true"
+            [value]="line.unitPrice"
+            [exactValue]="line.unitPriceAmount ?? null"
+            [editable]="!locked && !line.unitPriceUnavailable"
+            [disabled]="locked || !!line.unitPriceUnavailable"
+            [ariaLabel]="'invoices.business_item.price_label_ttc' | translate"
+            [emptyLabel]="'invoices.business_item.price_unavailable' | translate"
+            [invalid]="!!line.unitPriceUnavailable"
+            [describedBy]="line.unitPriceUnavailable ? priceErrorId() : ''"
+            (valueChange)="onPriceChange($event)"
+            (exactValueChange)="onExactPriceChange($event)"
+            (enter)="priceSubmit.emit()"
+          />
+          <small class="line-stock-warning" *ngIf="line.unitPriceUnavailable" [id]="priceErrorId()" role="alert" aria-live="polite">
+            {{ 'invoices.business_item.unit_price_missing' | translate:{ unit: unitLabel(line.unit) } }}
+          </small>
+        </div>
+
+        <!-- Col 5: Line total -->
+        <div class="line-total-cell" role="group" [attr.aria-label]="'invoices.sale_page.workspace.col_line_total' | translate">
+          <small class="responsive-field-title">{{ 'invoices.sale_page.workspace.col_line_total' | translate }}</small>
+          <span class="cart-line-subtotal" *ngIf="mode === 'sale'">
+            <strong class="line-total-value">{{ lineSubtotal == null ? ('financial_breakdown.amount_unavailable' | translate) : currencySvc.format(lineSubtotal) }}</strong>
+          </span>
+          <small class="line-total-sub" *ngIf="line.isService">{{ 'invoices.business_item.service_badge' | translate }}</small>
+        </div>
+
+        <!-- Col 6: Compact contextual row actions -->
+        <div class="action-cell">
+          <button
+            smpButton
+            variant="icon"
+            size="sm"
+            type="button"
+            class="row-action-btn"
+            [class.active]="showDetails()"
+            (click)="toggleDetails()"
+            [attr.aria-expanded]="showDetails()"
+            [attr.aria-label]="'invoices.business_item.edit_line' | translate"
+            [attr.title]="'invoices.business_item.edit_line' | translate"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+            </svg>
+          </button>
+          <button
+            smpButton
+            variant="icon"
+            size="sm"
+            type="button"
+            class="row-action-btn"
+            (click)="duplicate.emit()"
+            [disabled]="locked"
+            [attr.aria-label]="'invoices.business_item.duplicate_line' | translate"
+            [attr.title]="'invoices.business_item.duplicate_line' | translate"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </button>
+          <button
+            smpButton
+            variant="icon"
+            size="sm"
+            class="row-action-btn remove-line danger"
+            type="button"
+            (click)="remove.emit()"
+            [disabled]="locked"
+            [attr.aria-label]="'invoices.business_item.remove_label' | translate"
+            [attr.title]="'invoices.business_item.remove_label' | translate"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline warning strip when row is collapsed and stock is insufficient -->
+      <div class="row-alert-strip" *ngIf="!showDetails() && stockIsLow()" role="status">
+        <span>{{ 'invoices.business_item.stock_warning' | translate:{ qty: selectedLocationQuantity(), location: selectedLocationLabel() } }}</span>
+      </div>
+
+      <!-- Contextual inline line editor drawer -->
+      <div class="row-drawer" *ngIf="showDetails()">
+        <div class="drawer-grid">
+          <div class="drawer-field">
+            <span class="drawer-label">{{ designationLabel }}</span>
             <div class="line-input-group">
               <input
                 #designationInput
@@ -247,11 +738,19 @@ export type InvoiceBusinessItemMode = 'sale';
                 [name]="'invoiceDesignation' + index"
                 [placeholder]="designationPlaceholder"
                 [attr.aria-label]="designationLabel"
+                [disabled]="locked"
                 (ngModelChange)="designationChanged.emit()"
                 (keydown.enter)="quantityEnter.emit()"
               />
-              <button type="button" class="line-search-button" (click)="search.emit()" [disabled]="locked || !line.designation.trim()" [attr.aria-label]="'invoices.business_item.search_btn' | translate">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <button
+                type="button"
+                class="line-search-button"
+                (click)="search.emit()"
+                [disabled]="locked || !line.designation.trim()"
+                [attr.aria-label]="'invoices.business_item.search_btn' | translate"
+                [attr.title]="'invoices.business_item.search_btn' | translate"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               </button>
             </div>
             <div class="line-suggestions" *ngIf="suggestions.length">
@@ -260,148 +759,52 @@ export type InvoiceBusinessItemMode = 'sale';
                 <span>{{ product.reference || product.barcode || product.category || ('invoices.business_item.catalog_product' | translate) }}</span>
               </button>
             </div>
-            <div class="product-location-row" *ngIf="!line.isService; else serviceLocation">
-              <app-location-selector
-                [selectedCode]="line.locationCode ?? null"
-                [selectedLabel]="selectedLocationLabel()"
-                [placeholder]="'invoices.business_item.location_placeholder' | translate"
-                [stockMap]="stockMap"
-                (locationSelected)="onLocationSelected($event)"
-              />
-              <span class="stock-badge" [class.low]="stockIsLow()" [class.ok]="stockIsOk()" [class.zero]="stockIsZero()" [class.unknown]="stockIsUnknown()" [class.unavailable]="stockConversionUnavailable()">{{ stockAvailabilityLabel() }}</span>
-              <button
-                *ngIf="line.productId"
-                type="button"
-                class="details-toggle-btn"
-                [attr.aria-expanded]="showDetails()"
-                (click)="showDetails.set(!showDetails())"
-              >
-                {{ (showDetails() ? 'invoices.business_item.details_hide' : 'invoices.business_item.details_show') | translate }}
-              </button>
-            </div>
-            <ng-template #serviceLocation>
-              <div class="product-location-row">
-                <span class="service-badge">
-                  <img *ngIf="serviceIcon() as icon" [src]="icon" alt="" class="service-badge-icon" />
-                  {{ 'invoices.business_item.service_badge' | translate }}
-                </span>
-              </div>
-            </ng-template>
-            <div class="line-advanced-panel" *ngIf="showDetails() && !line.isService && line.productId">
-              <div class="line-advanced-row">
-                <span>{{ 'invoices.business_item.details_inventory' | translate }}</span>
-                <strong>{{ inventorySummaryLabel() }}</strong>
-              </div>
-              <div class="line-advanced-row" *ngIf="line.stockAvailabilitySummary">
-                <span>{{ 'invoices.business_item.details_availability' | translate }}</span>
-                <strong>{{ line.stockAvailabilitySummary }}</strong>
-              </div>
-              <div class="line-advanced-row" *ngIf="conversionLabel()">
-                <span>{{ 'invoices.business_item.details_conversion' | translate }}</span>
-                <strong>{{ conversionLabel() }}</strong>
-              </div>
-              <div class="line-advanced-row">
-                <span>{{ 'invoices.business_item.details_locations' | translate }}</span>
-                <strong>{{ inventoryDetailsHint() }}</strong>
-              </div>
-            </div>
-            <div class="line-stock-warning" *ngIf="stockIsLow()">
-              <span>{{ 'invoices.business_item.stock_warning' | translate:{ qty: selectedLocationQuantity(), location: selectedLocationLabel() } }}</span>
+          </div>
+
+          <div class="drawer-field" *ngIf="!line.isService">
+            <span class="drawer-label">{{ 'invoices.business_item.location_placeholder' | translate }}</span>
+            <app-location-selector
+              [selectedCode]="line.locationCode ?? null"
+              [selectedLabel]="selectedLocationLabel()"
+              [placeholder]="'invoices.business_item.location_placeholder' | translate"
+              [stockMap]="stockMap"
+              (locationSelected)="onLocationSelected($event)"
+            />
+          </div>
+
+          <div class="drawer-field" *ngIf="!line.isService && line.productId">
+            <span class="drawer-label">{{ 'invoices.business_item.details_inventory' | translate }}</span>
+            <div class="drawer-info-card">
+              <strong>{{ inventorySummaryLabel() }}</strong>
+              <small *ngIf="conversionLabel()">{{ conversionLabel() }}</small>
+              <small *ngIf="line.stockAvailabilitySummary">{{ line.stockAvailabilitySummary }}</small>
+              <small *ngIf="unitSelectorDisabled()" [id]="unitLockedHintId()">{{ 'invoices.sale_page.unit_locked_hint' | translate }}</small>
+              <small>{{ inventoryDetailsHint() }}</small>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="quantity-field">
-        <small class="responsive-field-title">{{ 'invoices.sale_page.col_qty' | translate }}</small>
-        <app-quantity-editor
-          [value]="line.quantity"
-          [min]="0.001"
-          [step]="0.001"
-          [disabled]="locked"
-          [quantityLabel]="'invoices.business_item.quantity_label' | translate"
-          [incrementLabel]="'invoices.business_item.increment_quantity' | translate"
-          [decrementLabel]="'invoices.business_item.decrement_quantity' | translate"
-          (valueChange)="onQuantityChange($event)"
-          (increment)="increment.emit()"
-          (decrement)="decrement.emit()"
-          (enter)="priceEnter.emit()"
-        />
-      </div>
-
-      <div class="unit-field">
-        <app-unit-selector
-          *ngIf="!line.isService; else serviceUnit"
-          [allowedUnits]="unitOptions()"
-          [unitLabels]="translatedUnitLabels()"
-          [unitSuffixes]="unitSuffixes()"
-          [selectedUnit]="line.unit"
-          [label]="'invoices.business_item.unit' | translate"
-          [ariaLabel]="'invoices.business_item.unit' | translate"
-          [name]="'invoiceUnit' + index"
-          [error]="unitIsNotAllowed() ? ('invoices.validation.unit_not_allowed' | translate) : null"
-          [errorId]="unitErrorId()"
-          [disabled]="locked"
-          [readonly]="unitOptions().length <= 1"
-          [locked]="unitSelectorDisabled()"
-          [lockedReason]="'invoices.sale_page.unit_locked_hint' | translate"
-          [lockedReasonId]="unitSelectorDisabled() ? unitLockedHintId() : ''"
-          [conversionHintText]="conversionHint() ?? ''"
-          (selectedUnitChange)="onUnitSelected($event)"
-        />
-        <div class="unit-factor-row" *ngIf="!line.isService && (conversionFactorBadge() || unitSelectorDisabled())">
-          <span class="unit-factor-chip" *ngIf="conversionFactorBadge() as badge" dir="ltr">{{ badge }}</span>
-          <small class="unit-locked-hint" *ngIf="unitSelectorDisabled()" [id]="unitLockedHintId()">
-            {{ 'invoices.sale_page.unit_locked_hint' | translate }}
-          </small>
+        <div class="drawer-stock-warning" *ngIf="stockIsLow()" role="alert">
+          <span>{{ 'invoices.business_item.stock_warning' | translate:{ qty: selectedLocationQuantity(), location: selectedLocationLabel() } }}</span>
         </div>
-      </div>
-      <ng-template #serviceUnit>
-        <label class="unit-cell">
-          <span>{{ 'invoices.business_item.unit' | translate }}</span>
-          <strong class="service-unit-label">{{ 'invoices.business_item.service_unit' | translate }}</strong>
-        </label>
-      </ng-template>
 
-      <div class="unit-price-field sale-price-field" [class.price-unavailable]="line.unitPriceUnavailable">
-        <small class="responsive-field-title">{{ 'invoices.sale_page.workspace.col_unit_price' | translate }}</small>
-        <app-price-cell
-          [value]="line.unitPrice"
-          [exactValue]="line.unitPriceAmount ?? null"
-          [editable]="!locked && !line.unitPriceUnavailable"
-          [disabled]="locked || !!line.unitPriceUnavailable"
-          [ariaLabel]="'invoices.business_item.price_label_ttc' | translate"
-          [emptyLabel]="'invoices.business_item.price_unavailable' | translate"
-          [invalid]="!!line.unitPriceUnavailable"
-          [describedBy]="line.unitPriceUnavailable ? priceErrorId() : ''"
-          (valueChange)="onPriceChange($event)"
-          (exactValueChange)="onExactPriceChange($event)"
-          (enter)="priceSubmit.emit()"
-        />
-        <small class="line-stock-warning" *ngIf="line.unitPriceUnavailable" [id]="priceErrorId()" role="alert" aria-live="polite">
-          {{ 'invoices.business_item.unit_price_missing' | translate:{ unit: unitLabel(line.unit) } }}
-        </small>
-      </div>
-
-      <div class="line-total-cell" role="group" [attr.aria-label]="'invoices.sale_page.workspace.col_line_total' | translate">
-        <small class="responsive-field-title">{{ 'invoices.sale_page.workspace.col_line_total' | translate }}</small>
-        <strong class="line-total-value">{{ lineSubtotal == null ? ('financial_breakdown.amount_unavailable' | translate) : currencySvc.format(lineSubtotal) }}</strong>
-      </div>
-
-      <div class="action-cell">
-        <button class="remove-line" type="button" (click)="remove.emit()" [disabled]="locked" [attr.aria-label]="'invoices.business_item.remove_label' | translate">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+        <div class="drawer-footer">
+          <span>{{ 'invoices.business_item.drawer_discount_note' | translate }}</span>
+          <button type="button" class="drawer-close-link" (click)="showDetails.set(false)">
+            {{ 'invoices.business_item.details_hide' | translate }}
+          </button>
+        </div>
       </div>
     </div>
   `,
 })
-export class InvoiceBusinessItemComponent {
+export class InvoiceBusinessItemComponent implements OnChanges {
   readonly trackByIndex = (i: number) => i;
   private readonly translate = inject(TranslateService);
   private readonly serviceRegistry = inject(ServiceRegistry);
   readonly company = inject(CompanyService);
   readonly currencySvc = inject(CurrencyService);
+
   @Input({ required: true }) line!: InvoiceLineDraft;
   @Input() lineSubtotal: number | MoneyDecimal | null = null;
   @Input() index = 0;
@@ -424,11 +827,30 @@ export class InvoiceBusinessItemComponent {
   @Output() priceEnter = new EventEmitter<void>();
   @Output() priceSubmit = new EventEmitter<void>();
   @Output() remove = new EventEmitter<void>();
+  @Output() duplicate = new EventEmitter<void>();
   @Output() focused = new EventEmitter<string>();
+  @Output() fieldFocused = new EventEmitter<{ clientLineId: string; field: 'quantity' | 'price' }>();
 
   @ViewChild('designationInput') private readonly designationInput?: ElementRef<HTMLInputElement>;
   @ViewChild(QuantityEditorComponent) private readonly quantityEditor?: QuantityEditorComponent;
   @ViewChild(PriceCellComponent) private readonly priceCell?: PriceCellComponent;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    // Auto-open contextual editor for newly added blank manual lines so users can type immediately
+    if (changes['line'] && this.line && !this.line.productId && !this.line.isService && !this.line.designation?.trim()) {
+      this.showDetails.set(true);
+    }
+    if (changes['suggestions'] && this.suggestions.length > 0) {
+      this.showDetails.set(true);
+    }
+  }
+
+  toggleDetails(): void {
+    this.showDetails.update((open) => !open);
+    if (this.line?.clientLineId) {
+      this.focused.emit(this.line.clientLineId);
+    }
+  }
 
   get serviceLabel(): string {
     return this.translate.instant('invoices.business_item.service_label');
@@ -553,10 +975,7 @@ export class InvoiceBusinessItemComponent {
       const factor = this.line.factorToBaseByUnit?.[toBackendUnit(unit)];
       if (factor != null && factor > 1) {
         const whole = Math.floor(total);
-        if (whole > 0) {
-          return `(${whole})`;
-        }
-        return '(<1)';
+        return whole > 0 ? `(${whole})` : '(<1)';
       }
       return `(${Number.isInteger(total) ? total : total.toFixed(2)})`;
     }
@@ -565,10 +984,7 @@ export class InvoiceBusinessItemComponent {
       const factor = this.line.factorToBaseByUnit[toBackendUnit(unit)];
       if (factor != null && factor > 1) {
         const whole = Math.floor(this.line.baseStockAtLocation / factor);
-        if (whole > 0) {
-          return `(${whole})`;
-        }
-        return '(<1)';
+        return whole > 0 ? `(${whole})` : '(<1)';
       }
     }
 
@@ -602,7 +1018,7 @@ export class InvoiceBusinessItemComponent {
   get stockMap(): Record<string, number> | null {
     const locations = this.currentStockLocations();
     if (!locations.length) return null;
-    return Object.fromEntries(locations.map(l => [l.code, l.quantity]));
+    return Object.fromEntries(locations.map((l) => [l.code, l.quantity]));
   }
 
   hasStockLocations(): boolean {
@@ -699,20 +1115,6 @@ export class InvoiceBusinessItemComponent {
     return this.translate.instant('invoices.business_item.stock_quantity', { qty: quantity });
   }
 
-  stockDecisionLabel(): string {
-    const locations = this.currentStockLocations();
-    if (!locations.length) {
-      return this.translate.instant('invoices.business_item.stock_decision_no_stock_sale');
-    }
-
-    const selected = locations.find((location) => location.code === String(this.line.locationCode || '').toUpperCase());
-    const quantity = selected?.quantity ?? 0;
-    if (quantity < Number(this.line.quantity || 0)) {
-      return this.translate.instant('invoices.business_item.stock_decision_insufficient', { qty: quantity, requested: this.line.quantity });
-    }
-    return this.translate.instant('invoices.business_item.stock_decision_ok', { count: locations.length, unit: this.line.unit, label: selected?.label ?? this.line.locationCode });
-  }
-
   selectedLocationLabel(): string {
     const selected = this.currentStockLocations().find((location) => location.code === this.normalizedLocation());
     if (selected?.label) return selected.label;
@@ -750,21 +1152,6 @@ export class InvoiceBusinessItemComponent {
     return this.translate.instant('invoices.business_item.hint_locations_none');
   }
 
-  filteredStockLocations(): InvoiceLineStockLocation[] {
-    const query = (this.line.locationSearch ?? '').trim().toLowerCase();
-    if (!query) {
-      return this.currentStockLocations();
-    }
-    return this.currentStockLocations().filter((location) =>
-      `${location.code} ${location.label}`.toLowerCase().includes(query),
-    );
-  }
-
-  selectLocation(locationCode: string): void {
-    this.line.locationCode = locationCode;
-    this.changed.emit();
-  }
-
   normalizedLocation(): string {
     return String(this.line.locationCode || '')
       .normalize('NFD')
@@ -786,6 +1173,7 @@ export class InvoiceBusinessItemComponent {
   }
 
   focusDesignation(): void {
+    this.showDetails.set(true);
     window.setTimeout(() => this.designationInput?.nativeElement.focus(), 0);
   }
 

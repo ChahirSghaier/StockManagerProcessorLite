@@ -9,7 +9,8 @@ import { EmptyStateComponent } from '../../../../shared/ui/empty-state.component
 import { ErrorStateComponent } from '../../../../shared/ui/error-state.component';
 import { PageHeaderComponent } from '../../../../shared/ui/page-header.component';
 import { SkeletonListComponent } from '../../../../shared/ui/skeleton-list.component';
-import { PurchaseOrderLineResponse, PurchaseOrderResponse, PurchaseOrderStatus } from '../../models/receiving.model';
+import { PurchaseOrderLineResponse, PurchaseOrderResponse, PurchaseOrderStatus, SupplierResponse } from '../../models/receiving.model';
+import { ReceivingService } from '../../services/receiving.service';
 import { ReceivingStore } from '../../stores/receiving.store';
 
 @Component({
@@ -110,13 +111,34 @@ import { ReceivingStore } from '../../stores/receiving.store';
       </button>
     </app-smp-filter-bar>
 
+    <section class="po-extra-filters" [attr.aria-label]="'commercial.purchases.advanced_filters' | translate">
+      <label class="ef-field">
+        <span>{{ 'stock.receiving.list.col_supplier' | translate }}</span>
+        <select [ngModel]="supplierFilter()" (ngModelChange)="setSupplierFilter($event)" name="supplierFilter">
+          <option value="">{{ 'commercial.purchases.all_suppliers' | translate }}</option>
+          <option *ngFor="let sup of suppliers()" [value]="sup.id">{{ sup.name }} ({{ sup.code }})</option>
+        </select>
+      </label>
+      <label class="ef-field">
+        <span>{{ 'commercial.purchases.from_date' | translate }}</span>
+        <input type="date" [ngModel]="fromDate()" (ngModelChange)="setFromDate($event)" name="fromDate" />
+      </label>
+      <label class="ef-field">
+        <span>{{ 'commercial.purchases.to_date' | translate }}</span>
+        <input type="date" [ngModel]="toDate()" (ngModelChange)="setToDate($event)" name="toDate" />
+      </label>
+      <button *ngIf="hasActiveFilters()" type="button" class="ef-reset-btn" (click)="resetFilters()">
+        {{ 'commercial.common.reset_filters' | translate }}
+      </button>
+    </section>
+
     <app-skeleton-list *ngIf="store.listLoading()" [rows]="6" />
 
     <section class="po-table-wrap" *ngIf="!store.listLoading() && store.purchaseOrders().length">
       <div class="po-row head">
         <span>{{ 'stock.receiving.list.col_po_id' | translate }}</span>
         <span>{{ 'stock.receiving.list.col_supplier' | translate }}</span>
-        <span>{{ 'stock.receiving.list.col_warehouse' | translate }}</span>
+        <span>{{ 'commercial.purchases.col_expected_date' | translate }}</span>
         <span>{{ 'stock.receiving.list.col_status' | translate }}</span>
         <span>{{ 'stock.receiving.list.col_lines' | translate }}</span>
         <span class="col-num">{{ 'workspaces.purchases.total_ttc' | translate }}</span>
@@ -145,16 +167,20 @@ import { ReceivingStore } from '../../stores/receiving.store';
           {{ po.supplierName || po.supplierId }}
         </span>
         <span class="po-location">
-          <small class="mobile-field-label">{{ 'stock.receiving.list.col_warehouse' | translate }}</small>
-          {{ po.locationCode }}
+          <small class="mobile-field-label">{{ 'commercial.purchases.col_expected_date' | translate }}</small>
+          {{ po.expectedDate ? (po.expectedDate | date:'dd/MM/yyyy') : '—' }}
+          <small class="po-inv-ref">{{ po.locationCode }}</small>
         </span>
         <span class="po-status">
           <small class="mobile-field-label">{{ 'stock.receiving.list.col_status' | translate }}</small>
           <span [ngClass]="['status-badge', statusClass(po.status)]">{{ statusLabel(po.status) }}</span>
         </span>
-        <span class="po-lines" [title]="progressTitle(po)">
+        <span class="po-lines-cell" [title]="progressTitle(po)">
           <small class="mobile-field-label">{{ 'stock.receiving.list.col_lines' | translate }}</small>
-          {{ progressText(po) }}
+          <span class="po-lines">{{ progressText(po) }}</span>
+          <span class="po-mini-bar" aria-hidden="true">
+            <span class="po-mini-fill" [class.done]="progressPercent(po) >= 100" [style.width.%]="progressPercent(po)"></span>
+          </span>
         </span>
         <span class="po-total col-num">
           <small class="mobile-field-label">{{ 'workspaces.purchases.total_ttc' | translate }}</small>
@@ -162,9 +188,14 @@ import { ReceivingStore } from '../../stores/receiving.store';
         </span>
         <span class="po-created">
           <small class="mobile-field-label">{{ 'stock.receiving.list.col_created' | translate }}</small>
-          {{ po.createdAt | date:'short' }}
+          {{ po.createdAt | date:'dd/MM/yy' }}
         </span>
-        <span class="row-arrow" aria-hidden="true">›</span>
+        <span class="row-actions-inline" (click)="$event.stopPropagation()">
+          <a *ngIf="canReceive(po)" class="po-quick-rcv" [routerLink]="['/app/stock/receiving', po.id]">
+            {{ 'workspaces.purchases.quick_receive_btn' | translate }}
+          </a>
+          <span class="row-arrow" aria-hidden="true">›</span>
+        </span>
       </div>
     </section>
 
@@ -226,6 +257,10 @@ import { ReceivingStore } from '../../stores/receiving.store';
             <div *ngIf="po.supplierInvoiceRef">
               <dt>{{ 'workspaces.purchases.supplier_invoice_ref' | translate }}</dt>
               <dd class="mono">{{ po.supplierInvoiceRef }}</dd>
+            </div>
+            <div *ngIf="po.expectedDate">
+              <dt>{{ 'commercial.purchases.col_expected_date' | translate }}</dt>
+              <dd class="mono">{{ po.expectedDate | date:'dd/MM/yyyy' }}</dd>
             </div>
             <div>
               <dt>{{ 'stock.receiving.list.col_created' | translate }}</dt>
@@ -401,6 +436,25 @@ import { ReceivingStore } from '../../stores/receiving.store';
     }
     .fb-refresh-btn:hover { border-color: var(--smp-border-strong); color: var(--smp-primary); }
 
+    .po-extra-filters {
+      display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px;
+      padding: 10px 14px; border-radius: var(--smp-radius-md);
+      background: var(--smp-surface); border: 1px solid var(--smp-border);
+    }
+    .ef-field { display: grid; gap: 3px; min-width: 150px; flex: 0 1 210px; }
+    .ef-field span { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--smp-muted); }
+    .ef-field select, .ef-field input {
+      height: 34px; padding: 0 9px; border: 1px solid var(--smp-border-strong);
+      border-radius: var(--smp-radius-xs); background: var(--smp-surface);
+      color: var(--smp-text); font: inherit; font-size: .82rem;
+    }
+    .ef-field select:focus, .ef-field input:focus { outline: none; border-color: var(--smp-primary); }
+    .ef-reset-btn {
+      height: 34px; padding: 0 12px; border: 0; border-radius: var(--smp-radius-xs);
+      background: transparent; color: var(--smp-primary); font-size: .78rem; font-weight: 700; cursor: pointer;
+    }
+    .ef-reset-btn:hover { text-decoration: underline; }
+
     /* Master table */
     .po-table-wrap {
       border: 1px solid var(--smp-border);
@@ -411,10 +465,10 @@ import { ReceivingStore } from '../../stores/receiving.store';
     }
     .po-row {
       display: grid;
-      grid-template-columns: minmax(135px, 1.15fr) minmax(130px, 1.1fr) minmax(105px, .8fr) minmax(118px, .85fr) 74px minmax(110px, .8fr) minmax(125px, .9fr) 20px;
+      grid-template-columns: minmax(130px, 1.1fr) minmax(135px, 1.15fr) minmax(100px, .8fr) minmax(112px, .82fr) 92px minmax(108px, .8fr) minmax(90px, .7fr) auto;
       gap: 10px;
       align-items: center;
-      padding: 11px 14px;
+      padding: 10px 14px;
       border-bottom: 1px solid var(--smp-border-soft);
       color: var(--smp-text);
       cursor: pointer;
@@ -443,14 +497,26 @@ import { ReceivingStore } from '../../stores/receiving.store';
     .po-inv-ref { display: block; font-size: .7rem; font-weight: 500; color: var(--smp-muted); margin-top: 1px; }
     .po-supplier { font-size: .82rem; font-weight: 600; color: var(--smp-text); }
     .po-location, .po-created { font-size: .78rem; color: var(--smp-muted); }
+    .po-lines-cell { display: grid; gap: 4px; justify-items: start; }
     .po-lines {
-      justify-self: start; padding: 3px 8px; border-radius: var(--smp-radius-xs);
+      padding: 2px 7px; border-radius: var(--smp-radius-xs);
       background: var(--smp-muted-soft); color: var(--smp-text);
-      font-size: .74rem; font-weight: 750; font-variant-numeric: tabular-nums;
+      font-size: .72rem; font-weight: 750; font-variant-numeric: tabular-nums;
     }
+    .po-mini-bar { width: 64px; height: 4px; border-radius: 999px; background: var(--smp-border); overflow: hidden; }
+    .po-mini-fill { display: block; height: 100%; border-radius: 999px; background: var(--smp-primary); }
+    .po-mini-fill.done { background: var(--smp-success); }
     .po-total { font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--smp-text); }
     .col-num { text-align: end; }
     .mobile-field-label { display: none; }
+    .row-actions-inline { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+    .po-quick-rcv {
+      padding: 3px 8px; border-radius: var(--smp-radius-xs);
+      border: 1px solid color-mix(in srgb, var(--smp-primary) 35%, transparent);
+      background: var(--smp-primary-soft); color: var(--smp-primary);
+      font-size: .7rem; font-weight: 700; text-decoration: none; white-space: nowrap;
+    }
+    .po-quick-rcv:hover { background: var(--smp-primary); color: #fff; }
     .row-arrow { color: var(--smp-muted); font-size: 1.15rem; text-align: end; }
 
     .status-badge {
@@ -574,14 +640,23 @@ import { ReceivingStore } from '../../stores/receiving.store';
 export class ReceivingListPage implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
+  private readonly receivingService = inject(ReceivingService);
   readonly session = inject(AuthSessionService);
   readonly store = inject(ReceivingStore);
 
   readonly search = signal('');
   readonly statusFilter = signal<string>('ALL');
+  readonly supplierFilter = signal<string>('');
+  readonly fromDate = signal<string>('');
+  readonly toDate = signal<string>('');
+  readonly suppliers = signal<SupplierResponse[]>([]);
   readonly selectedPoId = signal<string | null>(null);
   readonly receivingLineIndex = signal<number | null>(null);
   readonly panelFeedback = signal<string | null>(null);
+
+  readonly hasActiveFilters = computed(() =>
+    Boolean(this.search().trim() || this.statusFilter() !== 'ALL' || this.supplierFilter() || this.fromDate() || this.toDate()),
+  );
 
   receiveQty = 0;
   receiveInvoiceRef = '';
@@ -618,10 +693,15 @@ export class ReceivingListPage implements OnInit {
   ]);
 
   ngOnInit(): void {
-    const supplierId = this.route.snapshot.queryParamMap.get('supplierId') || undefined;
+    const supplierId = this.route.snapshot.queryParamMap.get('supplierId') || '';
     if (supplierId) {
+      this.supplierFilter.set(supplierId);
       this.store.updateQuery({ page: 0, supplierId });
     }
+    this.receivingService.listSuppliers({ page: 0, pageSize: 100 }).subscribe({
+      next: (r) => this.suppliers.set(r.content ?? []),
+      error: () => { /* ignore optional filter list error */ },
+    });
     this.load();
   }
 
@@ -640,6 +720,30 @@ export class ReceivingListPage implements OnInit {
 
   setStatusFilter(status: string): void {
     this.statusFilter.set(status);
+    this.syncQueryAndLoad(0);
+  }
+
+  setSupplierFilter(supplierId: string): void {
+    this.supplierFilter.set(supplierId || '');
+    this.syncQueryAndLoad(0);
+  }
+
+  setFromDate(value: string): void {
+    this.fromDate.set(value || '');
+    this.syncQueryAndLoad(0);
+  }
+
+  setToDate(value: string): void {
+    this.toDate.set(value || '');
+    this.syncQueryAndLoad(0);
+  }
+
+  resetFilters(): void {
+    this.search.set('');
+    this.statusFilter.set('ALL');
+    this.supplierFilter.set('');
+    this.fromDate.set('');
+    this.toDate.set('');
     this.syncQueryAndLoad(0);
   }
 
@@ -708,6 +812,9 @@ export class ReceivingListPage implements OnInit {
       page,
       search: this.search() || undefined,
       status: this.statusFilter() !== 'ALL' ? this.statusFilter() : undefined,
+      supplierId: this.supplierFilter() || undefined,
+      fromDate: this.fromDate() || undefined,
+      toDate: this.toDate() || undefined,
     });
     this.store.reload();
   }
@@ -722,6 +829,13 @@ export class ReceivingListPage implements OnInit {
     const ordered = po.lines.reduce((s, l) => s + Number(l.orderedQuantity || 0), 0);
     const received = po.lines.reduce((s, l) => s + Number(l.receivedQuantity || 0), 0);
     return `${received}/${ordered}`;
+  }
+
+  progressPercent(po: { lines: Array<{ orderedQuantity: number; receivedQuantity: number }> }): number {
+    const ordered = po.lines.reduce((s, l) => s + Number(l.orderedQuantity || 0), 0);
+    const received = po.lines.reduce((s, l) => s + Number(l.receivedQuantity || 0), 0);
+    if (ordered <= 0) return 0;
+    return Math.min(100, Math.round((received / ordered) * 100));
   }
 
   progressTitle(po: { lines: Array<{ orderedQuantity: number; receivedQuantity: number }> }): string {

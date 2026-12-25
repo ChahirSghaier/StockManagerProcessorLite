@@ -379,6 +379,34 @@ export class InvoiceFacade {
     this.touchCart();
   }
 
+  duplicateLine(index: number): string | null {
+    if (this.createdInvoice() || this.saving()) return null;
+    const source = this.lines()[index];
+    if (!source) return null;
+    const newClientLineId = this.generateClientLineId();
+    const cloned: InvoiceLineDraft = {
+      ...source,
+      lineId: undefined,
+      clientLineId: newClientLineId,
+      stockByUnit: source.stockByUnit ? { ...source.stockByUnit } : undefined,
+      availableUnits: source.availableUnits ? [...source.availableUnits] : undefined,
+      salesAllowedUnits: source.salesAllowedUnits ? [...source.salesAllowedUnits] : undefined,
+      salePricesByUnit: source.salePricesByUnit ? { ...source.salePricesByUnit } : undefined,
+      salePriceAmountsByUnit: source.salePriceAmountsByUnit ? { ...source.salePriceAmountsByUnit } : undefined,
+      factorToBaseByUnit: source.factorToBaseByUnit ? { ...source.factorToBaseByUnit } : undefined,
+      unitLabelsByCode: source.unitLabelsByCode ? { ...source.unitLabelsByCode } : undefined,
+      conditioningSummary: source.conditioningSummary ? [...source.conditioningSummary] : undefined,
+    };
+    this.stockResolver.refreshLineStockState(cloned, this.activeLocationMap());
+    this.lines.update((current) => {
+      const next = [...current];
+      next.splice(index + 1, 0, cloned);
+      return next;
+    });
+    this.touchCart();
+    return newClientLineId;
+  }
+
   incrementLineQuantity(index: number): void {
     if (this.createdInvoice()) return;
     const line = this.lines()[index];

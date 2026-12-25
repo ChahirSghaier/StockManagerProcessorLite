@@ -17,7 +17,7 @@ export type PaymentMode = 'ESPECES' | 'TICKET_RESTAURANT' | 'CARTE_BANCAIRE' | '
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule, TranslatePipe, NumericPadComponent, SmpButtonComponent],
   template: `
-    <aside class="ps-panel smp-card" [class.ps-paid]="transactionState === 'paid'" [class.ps-partial]="transactionState === 'partial'" [class.ps-failed]="transactionState === 'failed'">
+    <aside class="ps-panel smp-card" [class.compact-commercial]="compactCommercialSummary" [class.ps-paid]="transactionState === 'paid'" [class.ps-partial]="transactionState === 'partial'" [class.ps-failed]="transactionState === 'failed'">
 
       <ng-container [ngSwitch]="transactionState">
 
@@ -112,42 +112,103 @@ export type PaymentMode = 'ESPECES' | 'TICKET_RESTAURANT' | 'CARTE_BANCAIRE' | '
         </ng-container>
 
         <ng-container *ngSwitchDefault>
-          <div class="ps-head">
-            <span class="smp-pill">{{ 'invoices.sale_page.pay_pill' | translate }}</span>
-            <strong class="ps-total">{{ formatMoney(totalAmount) }}</strong>
-            <small>{{ lineCount }} {{ 'invoices.sale_page.line_footer' | translate }}</small>
-          </div>
+          <ng-container *ngIf="compactCommercialSummary; else legacySummary">
+            <div class="ps-compact-head">
+              <span class="smp-pill">{{ 'invoices.sale_page.pay_pill' | translate }}</span>
+              <small class="tabular">{{ lineCount }} {{ 'invoices.sale_page.line_footer' | translate }}</small>
+            </div>
 
-          <div class="ps-remise" *ngIf="remiseEnabled">
-            <label>
-              <span>{{ 'invoices.sale_page.remise_label' | translate }}</span>
-              <div class="ps-remise-input">
-                <input type="number" min="0" [max]="amountLimit(totalAmount)" step="0.001" [value]="remiseAmount" (input)="onRemiseInput($event)" [placeholder]="'invoices.sale_page.remise_placeholder' | translate" />
-                <button type="button" class="ps-remise-clear" *ngIf="remiseAmount != null && remiseAmount > 0" (click)="clearRemise.emit()" [disabled]="loading">×</button>
+            <div class="ps-summary-card">
+              <div class="ps-sum-row">
+                <span>{{ 'invoices.sale_page.workspace.gross_subtotal' | translate }}</span>
+                <strong class="tabular">{{ formatMoney(grossSubtotal ?? totalAmount) }}</strong>
               </div>
-            </label>
-            <div class="ps-remise-total">
-              <span>{{ 'invoices.sale_page.amount_to_collect' | translate }}</span>
-              <strong>{{ formatMoney(totalAfterRemise) }}</strong>
-            </div>
-          </div>
 
-          <dl class="ps-balance-overview" [attr.aria-label]="'invoices.sale_page.pay_pill' | translate">
-            <div>
-              <dt>{{ 'invoices.detail_page.kpi_total' | translate }}</dt>
-              <dd>{{ formatMoney(totalAmount) }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'invoices.detail_page.kpi_paid' | translate }}</dt>
-              <dd>{{ formatMoney(paidAmount) }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'invoices.detail_page.kpi_remaining' | translate }}</dt>
-              <dd>{{ formatMoney(balanceBeforePayment) }}</dd>
-            </div>
-          </dl>
+              <div class="ps-sum-row ps-sum-discount-edit" *ngIf="remiseEnabled">
+                <label for="ps-remise-input">{{ 'invoices.sale_page.remise_label' | translate }}</label>
+                <div class="ps-remise-inline">
+                  <input
+                    id="ps-remise-input"
+                    type="number"
+                    min="0"
+                    [max]="amountLimit(grossSubtotal ?? totalAmount)"
+                    step="0.001"
+                    [value]="remiseAmount"
+                    (input)="onRemiseInput($event)"
+                    [placeholder]="'invoices.sale_page.remise_placeholder' | translate"
+                  />
+                  <button
+                    type="button"
+                    class="ps-remise-clear-sm"
+                    *ngIf="remiseAmount != null && remiseAmount > 0"
+                    (click)="clearRemise.emit()"
+                    [disabled]="loading"
+                    [attr.aria-label]="'invoices.sale_page.remise_clear' | translate"
+                  >×</button>
+                </div>
+              </div>
 
-          <div class="ps-modes" [attr.aria-label]="'invoices.sale_page.pay_pill' | translate">
+              <div class="ps-sum-row ps-sum-discount-ro" *ngIf="!remiseEnabled && remiseAmount != null && remiseAmount > 0">
+                <span>{{ 'invoices.sale_page.remise_label' | translate }}</span>
+                <strong class="tabular">-{{ formatMoney(remiseAmount) }}</strong>
+              </div>
+
+              <div class="ps-net-hero">
+                <span>{{ 'invoices.detail_page.net_to_collect' | translate }}</span>
+                <strong class="tabular">{{ formatMoney(totalAfterRemise ?? totalAmount) }}</strong>
+              </div>
+
+              <div class="ps-paid-split">
+                <div>
+                  <span>{{ 'invoices.detail_page.kpi_paid' | translate }}</span>
+                  <strong class="tabular">{{ formatMoney(paidAmount) }}</strong>
+                </div>
+                <div>
+                  <span>{{ 'invoices.detail_page.kpi_remaining' | translate }}</span>
+                  <strong class="tabular" [class.due-accent]="!isNonPositive(balanceBeforePayment)">{{ formatMoney(balanceBeforePayment) }}</strong>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+
+          <ng-template #legacySummary>
+            <div class="ps-head">
+              <span class="smp-pill">{{ 'invoices.sale_page.pay_pill' | translate }}</span>
+              <strong class="ps-total">{{ formatMoney(totalAmount) }}</strong>
+              <small>{{ lineCount }} {{ 'invoices.sale_page.line_footer' | translate }}</small>
+            </div>
+
+            <div class="ps-remise" *ngIf="remiseEnabled">
+              <label>
+                <span>{{ 'invoices.sale_page.remise_label' | translate }}</span>
+                <div class="ps-remise-input">
+                  <input type="number" min="0" [max]="amountLimit(totalAmount)" step="0.001" [value]="remiseAmount" (input)="onRemiseInput($event)" [placeholder]="'invoices.sale_page.remise_placeholder' | translate" />
+                  <button type="button" class="ps-remise-clear" *ngIf="remiseAmount != null && remiseAmount > 0" (click)="clearRemise.emit()" [disabled]="loading">×</button>
+                </div>
+              </label>
+              <div class="ps-remise-total">
+                <span>{{ 'invoices.sale_page.amount_to_collect' | translate }}</span>
+                <strong>{{ formatMoney(totalAfterRemise) }}</strong>
+              </div>
+            </div>
+
+            <dl class="ps-balance-overview" [attr.aria-label]="'invoices.sale_page.pay_pill' | translate">
+              <div>
+                <dt>{{ 'invoices.detail_page.kpi_total' | translate }}</dt>
+                <dd>{{ formatMoney(totalAmount) }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'invoices.detail_page.kpi_paid' | translate }}</dt>
+                <dd>{{ formatMoney(paidAmount) }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'invoices.detail_page.kpi_remaining' | translate }}</dt>
+                <dd>{{ formatMoney(balanceBeforePayment) }}</dd>
+              </div>
+            </dl>
+          </ng-template>
+
+          <div class="ps-modes" [class.compact]="compactCommercialSummary" [attr.aria-label]="'invoices.sale_page.pay_pill' | translate">
             <button
               *ngFor="let mode of modeList; trackBy: trackByValue"
               type="button"
@@ -248,6 +309,39 @@ export type PaymentMode = 'ESPECES' | 'TICKET_RESTAURANT' | 'CARTE_BANCAIRE' | '
   `,
   styles: [`
     .ps-panel{display:grid;gap:18px;padding:var(--smp-space-6);position:sticky;top:18px;border-inline-start:5px solid var(--smp-success);min-width:0;align-content:start}
+    .ps-panel.compact-commercial{gap:12px;padding:14px;border-inline-start:3px solid var(--smp-primary);border-radius:10px}
+    .ps-compact-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .ps-compact-head small{color:var(--smp-muted);font-weight:700;font-size:.74rem}
+    .ps-summary-card{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--smp-border);border-radius:8px;background:var(--smp-surface-soft)}
+    .ps-sum-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.8rem;color:var(--smp-muted)}
+    .ps-sum-row strong{color:var(--smp-text);font-weight:700;font-size:.84rem}
+    .ps-sum-discount-ro strong{color:var(--smp-danger)}
+    .ps-sum-discount-edit label{color:var(--smp-muted);font-weight:600;font-size:.78rem;white-space:nowrap}
+    .ps-remise-inline{display:flex;align-items:center;gap:4px;min-width:0;width:130px}
+    .ps-remise-inline input{width:100%;min-width:0;height:32px;padding:0 8px;border:1px solid var(--smp-border-strong);border-radius:6px;background:var(--smp-surface);color:var(--smp-text);font-weight:700;font-size:.82rem;text-align:end;font-variant-numeric:tabular-nums;outline:0}
+    .ps-remise-inline input:focus{border-color:var(--smp-primary);box-shadow:0 0 0 2px var(--smp-primary-soft)}
+    .ps-remise-clear-sm{width:26px;height:32px;flex:0 0 26px;border-radius:6px;border:1px solid var(--smp-danger);background:var(--smp-danger-soft);color:var(--smp-danger);font-weight:700;cursor:pointer;display:grid;place-items:center}
+    .ps-net-hero{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px dashed var(--smp-border-strong)}
+    .ps-net-hero span{color:var(--smp-text);font-size:.82rem;font-weight:800}
+    .ps-net-hero strong{color:var(--smp-success);font-size:1.45rem;font-weight:800;letter-spacing:-.03em;white-space:nowrap}
+    .ps-paid-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:7px;border-top:1px solid var(--smp-border)}
+    .ps-paid-split div{display:grid;gap:1px}
+    .ps-paid-split span{font-size:.7rem;font-weight:600;color:var(--smp-muted)}
+    .ps-paid-split strong{font-size:.84rem;font-weight:700;color:var(--smp-text)}
+    .ps-paid-split strong.due-accent{color:var(--smp-primary)}
+    .ps-modes.compact{gap:6px}
+    .ps-modes.compact button{padding:8px 10px;border-radius:8px;gap:2px}
+    .ps-modes.compact b{font-size:.8rem}
+    .ps-modes.compact span{font-size:.74rem}
+    .ps-panel.compact-commercial .ps-flow{padding:10px;border-radius:8px;gap:8px}
+    .ps-panel.compact-commercial .ps-flow input{height:34px;padding:0 10px;border-radius:7px;font-size:.86rem}
+    .ps-panel.compact-commercial .ps-grid{gap:6px}
+    .ps-panel.compact-commercial .ps-grid div{padding:7px 9px;border-radius:8px;gap:2px}
+    .ps-panel.compact-commercial .ps-grid span{font-size:.7rem}
+    .ps-panel.compact-commercial .ps-grid strong{font-size:.82rem;font-variant-numeric:tabular-nums}
+    .ps-panel.compact-commercial .ps-actions{gap:8px}
+    .ps-panel.compact-commercial .ps-actions button{min-height:36px;padding:6px 10px;font-size:.82rem}
+    .tabular{font-variant-numeric:tabular-nums}
     .ps-panel.ps-paid{border-inline-start-color:var(--smp-success)}
     .ps-panel.ps-partial{border-inline-start-color:var(--smp-warning)}
     .ps-panel.ps-failed{border-inline-start-color:var(--smp-danger)}
@@ -322,6 +416,8 @@ export class PaymentSummaryComponent {
   readonly trackByIndex = (i: number) => i;
 
   @Input() totalAmount: PaymentAmount = 0;
+  @Input() grossSubtotal: PaymentAmount = null;
+  @Input() compactCommercialSummary = false;
   @Input() currency: string | null = null;
   @Input() lineCount = 0;
 

@@ -20,34 +20,89 @@ import { ProductCompositionService } from '../../../features/products/services/p
     :host ::ng-deep .smp-field { min-width: 0; gap: 2px; font-size: .65rem; }
     :host ::ng-deep .field-label { margin: 0; text-transform: uppercase; }
     .smp-input { width: 100%; min-width: 0; min-height: 30px; padding: 3px 6px; font-size: .8rem; }
+    .smp-input.compact {
+      height: 34px;
+      min-height: 34px;
+      padding: 0 22px 0 8px;
+      border: 1px solid var(--smp-border);
+      border-radius: 7px;
+      background: var(--smp-surface);
+      color: var(--smp-text);
+      font-size: .8rem;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .smp-input.compact:focus {
+      outline: none;
+      border-color: var(--smp-primary);
+      box-shadow: 0 0 0 2px var(--smp-primary-soft);
+    }
+    .smp-input.compact.invalid {
+      border-color: var(--smp-danger);
+    }
+    :host-context(html[dir="rtl"]) .smp-input.compact {
+      padding: 0 8px 0 22px;
+    }
+    .compact-error {
+      display: block;
+      margin-top: 2px;
+      font-size: .68rem;
+      font-weight: 600;
+      color: var(--smp-danger);
+      line-height: 1.2;
+    }
   `],
   template: `
-    <app-smp-field
-      [label]="label"
-      [required]="required"
-      [error]="error"
-      [errorId]="errorId"
-      [hint]="conversionHint()"
-      [disabled]="disabled"
-      [readonly]="readonly"
-      [locked]="locked"
-      [lockedReason]="lockedReason">
+    <ng-container *ngIf="!compact; else compactSelect">
+      <app-smp-field
+        [label]="label"
+        [required]="required"
+        [error]="error"
+        [errorId]="errorId"
+        [hint]="conversionHint()"
+        [disabled]="disabled"
+        [readonly]="readonly"
+        [locked]="locked"
+        [lockedReason]="lockedReason">
+        <select
+          class="smp-input"
+          [value]="selectedUnit"
+          (change)="onUnitChange($any($event.target).value)"
+          [name]="name"
+          [attr.aria-label]="ariaLabel || label"
+          [attr.aria-invalid]="error ? 'true' : null"
+          [attr.aria-describedby]="descriptionIds()"
+          [attr.disabled]="disabled || readonly || locked || units().length <= 1 ? '' : null"
+          [disabled]="disabled || readonly || locked || units().length <= 1">
+          <option value="" disabled *ngIf="!selectedUnit">{{ placeholder || ('products.unit_selector.placeholder' | translate) }}</option>
+          <option *ngFor="let unit of units(); trackBy: trackByUnit" [value]="unit" [selected]="unit === selectedUnit">
+            {{ unitOptionLabel(unit) }}{{ unitSuffixes[unit] ? ' ' + unitSuffixes[unit] : '' }}
+          </option>
+        </select>
+      </app-smp-field>
+    </ng-container>
+    <ng-template #compactSelect>
       <select
-        class="smp-input"
+        class="smp-input compact"
+        [class.invalid]="!!error"
         [value]="selectedUnit"
         (change)="onUnitChange($any($event.target).value)"
         [name]="name"
         [attr.aria-label]="ariaLabel || label"
+        [attr.title]="conversionHint() || unitLabel(selectedUnit)"
         [attr.aria-invalid]="error ? 'true' : null"
         [attr.aria-describedby]="descriptionIds()"
         [attr.disabled]="disabled || readonly || locked || units().length <= 1 ? '' : null"
         [disabled]="disabled || readonly || locked || units().length <= 1">
         <option value="" disabled *ngIf="!selectedUnit">{{ placeholder || ('products.unit_selector.placeholder' | translate) }}</option>
         <option *ngFor="let unit of units(); trackBy: trackByUnit" [value]="unit" [selected]="unit === selectedUnit">
-          {{ unitOptionLabel(unit) }}{{ unitSuffixes[unit] ? ' ' + unitSuffixes[unit] : '' }}
+          {{ unitLabel(unit) }}
         </option>
       </select>
-    </app-smp-field>
+      <small class="compact-error" *ngIf="error" [id]="errorId || null" role="alert">{{ error }}</small>
+    </ng-template>
   `,
 })
 export class UnitSelectorComponent implements OnChanges {
@@ -69,6 +124,7 @@ export class UnitSelectorComponent implements OnChanges {
   @Input() lockedReason = '';
   @Input() lockedReasonId = '';
   @Input() placeholder = '';
+  @Input() compact = false;
   @Output() selectedUnitChange = new EventEmitter<string>();
 
   private readonly compositionService = new ProductCompositionService();

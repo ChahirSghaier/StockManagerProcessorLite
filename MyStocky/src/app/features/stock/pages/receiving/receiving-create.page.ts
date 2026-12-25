@@ -15,7 +15,6 @@ import { ReceivingStore } from '../../stores/receiving.store';
 import { ProductSelectorComponent } from '../../../../shared/business-selectors/product-selector/product-selector.component';
 import { AppLocationFieldComponent } from '../../../../shared/ui/app-location-field.component';
 import { UnitSelectorComponent } from '../../../../shared/business-selectors/unit-selector/unit-selector.component';
-import { AppFormActionsComponent } from '../../../../shared/ui/app-form-actions.component';
 import { AppValidationSummaryComponent } from '../../../../shared/ui/app-validation-summary.component';
 import { SmpButtonComponent } from '../../../../shared/ui/smp-button.component';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -50,7 +49,7 @@ interface ReceivingLineDraft {
     CommonModule, FormsModule, RouterLink, TranslatePipe,
     PageHeaderComponent, ErrorStateComponent, SmpFieldComponent, ProductSelectorComponent,
     AppLocationFieldComponent, UnitSelectorComponent,
-    AppFormActionsComponent, AppValidationSummaryComponent,
+    AppValidationSummaryComponent,
     SmpButtonComponent,
   ],
   template: `
@@ -66,318 +65,300 @@ interface ReceivingLineDraft {
 
     <app-error-state *ngIf="store.actionError() as msg" [title]="'common.error' | translate" [description]="msg" />
 
-    <section class="create-form smp-card">
-      <form (ngSubmit)="submit()" novalidate>
+    <div class="po-editor">
+      <form (ngSubmit)="submit(false)" novalidate>
         <app-validation-summary [errors]="validationErrors()" />
 
-      <nav class="wizard-progress" [attr.aria-label]="'common.progress' | translate">
-        <p>{{ 'common.step_of' | translate: { current: currentStep() + 1, total: wizardSteps.length } }}</p>
-        <ol class="wizard-steps">
-          @for (step of wizardSteps; track step; let i = $index) {
-            <li [class.active]="currentStep() === i" [class.completed]="currentStep() > i"
-              [attr.aria-current]="currentStep() === i ? 'step' : null">
-              <span class="wizard-marker">{{ i + 1 }}</span>
-              <span>{{ step | translate }}</span>
-            </li>
-          }
-        </ol>
-        <div class="wizard-meter" role="progressbar" [attr.aria-label]="'common.progress' | translate"
-          [attr.aria-valuemin]="1" [attr.aria-valuemax]="wizardSteps.length" [attr.aria-valuenow]="currentStep() + 1"
-          [attr.aria-valuetext]="'common.step_of' | translate: { current: currentStep() + 1, total: wizardSteps.length }">
-          <span [style.width.%]="((currentStep() + 1) / wizardSteps.length) * 100"></span>
-        </div>
-      </nav>
-
-      <section class="workflow-step" *ngIf="currentStep() === 0">
-        <div class="step-heading">
-          <span class="step-index">1</span>
-          <div>
-            <h2 tabindex="-1">{{ 'stock.receiving.create.supplier' | translate }}</h2>
-            <p>{{ 'stock.receiving.create.warehouse' | translate }}</p>
-          </div>
-        </div>
-      <div class="form-grid">
-        <div class="supplier-field">
-          <app-smp-field
-            [label]="'stock.receiving.create.supplier' | translate"
-            [required]="true"
-            [error]="fieldErrors()['supplier'] || null">
-            <div class="supplier-select-row">
-              <select [ngModel]="selectedSupplierId()" (ngModelChange)="selectedSupplierId.set($event)" name="supplierId"
-                [disabled]="store.supplierLoading() || !!store.supplierError()">
-                <option value="">{{ 'stock.receiving.create.select_supplier' | translate }}</option>
-                <option *ngFor="let s of activeSuppliers()" [value]="s.id">{{ s.name }} ({{ s.code }})</option>
-              </select>
-              <button type="button" class="smp-action-secondary supplier-add-btn" (click)="showNewSupplierForm.set(!showNewSupplierForm())">
-                <svg class="action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
-                {{ 'stock.receiving.create.new_supplier' | translate }}
-              </button>
+        <!-- 01 — Compact Header -->
+        <section class="editor-card smp-card">
+          <div class="card-heading">
+            <span class="sec-index">01</span>
+            <div>
+              <h2>{{ 'commercial.purchases.editor_header_title' | translate }}</h2>
+              <small>{{ 'commercial.purchases.editor_header_desc' | translate }}</small>
             </div>
-          </app-smp-field>
+            <span class="draft-pill">{{ 'stock.receiving.status_draft' | translate }}</span>
+          </div>
 
-          <p *ngIf="store.supplierLoading()" class="supplier-status" role="status">
-            {{ 'stock.receiving.create.loading_suppliers' | translate }}
-          </p>
-          <app-error-state *ngIf="store.supplierError() as supplierError"
-            [title]="'common.error' | translate"
-            [description]="supplierError"
-            [retryLabel]="'common.retry' | translate"
-            (retry)="store.loadSuppliers()">
-          </app-error-state>
-          <div *ngIf="noActiveSuppliers()" class="supplier-empty-state" role="status">
-            <p>{{ 'stock.receiving.create.no_active_suppliers' | translate }}</p>
-            <a class="smp-action-secondary" routerLink="/app/admin/suppliers">
-              {{ 'stock.receiving.create.manage_suppliers' | translate }}
-            </a>
+          <div class="header-grid">
+            <div class="hg-supplier">
+              <app-smp-field
+                [label]="'stock.receiving.create.supplier' | translate"
+                [required]="true"
+                [error]="fieldErrors()['supplier'] || null">
+                <div class="supplier-select-row">
+                  <select [ngModel]="selectedSupplierId()" (ngModelChange)="selectedSupplierId.set($event)" name="supplierId"
+                    [disabled]="store.supplierLoading() || !!store.supplierError()">
+                    <option value="">{{ 'stock.receiving.create.select_supplier' | translate }}</option>
+                    <option *ngFor="let s of activeSuppliers()" [value]="s.id">{{ s.name }} ({{ s.code }})</option>
+                  </select>
+                  <button type="button" smpButton variant="secondary" size="sm" (click)="showNewSupplierForm.set(!showNewSupplierForm())">
+                    + {{ 'stock.receiving.create.new_supplier' | translate }}
+                  </button>
+                </div>
+              </app-smp-field>
+
+              <p *ngIf="store.supplierLoading()" class="supplier-status" role="status">
+                {{ 'stock.receiving.create.loading_suppliers' | translate }}
+              </p>
+              <app-error-state *ngIf="store.supplierError() as supplierError"
+                [title]="'common.error' | translate"
+                [description]="supplierError"
+                [retryLabel]="'common.retry' | translate"
+                (retry)="store.loadSuppliers()">
+              </app-error-state>
+              <div *ngIf="noActiveSuppliers()" class="supplier-empty-state" role="status">
+                <p>{{ 'stock.receiving.create.no_active_suppliers' | translate }}</p>
+                <a class="smp-action-secondary" routerLink="/app/admin/suppliers">
+                  {{ 'stock.receiving.create.manage_suppliers' | translate }}
+                </a>
+              </div>
+            </div>
+
+            <div class="hg-location">
+              <app-location-field
+                [label]="'stock.receiving.create.warehouse' | translate"
+                [required]="true"
+                [error]="fieldErrors()['location'] || null"
+                [selectedCode]="locationCode()"
+                [placeholder]="'stock.receiving.create.select_location' | translate"
+                (selectedCodeChange)="onLocationSelected($event)">
+              </app-location-field>
+            </div>
+
+            <app-smp-field [label]="'workspaces.purchases.supplier_invoice_ref' | translate">
+              <input type="text" class="compact-input" [ngModel]="supplierInvoiceRef()" (ngModelChange)="supplierInvoiceRef.set($event)" name="supplierInvoiceRef" placeholder="BL- / FA-..." />
+            </app-smp-field>
+
+            <app-smp-field [label]="'commercial.purchases.col_expected_date' | translate">
+              <input type="date" class="compact-input" [ngModel]="expectedDate()" (ngModelChange)="expectedDate.set($event)" name="expectedDate" />
+            </app-smp-field>
           </div>
 
           <div class="new-supplier-form" *ngIf="showNewSupplierForm()">
             <h4>{{ 'stock.receiving.create.new_supplier_title' | translate }}</h4>
             <div class="new-supplier-grid">
               <app-smp-field [label]="'stock.receiving.create.supplier_name' | translate" [required]="true">
-                <input type="text" [(ngModel)]="newSupplierName" name="newSupplierName" [placeholder]="'stock.receiving.create.supplier_name_ph' | translate" />
+                <input type="text" class="compact-input" [(ngModel)]="newSupplierName" name="newSupplierName" [placeholder]="'stock.receiving.create.supplier_name_ph' | translate" />
               </app-smp-field>
               <app-smp-field [label]="'stock.receiving.create.supplier_code' | translate" [required]="true">
-                <input type="text" [(ngModel)]="newSupplierCode" name="newSupplierCode" [placeholder]="'stock.receiving.create.supplier_code_ph' | translate" />
+                <input type="text" class="compact-input" [(ngModel)]="newSupplierCode" name="newSupplierCode" [placeholder]="'stock.receiving.create.supplier_code_ph' | translate" />
               </app-smp-field>
               <app-smp-field [label]="'stock.receiving.create.supplier_mf' | translate" [required]="true">
-                <input type="text" [(ngModel)]="newSupplierMf" name="newSupplierMf" [placeholder]="'stock.receiving.create.supplier_mf_ph' | translate" />
+                <input type="text" class="compact-input" [(ngModel)]="newSupplierMf" name="newSupplierMf" [placeholder]="'stock.receiving.create.supplier_mf_ph' | translate" />
               </app-smp-field>
               <app-smp-field [label]="'stock.receiving.create.supplier_phone' | translate">
-                <input type="text" [(ngModel)]="newSupplierPhone" name="newSupplierPhone" />
+                <input type="text" class="compact-input" [(ngModel)]="newSupplierPhone" name="newSupplierPhone" />
               </app-smp-field>
             </div>
             <div class="new-supplier-actions">
-              <button type="button" class="smp-action-secondary" (click)="showNewSupplierForm.set(false)">{{ 'common.cancel' | translate }}</button>
-              <button type="button" class="smp-action-primary" [disabled]="!newSupplierName() || !newSupplierCode() || !newSupplierMf() || creatingSupplier()" (click)="createSupplier()">
+              <button type="button" smpButton variant="secondary" size="sm" (click)="showNewSupplierForm.set(false)">{{ 'common.cancel' | translate }}</button>
+              <button type="button" smpButton variant="primary" size="sm" [disabled]="!newSupplierName() || !newSupplierCode() || !newSupplierMf() || creatingSupplier()" (click)="createSupplier()">
                 {{ creatingSupplier() ? ('common.saving' | translate) : ('common.add' | translate) }}
               </button>
             </div>
           </div>
-        </div>
-        <app-location-field
-          [label]="'stock.receiving.create.warehouse' | translate"
-          [required]="true"
-          [error]="fieldErrors()['location'] || null"
-          [selectedCode]="locationCode()"
-          [placeholder]="'stock.receiving.create.select_location' | translate"
-          (selectedCodeChange)="onLocationSelected($event)">
-        </app-location-field>
-        <div class="doc-ref-field">
-          <app-smp-field [label]="'workspaces.purchases.supplier_invoice_ref' | translate">
-            <input type="text" [ngModel]="supplierInvoiceRef()" (ngModelChange)="supplierInvoiceRef.set($event)" name="supplierInvoiceRef" placeholder="BL- / FA-..." />
-          </app-smp-field>
-        </div>
-      </div>
-      </section>
+        </section>
 
-      <section class="workflow-step" *ngIf="currentStep() === 1">
-        <div class="step-heading">
-          <span class="step-index">2</span>
-          <div>
-            <h2 tabindex="-1">{{ 'stock.receiving.create.lines_title' | translate }}</h2>
-            <p>{{ selectedSupplierName() }} · {{ locationLabel() || locationCode() }}</p>
+        <!-- 02 — Compact Single-Row Purchase Lines -->
+        <section class="editor-card smp-card">
+          <div class="card-heading">
+            <span class="sec-index">02</span>
+            <div>
+              <h2>{{ 'stock.receiving.create.lines_title' | translate }}</h2>
+              <small>{{ validLineCount() }} {{ 'stock.receiving.create.lines_count_label' | translate }}</small>
+            </div>
+            <button smpButton variant="secondary" size="sm" type="button" class="heading-action" (click)="addLine()">
+              + {{ 'stock.receiving.create.add_line' | translate }}
+            </button>
           </div>
-        </div>
-      <div class="lines-section">
-        <h4>{{ 'stock.receiving.create.lines_title' | translate }}</h4>
-        <div class="line-row head">
-          <span>{{ 'stock.receiving.create.col_product' | translate }}</span>
-          <span>{{ 'stock.receiving.create.col_unit' | translate }}</span>
-          <span>{{ 'stock.receiving.create.col_qty' | translate }}</span>
-          <span>{{ 'stock.receiving.create.col_price' | translate }}</span>
-          <span class="subtotal-head">{{ 'stock.receiving.create.col_total' | translate }}</span>
-          <span></span>
-        </div>
-        <div class="line-block" *ngFor="let line of lines(); let i = index; trackBy: trackByIndex">
-          <div class="line-row">
-            <div class="product-cell">
-              <app-product-selector
-                [embedded]="true"
-                [noHeader]="true"
-                [placeholder]="'products.business_search.placeholder' | translate"
-                [inputName]="'prod_' + i"
-                (productSelected)="onProductSelected(i, $event)"
-              />
-              <div class="picked-meta" *ngIf="line.designation">
-                <small class="picked-name">{{ line.designation }}</small>
-                <span class="picked-sku" *ngIf="line.product?.reference || line.product?.sku">{{ line.product?.reference || line.product?.sku }}</span>
+
+          <div class="compact-lines-wrap">
+            <div class="cline-row head">
+              <span>{{ 'stock.receiving.create.col_product' | translate }}</span>
+              <span>{{ 'stock.receiving.create.col_unit' | translate }}</span>
+              <span class="num">{{ 'stock.receiving.create.col_qty' | translate }}</span>
+              <span class="num">{{ 'stock.receiving.create.col_price' | translate }}</span>
+              <span class="num">{{ 'stock.receiving.create.col_total' | translate }}</span>
+              <span></span>
+            </div>
+
+            <div class="cline-block" *ngFor="let line of lines(); let i = index; trackBy: trackByIndex">
+              <div class="cline-row">
+                <div class="product-cell">
+                  <app-product-selector
+                    [embedded]="true"
+                    [noHeader]="true"
+                    [placeholder]="'products.business_search.placeholder' | translate"
+                    [inputName]="'prod_' + i"
+                    (productSelected)="onProductSelected(i, $event)"
+                  />
+                  <div class="picked-meta" *ngIf="line.designation">
+                    <small class="picked-name">{{ line.designation }}</small>
+                    <span class="picked-sku" *ngIf="line.product?.reference || line.product?.sku">{{ line.product?.reference || line.product?.sku }}</span>
+                  </div>
+                </div>
+
+                <div class="unit-cell">
+                  <app-unit-selector
+                    [product]="line.product"
+                    [selectedUnit]="line.unit"
+                    [allowedUnits]="hierarchyUnits(line)"
+                    [disabled]="line.hierarchyLoading || !hierarchyUnits(line).length"
+                    [placeholder]="'stock.receiving.create.unit_placeholder' | translate"
+                    (selectedUnitChange)="onUnitChange(i, $event)">
+                  </app-unit-selector>
+                  <span class="factor-chip" *ngIf="lineFactorBadge(i) as factor" dir="ltr">{{ factor }}</span>
+                </div>
+
+                <label class="cline-field">
+                  <span class="mobile-field-label">{{ 'stock.receiving.create.col_qty' | translate }}</span>
+                  <input type="number" class="compact-input num" min="0.001" step="0.001" [ngModel]="line.quantity" (ngModelChange)="updateLineNumber(i, 'quantity', $event)" [name]="'qty_' + i" placeholder="1" [attr.aria-label]="'stock.receiving.create.col_qty' | translate" />
+                </label>
+
+                <label class="cline-field">
+                  <span class="mobile-field-label">{{ 'stock.receiving.create.col_price' | translate }}</span>
+                  <input type="number" class="compact-input num" min="0" step="0.001" [ngModel]="line.unitPrice" (ngModelChange)="updateLineNumber(i, 'unitPrice', $event)" [name]="'price_' + i" placeholder="0.000" [attr.aria-label]="'stock.receiving.create.col_price' | translate" />
+                </label>
+
+                <div class="cline-total">
+                  <span class="mobile-field-label">{{ 'stock.receiving.create.col_total' | translate }}</span>
+                  <strong>{{ lineSubtotal(line) !== null ? currencySvc.format(lineSubtotal(line)!) : '—' }}</strong>
+                </div>
+
+                <button type="button" class="remove-icon-btn" (click)="removeLine(i)" [disabled]="lines().length <= 1"
+                  [attr.aria-label]="'stock.receiving.create.remove_line' | translate">×</button>
+              </div>
+
+              <div class="cline-hints" *ngIf="lineEquivalence(i) || line.hierarchyLoading || (line.unitLoadError && !line.hierarchyLoading) || (line.unit && line.unitPrice == null) || line.productChanged">
+                <small class="line-hint" *ngIf="lineEquivalence(i)">{{ lineEquivalence(i) }}</small>
+                <small class="line-notice" *ngIf="line.hierarchyLoading" role="status">{{ 'stock.receiving.create.unit_loading' | translate }}</small>
+                <small class="line-error" *ngIf="line.unitLoadError && !line.hierarchyLoading" role="alert">{{ 'stock.receiving.create.units_unavailable' | translate }}</small>
+                <small class="line-error" *ngIf="line.unit && line.unitPrice == null" role="alert">{{ 'stock.receiving.create.purchase_price_missing' | translate }}</small>
+                <small class="line-notice" *ngIf="line.productChanged" role="status">{{ 'stock.receiving.create.product_changed_reset' | translate }}</small>
               </div>
             </div>
-            <div class="unit-cell">
-              <app-unit-selector
-                [product]="line.product"
-                [selectedUnit]="line.unit"
-                [allowedUnits]="hierarchyUnits(line)"
-                [disabled]="line.hierarchyLoading || !hierarchyUnits(line).length"
-                [placeholder]="'stock.receiving.create.unit_placeholder' | translate"
-                (selectedUnitChange)="onUnitChange(i, $event)">
-              </app-unit-selector>
-              <span class="factor-chip" *ngIf="lineFactorBadge(i) as factor" dir="ltr">{{ factor }}</span>
-              <small class="line-notice" *ngIf="line.hierarchyLoading" role="status">{{ 'stock.receiving.create.unit_loading' | translate }}</small>
-              <small class="line-error" *ngIf="line.unitLoadError && !line.hierarchyLoading" role="alert">{{ 'stock.receiving.create.units_unavailable' | translate }}</small>
-            </div>
-            <label class="line-value-field">
-              <span class="mobile-field-label">{{ 'stock.receiving.create.col_qty' | translate }}</span>
-              <input type="number" min="0.001" step="0.001" [ngModel]="line.quantity" (ngModelChange)="updateLineNumber(i, 'quantity', $event)" [name]="'qty_' + i" placeholder="1" [attr.aria-label]="'stock.receiving.create.col_qty' | translate" />
-            </label>
-            <label class="line-value-field">
-              <span class="mobile-field-label">{{ 'stock.receiving.create.col_price' | translate }}</span>
-              <input type="number" min="0" step="0.01" [ngModel]="line.unitPrice" (ngModelChange)="updateLineNumber(i, 'unitPrice', $event)" [name]="'price_' + i" placeholder="0.00" [attr.aria-label]="'stock.receiving.create.col_price' | translate" />
-              <small class="line-error" *ngIf="line.unit && line.unitPrice == null" role="alert">{{ 'stock.receiving.create.purchase_price_missing' | translate }}</small>
-            </label>
-            <div class="line-subtotal-cell">
-              <span class="mobile-field-label">{{ 'stock.receiving.create.col_total' | translate }}</span>
-              <strong>{{ lineSubtotal(line) !== null ? currencySvc.format(lineSubtotal(line)!) : '—' }}</strong>
-            </div>
-            <button type="button" class="smp-action-danger smp-action-icon smp-action-sm remove-btn" (click)="removeLine(i)" [disabled]="lines().length <= 1"
-              [attr.aria-label]="'stock.receiving.create.remove_line' | translate">×</button>
           </div>
-          <small class="line-hint" *ngIf="lineEquivalence(i)">{{ lineEquivalence(i) }}</small>
-          <small class="line-notice" *ngIf="line.productChanged" role="status">{{ 'stock.receiving.create.product_changed_reset' | translate }}</small>
-        </div>
-        <div class="lines-footer">
-          <button smpButton variant="secondary" size="sm" type="button" class="add-line-btn" (click)="addLine()">
-            <svg class="action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
-            {{ 'stock.receiving.create.add_line' | translate }}
-          </button>
-          <div class="order-total-strip">
-            <span class="order-total-meta">{{ validLineCount() }} {{ 'stock.receiving.create.lines_count_label' | translate }}</span>
-            <div class="order-total-value">
-              <span>{{ 'stock.receiving.create.order_total' | translate }}</span>
+        </section>
+
+        <!-- 03 — Summary & Actions -->
+        <section class="editor-summary smp-card">
+          <div class="summary-left">
+            <label class="notes-field">
+              <span>{{ 'commercial.purchases.notes_label' | translate }}</span>
+              <input type="text" class="compact-input" [ngModel]="notes()" (ngModelChange)="notes.set($event)" name="notes" [placeholder]="'commercial.purchases.notes_placeholder' | translate" />
+            </label>
+            <small class="stock-disclaimer">{{ 'commercial.purchases.no_stock_on_draft' | translate }}</small>
+          </div>
+
+          <div class="summary-right">
+            <div class="sum-line">
+              <span>{{ 'stock.receiving.create.order_total' | translate }} (HT)</span>
               <strong>{{ currencySvc.format(estimatedOrderTotal()) }}</strong>
             </div>
+            <div class="sum-line">
+              <span>{{ 'commercial.purchases.estimated_vat' | translate }} (19%)</span>
+              <strong>{{ currencySvc.format(estimatedOrderVat()) }}</strong>
+            </div>
+            <div class="sum-line total">
+              <span>{{ 'workspaces.purchases.total_ttc' | translate }}</span>
+              <strong>{{ currencySvc.format(estimatedOrderTtc()) }}</strong>
+            </div>
+            <div class="editor-actions">
+              <button smpButton variant="secondary" type="button" (click)="onCancel()">{{ 'common.cancel' | translate }}</button>
+              <button smpButton variant="secondary" type="button" [disabled]="store.saving()" [loading]="store.saving()" (click)="submit(false)">
+                {{ 'commercial.purchases.save_draft_btn' | translate }}
+              </button>
+              <button smpButton variant="primary" type="button" [disabled]="store.saving()" [loading]="store.saving()" (click)="submit(true)">
+                {{ 'commercial.purchases.save_submit_btn' | translate }}
+              </button>
+            </div>
           </div>
-        </div>
-      </div>
-      </section>
-
-      <div class="wizard-navigation">
-        <button smpButton variant="secondary" type="button" *ngIf="currentStep() === 0" (click)="onCancel()">
-          {{ 'common.cancel' | translate }}
-        </button>
-        <button smpButton variant="secondary" type="button" *ngIf="currentStep() === 1" (click)="previousStep()">
-          {{ 'common.back' | translate }}
-        </button>
-        <span class="wizard-navigation-spacer"></span>
-        <button smpButton variant="primary" type="button" *ngIf="currentStep() === 0" (click)="nextStep()">
-          {{ 'common.next' | translate }}
-        </button>
-        <app-form-actions *ngIf="currentStep() === 1"
-          [cancelLabel]="'common.cancel' | translate"
-          [submitLabel]="'stock.receiving.create.submit' | translate"
-          [disabled]="store.saving()"
-          [loading]="store.saving()"
-          (cancel)="onCancel()">
-        </app-form-actions>
-      </div>
+        </section>
       </form>
-    </section>
+    </div>
   `,
   styleUrls: ['../shared/stock-workflow-shared.css', '../shared/line-item-shared.css'],
   styles: [`
-    :host { --smp-line-row-columns: 1fr 90px 100px 110px 30px; }
-    .wizard-progress { --smp-step-accent:var(--smp-primary); }
-    .workflow-step { display:grid; gap:var(--smp-space-4); }
-    .step-heading { display:flex; align-items:flex-start; gap:var(--smp-space-3); }
-    .step-heading h2 { margin:0; font-size:1rem; }
-    .step-heading p { margin:4px 0 0; color:var(--smp-muted); font-size:.82rem; overflow-wrap:anywhere; }
-    .wizard-navigation { display:flex; align-items:center; gap:var(--smp-space-3); min-height:44px; }
-    .wizard-navigation-spacer { flex:1; }
-    .wizard-navigation app-form-actions { margin:0; }
-    .line-block { padding:4px 0; }
-    .product-cell { display:flex; flex-direction:column; gap:4px; min-width:0; }
-    .picked-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
-    .picked-sku { display:inline-flex; padding:1px 6px; border-radius:5px; border:1px solid var(--smp-border); background:var(--smp-surface-soft); color:var(--smp-muted); font-size:.7rem; font-weight:600; font-variant-numeric:tabular-nums; }
-    .unit-cell { display:grid; gap:3px; min-width:0; }
-    .factor-chip { justify-self:start; padding:1px 6px; border-radius:5px; background:var(--smp-primary-soft); color:var(--smp-primary); font-size:.72rem; font-weight:600; font-variant-numeric:tabular-nums; }
-    .subtotal-head { text-align:end; }
-    .line-subtotal-cell { display:grid; align-content:center; text-align:end; font-variant-numeric:tabular-nums; min-width:0; }
-    .line-subtotal-cell strong { font-size:.9rem; font-weight:700; color:var(--smp-text); white-space:nowrap; }
-    .lines-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding-top:8px; border-top:1px solid var(--smp-border); }
-    .order-total-strip { display:flex; align-items:center; gap:16px; padding:10px 14px; border-radius:10px; border:1px solid color-mix(in srgb, var(--smp-primary) 26%, var(--smp-border)); background:var(--smp-surface); }
-    .order-total-meta { font-size:.78rem; font-weight:600; color:var(--smp-muted); }
-    .order-total-value { display:flex; align-items:baseline; gap:8px; }
-    .order-total-value span { font-size:.78rem; font-weight:600; color:var(--smp-muted); text-transform:uppercase; }
-    .order-total-value strong { font-size:1.1rem; font-weight:700; color:var(--smp-primary); font-variant-numeric:tabular-nums; }
-    .doc-ref-field { grid-column:1/-1; }
-    .doc-ref-field input { width:100%; min-height:42px; padding:9px 12px; border:1px solid var(--smp-border-strong); border-radius:var(--smp-radius-sm); background:var(--smp-surface); color:var(--smp-text); font:inherit; box-sizing:border-box; }
-    .picked-name { font-size:.76rem; color:var(--smp-muted); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .line-hint { display:block; font-size:.78rem; color:var(--smp-primary); font-weight:800; padding:4px 8px 2px; }
-    .line-notice { display:block; padding:0 8px 6px; color:var(--smp-muted); font-size:.74rem; }
-    .line-error { display:block; color:var(--smp-danger); font-size:.72rem; line-height:1.25; }
-    .supplier-select-row { display:flex; gap:8px; align-items:start; }
-    .supplier-select-row select { flex:1; }
-    .supplier-add-btn { white-space:nowrap; padding:8px 12px; font-size:.8rem; }
-    .supplier-status,.supplier-empty-state { margin:0; color:var(--smp-muted); font-size:.85rem; }
-    .supplier-empty-state { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px; border:1px solid var(--smp-border); border-radius:var(--smp-radius-sm); background:var(--smp-surface-soft); }
-    .supplier-empty-state p { margin:0; }
-    .new-supplier-form { margin-top:12px; padding:16px; border:1px solid var(--smp-border); border-radius:var(--smp-radius-sm); background:var(--smp-surface-soft); }
-    .new-supplier-form h4 { margin:0 0 12px; font-size:.9rem; }
-    .new-supplier-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-    .new-supplier-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
-    .line-value-field { display:block; min-width:0; }
-    .line-value-field input { width:100%; min-width:0; }
-    .mobile-field-label { display:none; }
-    @media(max-width:700px) {
-      .mobile-field-label { display:block; margin-bottom:4px; color:var(--smp-muted); font-size:.72rem; font-weight:700; }
-      .new-supplier-grid { grid-template-columns:1fr; }
-      .wizard-navigation { flex-wrap:wrap; }
-      .wizard-navigation app-form-actions { flex:1 1 100%; }
+    :host { display: block; min-width: 0; }
+    .po-editor form { display: grid; gap: 12px; }
+    .editor-card { display: grid; gap: 12px; padding: 14px 16px; border-radius: var(--smp-radius-md); }
+    .card-heading { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--smp-border-soft); }
+    .card-heading h2 { margin: 0; font-size: .96rem; font-weight: 800; color: var(--smp-text); }
+    .card-heading small { display: block; font-size: .75rem; color: var(--smp-muted); }
+    .sec-index { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 8px; background: var(--smp-primary-soft); color: var(--smp-primary); font-size: .76rem; font-weight: 800; }
+    .draft-pill { margin-inline-start: auto; padding: 3px 9px; border-radius: 999px; background: var(--smp-surface-soft); border: 1px solid var(--smp-border); color: var(--smp-muted); font-size: .7rem; font-weight: 750; text-transform: uppercase; }
+    .heading-action { margin-inline-start: auto; }
+
+    .header-grid { display: grid; grid-template-columns: minmax(260px, 1.5fr) minmax(200px, 1.1fr) minmax(160px, .9fr) minmax(150px, .8fr); gap: 12px; align-items: start; }
+    .supplier-select-row { display: flex; gap: 6px; align-items: center; }
+    .supplier-select-row select { flex: 1; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--smp-border-strong); border-radius: var(--smp-radius-xs); background: var(--smp-surface); color: var(--smp-text); font: inherit; font-size: .84rem; }
+    .compact-input { width: 100%; height: 34px; padding: 0 9px; border: 1px solid var(--smp-border-strong); border-radius: var(--smp-radius-xs); background: var(--smp-surface); color: var(--smp-text); font: inherit; font-size: .84rem; box-sizing: border-box; }
+    .compact-input.num { text-align: end; font-variant-numeric: tabular-nums; }
+    .compact-input:focus, .supplier-select-row select:focus { outline: none; border-color: var(--smp-primary); box-shadow: 0 0 0 2px var(--smp-primary-soft); }
+
+    .supplier-status, .supplier-empty-state { margin: 6px 0 0; color: var(--smp-muted); font-size: .78rem; }
+    .supplier-empty-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--smp-border); border-radius: var(--smp-radius-xs); background: var(--smp-warning-soft); }
+    .supplier-empty-state p { margin: 0; }
+    .new-supplier-form { padding: 12px; border: 1px solid var(--smp-border); border-radius: var(--smp-radius-sm); background: var(--smp-surface-soft); }
+    .new-supplier-form h4 { margin: 0 0 10px; font-size: .85rem; }
+    .new-supplier-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .new-supplier-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+
+    /* Compact Single-Row Purchase Lines Table */
+    .compact-lines-wrap { display: grid; gap: 0; border: 1px solid var(--smp-border); border-radius: var(--smp-radius-sm); overflow: visible; }
+    .cline-row { display: grid; grid-template-columns: minmax(220px, 2.2fr) minmax(115px, .85fr) minmax(78px, .55fr) minmax(96px, .68fr) minmax(105px, .72fr) 32px; gap: 8px; align-items: center; padding: 7px 10px; }
+    .cline-row.head { background: var(--smp-surface-soft); border-bottom: 1px solid var(--smp-border); font-size: .68rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: var(--smp-muted); padding-block: 7px; }
+    .cline-row.head .num { text-align: end; }
+    .cline-block { border-bottom: 1px solid var(--smp-border-soft); background: var(--smp-surface); }
+    .cline-block:last-child { border-bottom: 0; }
+    .product-cell { display: grid; gap: 2px; min-width: 0; }
+    .picked-meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .picked-name { font-size: .72rem; color: var(--smp-muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .picked-sku { padding: 0 5px; border-radius: 4px; border: 1px solid var(--smp-border); background: var(--smp-surface-soft); color: var(--smp-muted); font-size: .66rem; font-weight: 700; }
+    .unit-cell { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .unit-cell app-unit-selector { flex: 1; min-width: 0; }
+    .factor-chip { flex: 0 0 auto; padding: 2px 5px; border-radius: 4px; background: var(--smp-primary-soft); color: var(--smp-primary); font-size: .67rem; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cline-field { display: grid; min-width: 0; }
+    .cline-total { text-align: end; font-variant-numeric: tabular-nums; min-width: 0; }
+    .cline-total strong { font-size: .86rem; font-weight: 750; color: var(--smp-text); white-space: nowrap; }
+    .remove-icon-btn { width: 28px; height: 28px; padding: 0; border: 1px solid var(--smp-border); border-radius: var(--smp-radius-xs); background: transparent; color: var(--smp-muted); font-size: 1rem; line-height: 1; cursor: pointer; }
+    .remove-icon-btn:hover:not(:disabled) { border-color: var(--smp-danger); color: var(--smp-danger); background: var(--smp-danger-soft); }
+    .remove-icon-btn:disabled { opacity: .35; cursor: not-allowed; }
+    .cline-hints { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 10px 6px; }
+    .line-hint { font-size: .72rem; color: var(--smp-primary); font-weight: 700; }
+    .line-notice { font-size: .72rem; color: var(--smp-muted); }
+    .line-error { font-size: .72rem; color: var(--smp-danger); font-weight: 600; }
+
+    /* Summary & Actions Bar */
+    .editor-summary { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(300px, 420px); gap: 18px; align-items: end; padding: 14px 16px; border-radius: var(--smp-radius-md); }
+    .summary-left { display: grid; gap: 8px; }
+    .notes-field { display: grid; gap: 4px; }
+    .notes-field span { font-size: .74rem; font-weight: 700; color: var(--smp-muted); text-transform: uppercase; letter-spacing: .04em; }
+    .stock-disclaimer { font-size: .74rem; color: var(--smp-muted); }
+    .summary-right { display: grid; gap: 6px; }
+    .sum-line { display: flex; justify-content: space-between; align-items: baseline; font-size: .84rem; color: var(--smp-muted); font-variant-numeric: tabular-nums; }
+    .sum-line strong { color: var(--smp-text); font-weight: 700; }
+    .sum-line.total { padding-top: 6px; border-top: 1px solid var(--smp-border); font-size: .96rem; font-weight: 800; color: var(--smp-text); }
+    .sum-line.total strong { color: var(--smp-primary); font-size: 1.15rem; }
+    .editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+    .mobile-field-label { display: none; }
+    :host-context(html[dir="rtl"]) .editor-card, :host-context(html[dir="rtl"]) .editor-summary { direction: rtl; }
+    @media (max-width: 1120px) {
+      .header-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .new-supplier-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    :host{display:block;min-width:0}
-    .create-form{width:100%;max-width:none;padding:var(--smp-space-4);border-radius:var(--smp-radius-md)}
-    .create-form form{display:grid;gap:var(--smp-space-4)}
-    .wizard-progress{gap:14px;padding:18px 20px;border-radius:var(--smp-radius-md);background:var(--smp-surface-soft)}
-    .wizard-progress>p{font-size:.78rem;font-weight:850;letter-spacing:.04em}
-    .wizard-steps{gap:14px}
-    .wizard-steps li{gap:10px;padding-top:10px;font-size:.82rem;font-weight:750}
-    .wizard-marker{width:30px;height:30px;flex-basis:30px;font-size:.78rem}
-    .workflow-step{gap:20px;padding:22px;border:1px solid var(--smp-border);border-radius:var(--smp-radius-md);background:var(--smp-surface)}
-    .step-heading{align-items:center;gap:14px;padding-bottom:15px;border-bottom:1px solid var(--smp-border-soft)}
-    .step-index{width:38px;height:38px;flex:0 0 38px;border-radius:12px;font-size:1rem}
-    .step-heading h2{font-size:1.08rem;font-weight:850}
-    .step-heading p{margin-top:5px}
-    .workflow-step>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-    .workflow-step>.form-grid>*{min-width:0;padding:16px;border:1px solid var(--smp-border-soft);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft)}
-    .supplier-select-row{gap:10px}
-    .supplier-select-row select{min-height:42px;padding:9px 12px;border:1px solid var(--smp-border-strong);border-radius:var(--smp-radius-sm);background:var(--smp-surface);color:var(--smp-text);font:inherit}
-    .supplier-add-btn{min-height:42px;border-radius:var(--smp-radius-sm)}
-    .supplier-empty-state{margin-top:12px;padding:14px;border-color:color-mix(in srgb,var(--smp-warning) 30%,var(--smp-border));background:var(--smp-warning-soft)}
-    .new-supplier-form{margin-top:14px;border-radius:var(--smp-radius-md);background:var(--smp-surface)}
-    .lines-section{display:grid;gap:12px;margin:0;padding:18px;border:1px solid var(--smp-border-soft);border-radius:var(--smp-radius-sm);background:var(--smp-surface-soft)}
-    .lines-section h4{margin:0;padding-bottom:12px;border-bottom:1px solid var(--smp-border);font-size:.95rem}
-    .line-row.head{padding:0 10px 6px;font-size:.7rem;letter-spacing:.04em;text-transform:uppercase}
-    .line-block{padding:10px 12px;border:1px solid var(--smp-border);border-radius:var(--smp-radius-sm);background:var(--smp-surface);box-shadow:var(--smp-shadow-sm)}
-    .line-row{--smp-line-row-columns:minmax(220px,1.6fr) minmax(125px,.8fr) minmax(100px,.6fr) minmax(115px,.7fr) minmax(100px,.65fr) 36px;gap:12px;padding:4px 0}
-    .line-row input{min-height:40px;padding:8px 10px;border-color:var(--smp-border-strong);border-radius:var(--smp-radius-sm);font:inherit}
-    .line-value-field{display:grid;gap:5px}
-    .line-value-field input{text-align:start}
-    .action-icon{width:16px;height:16px;flex:0 0 16px}
-    .supplier-add-btn,.add-line-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
-    .remove-btn{min-width:34px;min-height:34px;width:34px;height:34px;padding:0;font-size:1.1rem;line-height:1}
-    .lines-section>.smp-action-secondary{justify-self:start}
-    .wizard-navigation{padding:14px 4px 2px}
-    .wizard-navigation button,.wizard-navigation app-form-actions{min-height:42px}
-    :host-context(html[dir="rtl"]) .workflow-step{direction:rtl}
-    @media(max-width:900px){
-      .workflow-step>.form-grid{grid-template-columns:1fr}
-      .line-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-      .line-row.head{display:none}
-      .line-row .product-cell,.line-row .unit-cell{grid-column:1/-1}
-      .line-row .remove-btn{justify-self:end}
+    @media (max-width: 900px) {
+      .cline-row.head { display: none; }
+      .cline-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cline-row .product-cell, .cline-row .unit-cell { grid-column: 1 / -1; }
+      .mobile-field-label { display: block; margin-bottom: 2px; font-size: .68rem; font-weight: 700; color: var(--smp-muted); text-transform: uppercase; }
+      .editor-summary { grid-template-columns: 1fr; }
     }
-    @media(max-width:700px){
-      .create-form{padding:12px}
-      .wizard-progress{padding:14px}
-      .wizard-steps{gap:7px}
-      .wizard-steps li{align-items:flex-start;flex-direction:column;gap:5px;font-size:.72rem}
-      .workflow-step{gap:15px;padding:15px}
-      .workflow-step>.form-grid>*{padding:12px}
-      .supplier-select-row{flex-direction:column;align-items:stretch}
-      .supplier-select-row select,.supplier-add-btn{width:100%}
-      .lines-section{padding:12px}
-      .line-row{gap:9px}
+    @media (max-width: 640px) {
+      .header-grid, .new-supplier-grid { grid-template-columns: 1fr; }
+      .supplier-select-row { flex-direction: column; align-items: stretch; }
     }
   `],
 })
@@ -394,6 +375,8 @@ export class ReceivingCreatePage implements OnInit {
 
   readonly selectedSupplierId = signal('');
   readonly supplierInvoiceRef = signal('');
+  readonly expectedDate = signal('');
+  readonly notes = signal('');
   readonly activeSuppliers = computed(() => this.store.suppliers().filter(supplier => supplier.active));
   readonly noActiveSuppliers = computed(() =>
     !this.store.supplierLoading()
@@ -568,6 +551,14 @@ export class ReceivingCreatePage implements OnInit {
     this.lines().reduce((sum, line) => sum + (this.lineSubtotal(line) ?? 0), 0),
   );
 
+  readonly estimatedOrderVat = computed(() =>
+    Math.round(this.estimatedOrderTotal() * 0.19 * 1000) / 1000,
+  );
+
+  readonly estimatedOrderTtc = computed(() =>
+    Math.round((this.estimatedOrderTotal() + this.estimatedOrderVat()) * 1000) / 1000,
+  );
+
   lineEquivalence(index: number): string | null {
     const line = this.lines()[index];
     if (!line?.hierarchy || !line.unit) return null;
@@ -626,7 +617,7 @@ export class ReceivingCreatePage implements OnInit {
     void this.router.navigate(['/app/stock/receiving']);
   }
 
-  submit(): void {
+  submit(submitAfterCreate = false): void {
     this.validationAttempted.set(true);
     if (!this.isValid() || this.store.saving()) {
       focusFirstError();
@@ -638,6 +629,8 @@ export class ReceivingCreatePage implements OnInit {
       supplierId: this.selectedSupplierId().trim(),
       locationCode: this.locationCode().trim(),
       supplierInvoiceRef: this.supplierInvoiceRef().trim() || undefined,
+      expectedDate: this.expectedDate().trim() || undefined,
+      notes: this.notes().trim() || undefined,
       lines: this.lines().filter(l => !this.isBlankLine(l)).map(l => ({
         productId: l.productId.trim(),
         unit: toBackendUnit(l.unit),
@@ -646,8 +639,13 @@ export class ReceivingCreatePage implements OnInit {
       })),
     }).subscribe({
       next: (result) => {
-        if (result) {
-          this.router.navigate(['/app/stock/receiving', result.id]);
+        if (!result) return;
+        if (submitAfterCreate) {
+          this.store.submitPurchaseOrder(result.id).subscribe(() => {
+            void this.router.navigate(['/app/stock/receiving', result.id]);
+          });
+        } else {
+          void this.router.navigate(['/app/stock/receiving', result.id]);
         }
       },
       error: (err: unknown) => {

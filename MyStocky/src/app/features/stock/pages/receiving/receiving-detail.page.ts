@@ -32,6 +32,9 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
       [title]="titleLabel()"
       [description]="'stock.receiving.detail.desc' | translate"
     >
+      <a class="smp-action-secondary" *ngIf="po() as current" routerLink="/app/invoices/purchase/create" [queryParams]="{ supplierId: current.supplierId, poId: current.id }">
+        + {{ 'commercial.purchases.create_supplier_invoice' | translate }}
+      </a>
       <a class="smp-action-secondary" routerLink="/app/stock/audit">
         {{ 'commercial.purchases.stock_audit_btn' | translate }}
       </a>
@@ -58,6 +61,11 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
         <span class="pipe-sep">→</span>
         <div class="pipe-step" [class.done]="po.status === 'CLOSED'"><b>5</b><span>{{ 'workspaces.purchases.step_history' | translate }}</span></div>
       </section>
+
+      <div class="cycle-note" role="note">
+        <strong>{{ 'commercial.purchases.cycle_note_title' | translate }}</strong>
+        <span>{{ 'commercial.purchases.cycle_note_desc' | translate }}</span>
+      </div>
 
       <section class="detail-grid smp-card">
         <div class="info-grid">
@@ -100,6 +108,10 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
             <span>{{ 'stock.receiving.detail.created_at' | translate }}</span>
             <strong>{{ po.createdAt | date:'medium' }}</strong>
           </div>
+          <div class="info-item" *ngIf="po.expectedDate">
+            <span>{{ 'commercial.purchases.col_expected_date' | translate }}</span>
+            <strong>{{ po.expectedDate | date:'dd/MM/yyyy' }}</strong>
+          </div>
           <div class="info-item" *ngIf="po.approvedAt">
             <span>{{ 'stock.receiving.detail.approved_at' | translate }}</span>
             <strong>{{ po.approvedAt | date:'medium' }}</strong>
@@ -107,6 +119,10 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
           <div class="info-item" *ngIf="po.closedAt">
             <span>{{ 'stock.receiving.detail.closed_at' | translate }}</span>
             <strong>{{ po.closedAt | date:'medium' }}</strong>
+          </div>
+          <div class="info-item" *ngIf="po.notes">
+            <span>{{ 'commercial.purchases.notes_label' | translate }}</span>
+            <strong>{{ po.notes }}</strong>
           </div>
         </div>
       </section>
@@ -353,6 +369,19 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
           </button>
         </div>
       </section>
+
+      <section class="receive-section smp-card" *ngIf="(po.events?.length ?? 0) > 0">
+        <h4>{{ 'commercial.purchases.events_title' | translate }}</h4>
+        <div class="po-events-list">
+          <div class="po-event-row" *ngFor="let ev of po.events" [class]="ev.type.toLowerCase()">
+            <span class="po-event-dot" aria-hidden="true"></span>
+            <div class="po-event-body">
+              <strong>{{ ev.label }}</strong>
+              <small>{{ ev.timestamp | date:'dd/MM/yyyy HH:mm' }} · {{ ev.actor }}</small>
+            </div>
+          </div>
+        </div>
+      </section>
     </ng-container>
 
     <app-confirm-modal
@@ -393,6 +422,17 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
     .conversion-preview-banner { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding:10px 12px; border-radius:10px; border:1px solid color-mix(in srgb, var(--smp-primary) 30%, var(--smp-border)); background:var(--smp-primary-soft); color:var(--smp-text); font-size:.85rem; }
     .mov-link { color:var(--smp-primary); font-weight:700; text-decoration:none; }
     .mov-link:hover { text-decoration:underline; }
+    .cycle-note { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-bottom:14px; padding:9px 14px; border-radius:var(--smp-radius-sm); border:1px solid color-mix(in srgb, var(--smp-primary) 24%, var(--smp-border)); background:var(--smp-surface-soft); font-size:.78rem; color:var(--smp-muted); }
+    .cycle-note strong { color:var(--smp-text); }
+    .po-events-list { display:grid; gap:7px; }
+    .po-event-row { display:grid; grid-template-columns:10px minmax(0,1fr); align-items:start; gap:10px; padding:8px 11px; border:1px solid var(--smp-border-soft); border-radius:var(--smp-radius-sm); background:var(--smp-surface-soft); }
+    .po-event-dot { width:8px; height:8px; border-radius:999px; background:var(--smp-muted); margin-top:5px; }
+    .po-event-row.approved .po-event-dot, .po-event-row.received .po-event-dot, .po-event-row.closed .po-event-dot { background:var(--smp-success, #10b981); }
+    .po-event-row.submitted .po-event-dot { background:var(--smp-primary); }
+    .po-event-row.cancelled .po-event-dot { background:var(--smp-danger, #ef4444); }
+    .po-event-body { display:grid; gap:1px; }
+    .po-event-body strong { font-size:.82rem; color:var(--smp-text); }
+    .po-event-body small { font-size:.72rem; color:var(--smp-muted); }
     .detail-grid { padding:var(--smp-space-5); margin-bottom:16px; }
     .info-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--smp-space-3); }
     .info-item { display:flex; flex-direction:column; gap:4px; border:1px solid var(--smp-border); background:var(--smp-surface-soft); border-radius:10px; padding:var(--smp-space-3); }
@@ -520,7 +560,8 @@ export class ReceivingDetailPage implements OnInit {
   readonly titleLabel = computed(() => {
     const p = this.po();
     if (!p) return this.translate.instant('stock.receiving.detail.title_fallback');
-    return `${this.translate.instant('stock.receiving.detail.title')} ${p.id.slice(0, 8)}...`;
+    const shortId = p.id.length > 16 ? `${p.id.slice(0, 12)}…` : p.id;
+    return `${this.translate.instant('stock.receiving.detail.title')} ${shortId}`;
   });
 
   readonly confirmTitle = computed(() => this.translate.instant(`stock.receiving.detail.confirm_${this.confirmAction()}_title`));
