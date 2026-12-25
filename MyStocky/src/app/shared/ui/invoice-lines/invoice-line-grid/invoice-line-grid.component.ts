@@ -69,7 +69,7 @@ import { MoneyDecimal } from '../../../../core/utils/money-decimal';
       align-items: center;
       color: var(--smp-muted);
       font-size: .73rem;
-      font-weight: 950;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: .03em;
       padding: 0 16px;
@@ -85,14 +85,14 @@ import { MoneyDecimal } from '../../../../core/utils/money-decimal';
       border: 1px solid var(--smp-success);
       background: var(--smp-success-soft);
     }
-    .line-footer span { color: var(--smp-success); font-weight: 950; }
+    .line-footer span { color: var(--smp-success); font-weight: 700; }
     .line-footer button {
       border: 0;
       border-radius: var(--smp-radius-pill);
       padding: var(--smp-space-3) var(--smp-space-4);
       background: var(--smp-success);
       color: white;
-      font-weight: 950;
+      font-weight: 700;
       cursor: pointer;
     }
     .line-footer button:disabled { opacity: .5; cursor: not-allowed; }

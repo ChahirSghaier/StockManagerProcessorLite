@@ -184,7 +184,9 @@
     "saving": "Enregistrement...",
     "retry": "Réessayer",
     "refresh": "Rafraîchir",
-    "all": "Tous"
+    "all": "Tous",
+    "actions": "Actions",
+    "hide": "Masquer"
   },
   "toast": {
     "dismiss": "Fermer la notification",
@@ -342,7 +344,9 @@
       "no_activity": "Aucune activité",
       "no_activity_desc": "Vos actions du jour apparaîtront ici.",
       "session_not_open": "Session journalière non ouverte",
-      "from_session": "Depuis"
+      "from_session": "Depuis",
+      "session_cockpit": "Ma session",
+      "sold_today": "Vendu (TTC)"
     },
     "modal": {
       "close_title": "Clôturer la caisse du jour ?",
@@ -575,7 +579,23 @@
         "toggle_error": "Erreur lors du changement de statut.",
         "loading_title": "Chargement des services...",
         "loading_desc": "Récupération de la configuration depuis le serveur."
-      }
+      },
+      "active_period": "Période active",
+      "sessions_panel_title": "Sessions & Agents",
+      "sessions_active_agents": "Agents actifs",
+      "sessions_closed_label": "Sessions clôturées",
+      "sessions_collected_label": "Encaissé sessions",
+      "commercial_title": "Activité commerciale",
+      "commercial_desc": "Volume facturé en ventes et achats (séparé des encaissements).",
+      "sales_invoices_unit": "factures de vente",
+      "purchase_invoices_unit": "factures d'achat",
+      "drill_history": "Voir l'historique",
+      "finance_situation_title": "Situation financière",
+      "collected_label": "Encaissé",
+      "remaining_label": "Restant à payer",
+      "pending_invoices_unit": "factures en attente",
+      "returns_label": "Retours / Avoirs",
+      "returns_count_unit": "retours actifs"
     },
     "explainer": {
       "pill": "Explication",
@@ -1090,7 +1110,10 @@
       "status_awaiting": "En attente de paiement",
       "detail_invoice": "Facture de vente",
       "detail_draft": "Création d'un brouillon",
-      "unit_locked_hint": "L'unité est imposée par les règles de vente applicables."
+      "unit_locked_hint": "L'unité est imposée par les règles de vente applicables.",
+      "customer_no_results": "Aucun client trouvé",
+      "customer_searching": "Recherche en cours…",
+      "empty_line": "Ligne sans désignation"
     },
     "receipt": {
       "print": "Imprimer",
@@ -1610,7 +1633,9 @@
       "unknown_item": "Article",
       "not_eligible": "Seules les ventes entièrement payées peuvent avoir un reçu.",
       "preview_error": "Impossible de consulter cette facture.",
-      "download_error": "Le téléchargement du reçu a échoué."
+      "download_error": "Le téléchargement du reçu a échoué.",
+      "agent": "Agent",
+      "linked_session": "Session liée"
     },
     "print_page": {
       "eyebrow": "Impression facture",
@@ -1905,7 +1930,8 @@
       "confirm_quantity": "Quantité",
       "confirm_btn": "Confirmer le transfert",
       "cancel_confirm_btn": "Annuler",
-      "product_error": "Impossible de charger le produit."
+      "product_error": "Impossible de charger le produit.",
+      "load_error": "Impossible de charger le transfert."
     },
     "transfers": {
       "status_draft": "Brouillon",
@@ -1944,7 +1970,9 @@
         "submit_error": "Échec de la création du transfert.",
         "confirm_title": "Créer le transfert",
         "confirm_msg": "Créer ce bon de transfert ? Le stock sera déplacé de la source vers la destination.",
-        "remove_line": "Supprimer la ligne"
+        "remove_line": "Supprimer la ligne",
+        "dest_required": "L'emplacement de destination est requis.",
+        "source_required": "L'emplacement source est requis."
       },
       "detail": {
         "eyebrow": "Stock",
@@ -1974,7 +2002,8 @@
         "confirm_cancel_msg": "Annuler ce transfert ? Cette action est irréversible.",
         "execute_success": "Transfert exécuté avec succès.",
         "cancel_success": "Transfert annulé."
-      }
+      },
+      "search_placeholder": "Rechercher un transfert…"
     },
     "adjustment": "Ajustement",
     "quantity": "Quantité",
@@ -2463,7 +2492,12 @@
       "view_all_audit": "Voir tout l’audit",
       "action_adjustment_label": "Ajustement de stock",
       "action_adjustment_desc": "Corriger un écart avec motif et justification obligatoires",
-      "action_audit_label": "Audit & Mouvements"
+      "action_audit_label": "Audit & Mouvements",
+      "scope_label": "Flux & Inventaires",
+      "scope_hint": "Vue globale en temps réel sur tous les emplacements",
+      "flow_movements": "Mouvements",
+      "flow_adjustments": "Ajustements",
+      "flow_receiving": "Réceptions"
     },
     "location": {
       "kind": {
@@ -2475,7 +2509,8 @@
       "loading": "Chargement...",
       "no_locations": "Aucun emplacement disponible",
       "no_selectable_locations": "Aucune zone de stockage sélectionnable. Créez une zone de stockage sous un magasin.",
-      "search_ph": "Rechercher un emplacement..."
+      "search_ph": "Rechercher un emplacement...",
+      "select_location": "Sélectionner un emplacement"
     },
     "organization": {
       "title": "Emplacements & Organisation",
@@ -2571,7 +2606,8 @@
       "depth_limit_hint": "La profondeur maximale de 3 niveaux est atteinte. Impossible d'ajouter des sous-zones ici.",
       "archived_locations_toggle": "Emplacements archivés",
       "archived_badge": "Archivé",
-      "select_node_hint": "Sélectionnez un emplacement dans l'arbre pour afficher ses détails."
+      "select_node_hint": "Sélectionnez un emplacement dans l'arbre pour afficher ses détails.",
+      "select_location": "Sélectionner un emplacement"
     },
     "location_detail": {
       "eyebrow": "Détail emplacement",
@@ -2906,7 +2942,10 @@
       "home": "Domicile",
       "warehouse": "SAV",
       "vehicle": "Transit",
-      "custom": "Personnalisé"
+      "custom": "Personnalisé",
+      "domicile": "Domicile",
+      "magasin": "Magasin",
+      "rayon": "Rayon"
     },
     "reservations": {
       "status_active": "Active",
@@ -3046,7 +3085,8 @@
         "remove_line": "Supprimer la ligne",
         "col_total": "Sous-total",
         "lines_count_label": "ligne(s)",
-        "order_total": "Total estimé"
+        "order_total": "Total estimé",
+        "submit_error": "Impossible d'enregistrer la réception."
       },
       "detail": {
         "eyebrow": "Stock",
@@ -3190,7 +3230,8 @@
         "confirm_complete_msg": "Finaliser ce retour ? Le stock sera ajusté.",
         "confirm_cancel_title": "Annuler le retour",
         "confirm_cancel_msg": "Annuler ce retour ? Cette action est irréversible."
-      }
+      },
+      "search_placeholder": "Rechercher un retour…"
     }
   },
   "stockInfo": {
@@ -3442,7 +3483,11 @@
     "price": "Prix",
     "salePrice": "Prix de vente",
     "purchasePrice": "Prix d'achat",
-    "category": "Catégorie",
+    "category": {
+      "no_results": "Aucune catégorie trouvée",
+      "search": "Rechercher une catégorie…",
+      "select": "Sélectionner une catégorie"
+    },
     "description": "Description",
     "active": "Actif",
     "inactive": "Inactif",
@@ -3916,7 +3961,9 @@
       "archive_error": "Archivage produit refusé par le backend.",
       "not_specified": "Non spécifié",
       "not_found_title": "Produit introuvable",
-      "not_found_desc": "L'identifiant du produit est manquant ou invalide."
+      "not_found_desc": "L'identifiant du produit est manquant ou invalide.",
+      "no_movements": "Aucun mouvement enregistré",
+      "stock_label": "Stock"
     },
     "edit": {
       "eyebrow": "Modification produit",
@@ -4739,7 +4786,19 @@
       "presence_disabled": "Désactivé",
       "presence_unknown": "-",
       "status_open": "Ouverte",
-      "status_closed": "Clôturée"
+      "status_closed": "Clôturée",
+      "legacy_title": "Données historiques partielles (legacy)",
+      "legacy_desc": "Cette session ne contient pas le détail des factures ni des paiements. Les montants indisponibles sont affichés « N/D » et ne sont jamais estimés.",
+      "docs_pill": "Documents de clôture",
+      "docs_title": "Rapport de session",
+      "docs_desc": "Lié strictement à la session {{id}}.",
+      "export_pdf": "Exporter PDF",
+      "export_csv": "Exporter CSV (UTF-8)",
+      "print_btn": "Imprimer",
+      "export_error": "Impossible de générer le rapport de session.",
+      "open_receipt": "Voir le reçu",
+      "docs_history_pill": "Traçabilité",
+      "docs_history_title": "Historique des documents générés"
     },
     "session_audit": {
       "eyebrow": "Audit agents",
@@ -5432,7 +5491,26 @@
       "yes": "Oui",
       "no": "Non",
       "error_preview": "Erreur lors du chargement de l'aperçu",
-      "error_download": "Téléchargement PDF impossible"
+      "error_download": "Téléchargement PDF impossible",
+      "live_scope_note": "Données calculées en temps réel sur la période courante.",
+      "live_scope_short": "Périmètre global actuel",
+      "download_csv": "Exporter CSV (UTF-8)",
+      "print_btn": "Imprimer",
+      "xlsx_unavailable": "L'export XLSX binaire n'est pas disponible sur le serveur de prévisualisation Node.js. Utilisez PDF ou CSV (UTF-8).",
+      "currency_note": "Montants en TND (3 décimales)",
+      "no_rows": "Aucune ligne ne correspond aux filtres sélectionnés.",
+      "rows_count": "lignes dans cet aperçu",
+      "history_title": "Historique des générations",
+      "history_desc": "Exports réalisés depuis cet espace (stockés localement dans le navigateur).",
+      "history_clear": "Effacer l'historique",
+      "history_empty": "Aucun rapport généré pour le moment.",
+      "history_col_date": "Date",
+      "history_col_report": "Rapport",
+      "history_col_period": "Période",
+      "history_col_format": "Format",
+      "history_col_summary": "Synthèse",
+      "history_col_actions": "Actions",
+      "history_reload": "Recharger"
     },
     "sales": {
       "title": "Rapport de Ventes",
@@ -5441,7 +5519,8 @@
       "total_revenue": "Revenu (HT)",
       "gross_profit": "Bénéfice brut (HT)",
       "pending_invoices": "En attente",
-      "average_ticket": "Ticket moyen"
+      "average_ticket": "Ticket moyen",
+      "gross_profit_unavailable": "Marge brute indisponible"
     },
     "products": {
       "title": "Rapport Produits",
@@ -5452,7 +5531,9 @@
       "coverage_days": "Couverture",
       "active_only": "Actifs uniquement",
       "min_stock": "Stock minimum",
-      "all_products": "Tous les produits"
+      "all_products": "Tous les produits",
+      "low_stock": "Stock faible",
+      "out_of_stock": "Ruptures"
     },
     "audit": {
       "title": "Rapport d'Audit",
@@ -5460,6 +5541,40 @@
       "total_events": "Événements",
       "period": "Période",
       "action": "Action"
+    },
+    "error_download": "Impossible de télécharger le rapport.",
+    "error_preview": "Impossible de générer l'aperçu du rapport.",
+    "finance": {
+      "title": "Finance",
+      "desc": "Encaissements, paiements et restes à payer",
+      "invoiced": "Facturé TTC",
+      "collected": "Encaissé",
+      "remaining": "Restant à payer",
+      "returns": "Retours / Avoirs",
+      "payment_count": "Paiements",
+      "payment_rate": "Taux d'encaissement"
+    },
+    "purchases": {
+      "title": "Achats",
+      "desc": "Commandes fournisseurs et réceptions",
+      "orders": "Commandes",
+      "total": "Total achats TTC",
+      "suppliers": "Fournisseurs"
+    },
+    "inventory": {
+      "title": "Inventaire",
+      "desc": "Comptages, écarts et régularisations",
+      "sessions": "Sessions",
+      "in_progress": "En cours",
+      "variances": "Écarts détectés"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "desc": "Activité des agents et clôtures",
+      "total": "Total sessions",
+      "open": "Ouvertes",
+      "closed": "Clôturées",
+      "collected": "Encaissé (hors legacy)"
     }
   },
   "system": {
@@ -6017,7 +6132,9 @@
       "detail_headers": "En-têtes",
       "detail_payload": "Corps de la requête",
       "detail_error": "Dernière erreur",
-      "detail_idempotency": "Clé d'idempotence"
+      "detail_idempotency": "Clé d'idempotence",
+      "archived": "Archivées",
+      "poisoned": "En échec"
     },
     "health": {
       "eyebrow": "Monitoring",
@@ -6056,7 +6173,8 @@
       "recent_decisions": "Dernières évaluations",
       "entity": "Entité",
       "rules": "Règles",
-      "no_decision_metrics": "Aucune évaluation décisionnelle pour le moment."
+      "no_decision_metrics": "Aucune évaluation décisionnelle pour le moment.",
+      "queue_poisoned": "En échec définitif"
     },
     "decisions": {
       "eyebrow": "Décisions",
@@ -6111,7 +6229,8 @@
     "backend_failed": "SMP Lite n'a pas pu démarrer",
     "backend_retrying": "Redémarrage de SMP Lite...",
     "show_details": "Voir les détails",
-    "quit": "Quitter"
+    "quit": "Quitter",
+    "backend_unreachable": "Service backend inaccessible"
   },
   "invoices.save_draft.require_customer": "Vous devez sélectionner un client CRM avant de sauvegarder un brouillon",
   "invoices.sale_page.err_customer_selection": "Le client sélectionné est invalide. Sélectionnez un client CRM dans la liste.",
@@ -7139,5 +7258,167 @@
     "type_transfer": "Transfert",
     "type_transfert": "Transfert",
     "type_initialization": "Initialisation"
+  },
+  "commercial": {
+    "nav": {
+      "aria": "Navigation commerciale",
+      "sale": "Vente",
+      "drafts": "Brouillons",
+      "history": "Factures",
+      "receipts": "Reçus",
+      "returns": "Retours",
+      "print": "Impression",
+      "purchases": "Achats & Réceptions",
+      "customers": "Clients",
+      "suppliers": "Fournisseurs"
+    },
+    "invoices": {
+      "kpi_collected": "Encaissé",
+      "remaining_short": "Reste",
+      "returns_short": "Retours"
+    },
+    "purchases": {
+      "new_invoice_btn": "Nouvelle facture achat",
+      "stock_audit_btn": "Mouvements de stock"
+    },
+    "suppliers": {
+      "search_placeholder": "Rechercher par nom, code, matricule ou email…",
+      "open_panel": "Fiche",
+      "panel_eyebrow": "Fiche fournisseur",
+      "identity_title": "Identité & coordonnées",
+      "kpi_orders": "Commandes",
+      "kpi_open_orders": "En cours",
+      "kpi_orders_total": "Total commandé TTC",
+      "linked_orders_title": "Commandes & réceptions liées",
+      "view_all_orders": "Voir toutes",
+      "no_orders": "Aucune commande fournisseur enregistrée pour le moment.",
+      "linked_invoices_title": "Factures d’achat liées",
+      "no_invoices": "Aucune facture d’achat rattachée à ce fournisseur.",
+      "new_order_btn": "Nouvelle commande"
+    },
+    "customers": {
+      "open_panel": "Fiche",
+      "panel_eyebrow": "Fiche client",
+      "identity_title": "Identité & coordonnées",
+      "total_due": "Reste à payer",
+      "linked_invoices_title": "Historique factures & paiements",
+      "view_receipts": "Reçus",
+      "no_invoices": "Aucune facture de vente rattachée à ce client.",
+      "new_sale_btn": "Nouvelle vente"
+    }
+  },
+  "welcome_bar": {
+    "aria_label": "En-tête opérationnel",
+    "shortcuts_aria": "Raccourcis rapides",
+    "greeting": "Bonjour, {{name}}",
+    "period": "Période",
+    "vat": "TVA",
+    "session_open": "Session ouverte",
+    "session_closed": "Session fermée",
+    "scope_global": "Périmètre global",
+    "scope_personal": "Périmètre personnel",
+    "collapse": "Réduire",
+    "expand": "Afficher les raccourcis",
+    "sc_my_session": "Ma session",
+    "sc_quick_sale": "Vente rapide",
+    "sc_sale": "Vente",
+    "sc_catalog": "Catalogue",
+    "sc_my_sales": "Mes ventes",
+    "sc_activity": "Activité du jour",
+    "sc_my_reports": "Mes rapports",
+    "sc_dashboard": "Pilotage",
+    "sc_stock": "Stock",
+    "sc_purchases": "Achats",
+    "sc_sessions": "Sessions",
+    "sc_reports": "Rapports",
+    "sc_audit": "Audit",
+    "see_all_activity": "Voir toute l'activité",
+    "open_audit": "Ouvrir l'audit"
+  },
+  "activity_page": {
+    "eyebrow": "Opérations",
+    "title": "Activité du jour",
+    "desc_admin": "Flux chronologique consolidé des ventes, paiements, retours, mouvements de stock, réceptions et sessions.",
+    "desc_agent": "Suivi chronologique de vos propres opérations (ventes, paiements, retours, mouvements et sessions).",
+    "sum_total": "Total",
+    "sum_sales": "Ventes",
+    "sum_payments": "Paiements",
+    "sum_returns": "Retours",
+    "sum_stock": "Stock",
+    "sum_purchases": "Réceptions",
+    "sum_sessions": "Sessions",
+    "filter_date": "Date",
+    "filter_time_from": "De (heure)",
+    "filter_time_to": "À (heure)",
+    "filter_type": "Type",
+    "filter_status": "Statut",
+    "filter_actor": "Utilisateur",
+    "opt_all": "Tous",
+    "opt_all_actors": "Tous les utilisateurs",
+    "type_sale": "Factures de vente",
+    "type_payment": "Paiements",
+    "type_return": "Retours",
+    "type_stock": "Mouvements de stock",
+    "type_receiving": "Réceptions achats",
+    "type_session": "Sessions",
+    "status_completed": "Terminé",
+    "status_open": "Ouverte",
+    "status_closed": "Clôturée",
+    "status_cancelled": "Annulée",
+    "btn_today": "Aujourd'hui",
+    "btn_all_dates": "Toutes les dates",
+    "btn_reset": "Réinitialiser",
+    "feed_title": "Fil chronologique",
+    "events_unit": "événement(s)",
+    "all_dates_label": "Historique complet",
+    "link_stock_movements": "Mouvements de stock",
+    "open_item": "Ouvrir",
+    "empty_title": "Aucune opération sur cette période",
+    "empty_desc": "Modifiez la date ou les filtres pour consulter d autres événements.",
+    "error_title": "Impossible de charger l'activité",
+    "error_load": "Erreur lors du chargement du fil d'activité."
+  },
+  "audit_page": {
+    "eyebrow": "Contrôle & Traçabilité",
+    "title": "Journal d'audit",
+    "desc": "Traçabilité des actions de sécurité, métier, stock et système. Distinct du fil opérationnel et des mouvements de stock.",
+    "sum_total": "Événements",
+    "sum_security": "Sécurité",
+    "sum_business": "Métier",
+    "sum_stock": "Stock",
+    "sum_denied": "Accès refusés",
+    "sum_partial": "Partiels / Legacy",
+    "filter_category": "Catégorie",
+    "filter_entity": "Entité",
+    "filter_result": "Résultat",
+    "filter_user": "Utilisateur",
+    "filter_search": "Recherche",
+    "search_ph": "Action, référence, utilisateur...",
+    "integrity_note": "Aucune entrée fabriquée : les enregistrements historiques incomplets sont marqués explicitement.",
+    "btn_apply": "Filtrer",
+    "table_title": "Registre de traçabilité",
+    "events_unit": "entrée(s)",
+    "col_id": "ID",
+    "col_date": "Date & heure",
+    "col_user": "Utilisateur",
+    "col_action": "Action",
+    "col_category": "Catégorie",
+    "col_entity": "Entité & réf.",
+    "col_result": "Résultat",
+    "col_details": "Détails",
+    "partial_badge": "PARTIEL / LEGACY",
+    "partial_explain": "Cet événement provient d une migration historique : certains détails avant/après ne sont pas disponibles.",
+    "detail_eyebrow": "Détail événement audit",
+    "detail_ref": "Référence",
+    "detail_source": "Source",
+    "detail_changes": "Modifications enregistrées",
+    "chg_field": "Champ",
+    "chg_before": "Avant",
+    "chg_after": "Après",
+    "no_changes": "Aucun détail avant/après enregistré pour cet événement.",
+    "empty_title": "Aucun événement trouvé",
+    "empty_desc": "Essayez d élargir la période ou de réinitialiser les filtres.",
+    "error_title": "Impossible de charger l'audit",
+    "error_load": "Erreur lors de la lecture du journal d'audit."
   }
 }

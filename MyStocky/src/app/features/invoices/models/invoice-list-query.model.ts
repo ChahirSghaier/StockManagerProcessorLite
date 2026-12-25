@@ -10,4 +10,6 @@ export interface InvoiceListQuery extends ListQuery {
   agentId?: string;
   dateFrom?: string;
   dateTo?: string;
+  customerId?: number | string;
+  supplierId?: string;
 }

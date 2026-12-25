@@ -29,17 +29,17 @@ export type SmpButtonSize = 'sm' | 'md' | 'lg';
   styles: [`
     :host {
       box-sizing: border-box;
-      min-width: 44px;
-      min-height: 44px;
+      min-width: var(--smp-btn-height-md, 36px);
+      min-height: var(--smp-btn-height-md, 36px);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: var(--smp-space-2);
       border: 1px solid transparent;
       border-radius: var(--smp-btn-radius, 8px);
-      padding: 8px 14px;
-      font-weight: var(--smp-btn-font-weight, 700);
-      font-size: var(--smp-text-base);
+      padding: 6px var(--smp-btn-px-md, 14px);
+      font-weight: var(--smp-btn-font-weight, 600);
+      font-size: var(--smp-density-text-body, 0.875rem);
       cursor: pointer;
       white-space: nowrap;
       user-select: none;
@@ -47,18 +47,21 @@ export type SmpButtonSize = 'sm' | 'md' | 'lg';
       line-height: 1.2;
     }
     :host([data-size="sm"]) {
-      min-width: 32px;
-      min-height: 32px;
-      padding: 5px 10px;
+      min-width: var(--smp-btn-height-sm, 32px);
+      min-height: var(--smp-btn-height-sm, 32px);
+      padding: 4px var(--smp-btn-px-sm, 10px);
       font-size: var(--smp-text-sm);
       border-radius: var(--smp-radius-xs, 6px);
     }
     :host([data-size="lg"]) {
-      min-width: 48px;
-      min-height: 48px;
-      padding: 10px 20px;
+      min-width: var(--smp-btn-height-lg, 42px);
+      min-height: var(--smp-btn-height-lg, 42px);
+      padding: 8px var(--smp-btn-px-lg, 18px);
       font-size: var(--smp-text-base);
       border-radius: var(--smp-radius-md, 10px);
+    }
+    @media (max-width: 860px) {
+      :host { min-height: var(--smp-density-touch-target, 38px); }
     }
     :host([variant="primary"]) {
       background: linear-gradient(135deg, var(--smp-primary), var(--smp-primary-deep));

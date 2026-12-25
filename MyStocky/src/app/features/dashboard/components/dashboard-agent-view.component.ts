@@ -46,16 +46,26 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
           </div>
           <div>
             <span>{{ 'dashboard.agent.status' | translate }}</span>
-            <strong>{{ (dailySession?.status | smpEnum:'common') || ('dashboard.agent.none' | translate) }}</strong>
+            <strong>
+              <span class="status-badge" [class.open]="dailySession?.status === 'OPEN'">
+                {{ (dailySession?.status | smpEnum:'common') || ('dashboard.agent.none' | translate) }}
+              </span>
+            </strong>
           </div>
           <div>
             <span>{{ 'dashboard.agent.session_sales' | translate }}</span>
-            <strong>{{ number(dailySession?.salesInvoiceCount) }}</strong>
+            <strong class="num">{{ number(dailySession?.salesInvoiceCount) }}</strong>
           </div>
           <div>
             <span>{{ 'dashboard.agent.collected_amount' | translate }}</span>
-            <strong>{{ money(dailySession?.totalRevenue) }}</strong>
+            <strong class="num">{{ money(dailySession?.totalRevenue) }}</strong>
           </div>
+        </div>
+        <div class="agent-quick-links">
+          <a class="smp-action-secondary smp-action-sm" routerLink="/app/products">{{ 'dashboard.actions.catalog' | translate }}</a>
+          <a class="smp-action-secondary smp-action-sm" routerLink="/app/invoices/quick-sale" *ngIf="dailySession">{{ 'dashboard.actions.quick_sale' | translate }}</a>
+          <a class="smp-action-secondary smp-action-sm" routerLink="/app/invoices/history">{{ 'dashboard.agent.journal' | translate }}</a>
+          <a class="smp-action-secondary smp-action-sm" routerLink="/app/pos-management/daily-session">{{ 'dashboard.agent.session_cockpit' | translate }}</a>
         </div>
       </article>
 
@@ -65,10 +75,25 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
             <span class="smp-pill primary">{{ 'dashboard.agent.my_activity' | translate }}</span>
             <h3>{{ 'dashboard.agent.activity_title' | translate }}</h3>
           </div>
-          <a class="smp-action-secondary" routerLink="/app/invoices/history">{{ 'dashboard.agent.journal' | translate }}</a>
+          <a class="smp-action-secondary smp-action-sm" routerLink="/app/invoices/history">{{ 'dashboard.agent.journal' | translate }}</a>
         </div>
 
         <div class="agent-charts-section" *ngIf="dailySession; else noSession">
+          <div class="agent-fin-cards" *ngIf="financials() as f">
+            <div class="agent-fin-box">
+              <span>{{ 'dashboard.agent.sold_today' | translate }}</span>
+              <strong>{{ money(f.sold) }}</strong>
+            </div>
+            <div class="agent-fin-box success">
+              <span>{{ 'dashboard.agent.collected' | translate }}</span>
+              <strong>{{ money(f.collected) }}</strong>
+            </div>
+            <div class="agent-fin-box warning">
+              <span>{{ 'dashboard.agent.remaining' | translate }}</span>
+              <strong>{{ money(f.remaining) }}</strong>
+            </div>
+          </div>
+
           <div class="agent-chart-group" *ngIf="financials() as f">
             <label>
               <span>{{ 'dashboard.agent.cash_tracking' | translate }}</span>
@@ -77,11 +102,11 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
             <div class="agent-fin-stacked-bar">
               <div class="bar-segment collected" [style.width.%]="f.collectedPercent"
                 [title]="('dashboard.agent.collected' | translate) + ' : ' + money(f.collected)">
-                {{ f.collectedPercent }}% {{ 'dashboard.agent.collected' | translate }}
+                {{ f.collectedPercent }}%
               </div>
-              <div class="bar-segment remaining" [style.width.%]="f.remainingPercent"
+              <div class="bar-segment remaining" [style.width.%]="f.remainingPercent" *ngIf="f.remainingPercent > 0"
                 [title]="('dashboard.agent.remaining' | translate) + ' : ' + money(f.remaining)">
-                {{ f.remainingPercent }}% {{ 'dashboard.agent.remaining' | translate }}
+                {{ f.remainingPercent }}%
               </div>
             </div>
           </div>
@@ -90,7 +115,7 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
             <div *ngFor="let op of operations(); trackBy: trackByIndex" class="agent-ops-item">
               <div class="agent-ops-header">
                 <span>{{ op.label }}</span>
-                <strong>{{ op.count }}</strong>
+                <strong class="num">{{ op.count }}</strong>
               </div>
               <div class="agent-ops-bar">
                 <div class="agent-ops-bar-fill" [class]="op.class" [style.width.%]="op.percent"></div>
@@ -111,7 +136,7 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
             <span class="smp-pill success">{{ 'dashboard.agent.stock' | translate }}</span>
             <h3>{{ 'dashboard.agent.stock_title' | translate }}</h3>
           </div>
-          <a class="smp-action-secondary" routerLink="/app/products">{{ 'dashboard.actions.catalog' | translate }}</a>
+          <a class="smp-action-secondary smp-action-sm" routerLink="/app/products">{{ 'dashboard.actions.catalog' | translate }}</a>
         </div>
         <div class="premium-bar-list" *ngIf="stockBars().length; else emptyStock">
           <a *ngFor="let item of stockBars(); trackBy: trackByIndex" [routerLink]="item.route" [queryParams]="item.queryParams" class="premium-bar-item">
@@ -142,16 +167,31 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
             <span class="smp-pill violet">{{ 'dashboard.agent.recent' | translate }}</span>
             <h3>{{ 'dashboard.agent.recent_title' | translate }}</h3>
           </div>
-          <small>{{ activities.length }} {{ 'dashboard.agent.events' | translate }}</small>
+          <div class="agent-recent-head-actions">
+            <small>{{ activities.length }} {{ 'dashboard.agent.events' | translate }}</small>
+            <a class="smp-action-secondary smp-action-sm" routerLink="/app/activity">{{ 'welcome_bar.see_all_activity' | translate }}</a>
+            <a class="smp-action-secondary smp-action-sm" routerLink="/app/reports">{{ 'welcome_bar.sc_my_reports' | translate }}</a>
+          </div>
         </div>
         <div class="smp-activity-list" *ngIf="activities.length; else emptyActivity">
-          <div *ngFor="let activity of activities; trackBy: trackByIndex">
-            <b [class]="activityTone(activity.type)">{{ activity.type | smpEnum:'activity_type' }}</b>
-            <div>
-              <strong>{{ activity.description || ('dashboard.admin.smp_activity' | translate) }}</strong>
-              <span>{{ activity.timestamp | date: 'short' }} - {{ (activity.status | smpEnum:'status') || 'OK' }}</span>
-            </div>
-          </div>
+          <ng-container *ngFor="let activity of activities; trackBy: trackByIndex">
+            <a *ngIf="activity.route; else plainAgentAct" [routerLink]="activity.route" class="agent-act-link">
+              <b [class]="activityTone(activity.type)">{{ activity.type | smpEnum:'activity_type' }}</b>
+              <div>
+                <strong>{{ activity.description || ('dashboard.admin.smp_activity' | translate) }}</strong>
+                <span>{{ activity.timestamp | date: 'short' }} - {{ (activity.status | smpEnum:'status') || 'OK' }}</span>
+              </div>
+            </a>
+            <ng-template #plainAgentAct>
+              <div>
+                <b [class]="activityTone(activity.type)">{{ activity.type | smpEnum:'activity_type' }}</b>
+                <div>
+                  <strong>{{ activity.description || ('dashboard.admin.smp_activity' | translate) }}</strong>
+                  <span>{{ activity.timestamp | date: 'short' }} - {{ (activity.status | smpEnum:'status') || 'OK' }}</span>
+                </div>
+              </div>
+            </ng-template>
+          </ng-container>
         </div>
         <ng-template #emptyActivity>
           <app-empty-state icon="AUD" [title]="'dashboard.agent.no_activity' | translate"
@@ -162,24 +202,34 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
   `,
   styles: [`
     .agent-grid{display:grid;gap:var(--smp-space-5);grid-template-columns:1fr}
-    .session-actions{display:flex;gap:var(--smp-space-2);flex-wrap:wrap}
-    .session-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:14px;border-radius:14px;background:var(--smp-surface-soft);margin-top:12px}
+    .session-actions,.agent-quick-links{display:flex;gap:var(--smp-space-2);flex-wrap:wrap}
+    .agent-quick-links{margin-top:12px}
+    .session-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px;border-radius:12px;background:var(--smp-surface-soft);margin-top:12px}
     .session-strip div{display:grid;gap:4px}
-    .session-strip span{font-size:var(--smp-text-sm);font-weight:800;color:var(--smp-muted)}
-    .session-strip strong{font-size:1.05rem}
+    .session-strip span{font-size:var(--smp-text-xs);font-weight:600;color:var(--smp-muted)}
+    .session-strip strong{font-size:1rem;font-weight:700}
+    .status-badge{display:inline-flex;padding:2px 8px;border-radius:999px;background:var(--smp-muted-soft,var(--smp-surface-raised));color:var(--smp-muted);font-size:var(--smp-text-xs);font-weight:700}
+    .status-badge.open{background:var(--smp-success-soft);color:var(--smp-success)}
+    .num{font-variant-numeric:tabular-nums}
     .agent-charts-section{display:grid;gap:var(--smp-space-4);padding-top:12px}
+    .agent-fin-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .agent-fin-box{display:grid;gap:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--smp-border);background:var(--smp-surface-soft)}
+    .agent-fin-box span{font-size:var(--smp-text-xs);color:var(--smp-muted);font-weight:600}
+    .agent-fin-box strong{font-size:.98rem;font-weight:700;font-variant-numeric:tabular-nums}
+    .agent-fin-box.success strong{color:var(--smp-success)}
+    .agent-fin-box.warning strong{color:var(--smp-warning)}
     .agent-chart-group{display:grid;gap:8px}
-    .agent-chart-group label{display:flex;justify-content:space-between;font-weight:800;color:var(--smp-muted);font-size:.82rem}
-    .agent-chart-group label strong{color:var(--smp-text);font-size:.95rem}
-    .agent-fin-stacked-bar{display:flex;height:32px;border-radius:999px;overflow:hidden}
-    .bar-segment{display:flex;align-items:center;justify-content:center;font-size:var(--smp-text-xs);font-weight:900;color:#fff;transition:width .6s cubic-bezier(.22,1,.36,1)}
+    .agent-chart-group label{display:flex;justify-content:space-between;font-weight:600;color:var(--smp-muted);font-size:.82rem}
+    .agent-chart-group label strong{color:var(--smp-text);font-size:.92rem;font-variant-numeric:tabular-nums}
+    .agent-fin-stacked-bar{display:flex;height:28px;border-radius:999px;overflow:hidden;background:var(--smp-border)}
+    .bar-segment{display:flex;align-items:center;justify-content:center;font-size:var(--smp-text-xs);font-weight:700;color:#fff;transition:width .6s cubic-bezier(.22,1,.36,1)}
     .bar-segment.collected{background:var(--smp-success)}
     .bar-segment.remaining{background:var(--smp-warning)}
     .agent-ops-progress-list{display:grid;gap:10px}
     .agent-ops-item{display:grid;gap:6px}
     .agent-ops-header{display:flex;justify-content:space-between;font-size:.85rem}
     .agent-ops-header span{color:var(--smp-muted)}
-    .agent-ops-header strong{font-weight:900}
+    .agent-ops-header strong{font-weight:700}
     .agent-ops-bar{height:8px;border-radius:999px;background:var(--smp-border);overflow:hidden}
     .agent-ops-bar-fill{height:100%;border-radius:999px;transition:width .6s cubic-bezier(.22,1,.36,1)}
     .agent-ops-bar-fill.sales{background:linear-gradient(90deg,var(--smp-success),color-mix(in srgb,var(--smp-success),white 40%))}
@@ -191,18 +241,21 @@ import { SmpEnumPipe } from '../../../shared/pipes/smp-enum.pipe';
     .agent-ops-bar-fill.transfers{background:linear-gradient(90deg,var(--smp-violet),color-mix(in srgb,var(--smp-violet),white 40%))}
     :host-context(html[dir="rtl"]) .agent-ops-bar-fill.transfers{background:linear-gradient(-90deg,var(--smp-violet),color-mix(in srgb,var(--smp-violet),white 40%))}
     .premium-bar-list{display:grid;gap:8px}
-    .premium-bar-item{display:grid;gap:var(--smp-space-2);padding:14px;border:1px solid var(--smp-border);border-radius:16px;background:var(--smp-surface-soft);text-decoration:none;color:inherit;transition:border-color .25s}
-    .premium-bar-item:hover{border-color:var(--smp-primary-soft)}
+    .premium-bar-item{display:grid;gap:var(--smp-space-2);padding:14px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface-soft);text-decoration:none;color:inherit;transition:border-color .25s}
+    .premium-bar-item:hover{border-color:var(--smp-primary)}
     .bar-header{display:flex;gap:10px;align-items:center}
-    .bar-icon-badge{min-width:44px;min-height:44px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--smp-surface-raised)}
-    .bar-title{flex:1;font-size:.9rem}
-    .bar-value{font-weight:900}
+    .bar-icon-badge{min-width:36px;min-height:36px;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--smp-surface-raised)}
+    .bar-title{flex:1;font-size:.9rem;font-weight:600}
+    .bar-value{font-weight:700;font-variant-numeric:tabular-nums}
     .bar-track{height:7px;border-radius:999px;background:var(--smp-border);overflow:hidden}
     .bar-progress{height:100%;border-radius:999px;background:var(--smp-primary);transition:width .8s cubic-bezier(.22,1,.36,1)}
     .bar-progress.stock{background:linear-gradient(90deg,var(--smp-success),var(--smp-primary))}
     :host-context(html[dir="rtl"]) .bar-progress.stock{background:linear-gradient(-90deg,var(--smp-success),var(--smp-primary))}
     .bar-hint{font-size:var(--smp-text-xs);color:var(--smp-muted)}
-
+    .agent-recent-head-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .agent-act-link{text-decoration:none;color:inherit;border:1px solid transparent;border-radius:10px;transition:border-color .15s,background .15s}
+    .agent-act-link:hover{border-color:var(--smp-primary);background:var(--smp-surface)}
+    @media(max-width:640px){.session-strip,.agent-fin-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(min-width:900px){.agent-grid{grid-template-columns:1fr 1fr}}
   `],
 })

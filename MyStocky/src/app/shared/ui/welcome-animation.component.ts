@@ -74,7 +74,7 @@ import { animate, style, transition, trigger } from '@angular/animations';
     }
     .meta-row { display: flex; justify-content: space-between; font-size: var(--smp-text-base); }
     .meta-row span { color: var(--smp-muted, #6B7280); }
-    .meta-row strong { font-weight: 750; }
+    .meta-row strong { font-weight: 700; }
     .welcome-message {
       font-size: .95rem; color: var(--smp-muted, #6B7280);
       text-align: center; margin: 0; font-weight: 600;
@@ -84,7 +84,7 @@ import { animate, style, transition, trigger } from '@angular/animations';
     }
     .welcome-actions a {
       display: flex; align-items: center; gap: var(--smp-space-2); justify-content: center;
-      padding: var(--smp-space-3); border-radius: 14px; font-size: .85rem; font-weight: 750;
+      padding: var(--smp-space-3); border-radius: 14px; font-size: .85rem; font-weight: 700;
       text-decoration: none; transition: transform .2s, box-shadow .2s;
     }
     .welcome-actions a:hover { transform: translateY(-2px); box-shadow: 0 8px 16px -4px rgba(29,78,216,.3); }

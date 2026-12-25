@@ -32,6 +32,9 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
       [title]="titleLabel()"
       [description]="'stock.receiving.detail.desc' | translate"
     >
+      <a class="smp-action-secondary" routerLink="/app/stock/audit">
+        {{ 'commercial.purchases.stock_audit_btn' | translate }}
+      </a>
       <a class="smp-action-secondary" routerLink="/app/stock/receiving">
         {{ 'stock.receiving.detail.back_list' | translate }}
       </a>
@@ -71,13 +74,19 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
             <span>{{ 'stock.receiving.detail.supplier' | translate }}</span>
             <ng-container *ngIf="store.selectedSupplier() as s; else supplierUuid">
               <div class="supplier-identity">
-                <strong>{{ s.name }}</strong>
+                <a class="supplier-fiche-link" routerLink="/app/admin/suppliers" [queryParams]="{ supplierId: po.supplierId }">
+                  <strong>{{ s.name }} ↗</strong>
+                </a>
                 <small>{{ 'stock.receiving.detail.supplier_code' | translate }} : {{ s.code }}</small>
                 <small>{{ 'stock.receiving.detail.supplier_mf' | translate }} : {{ s.matriculeFiscal }}</small>
                 <small *ngIf="s.phone">{{ 'stock.receiving.detail.supplier_phone' | translate }} : {{ s.phone }}</small>
               </div>
             </ng-container>
-            <ng-template #supplierUuid><strong>{{ po.supplierId }}</strong></ng-template>
+            <ng-template #supplierUuid>
+              <a class="supplier-fiche-link" routerLink="/app/admin/suppliers" [queryParams]="{ supplierId: po.supplierId }">
+                <strong>{{ po.supplierName || po.supplierId }} ↗</strong>
+              </a>
+            </ng-template>
           </div>
           <div class="info-item">
             <span>{{ 'stock.receiving.detail.warehouse' | translate }}</span>
@@ -391,8 +400,10 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
     .info-item strong { font-size:.95rem; }
     .supplier-identity { display:flex; flex-direction:column; gap:2px; }
     .supplier-identity strong { font-size:.95rem; }
+    .supplier-fiche-link { color:var(--smp-primary); text-decoration:none; font-weight:600; }
+    .supplier-fiche-link:hover { text-decoration:underline; }
     .supplier-identity small { font-size:.78rem; color:var(--smp-muted); }
-    .status-badge { padding:3px 10px; border-radius:6px; font-size:.76rem; font-weight:800; display:inline-block; text-align:center; width:fit-content; }
+    .status-badge { padding:3px 10px; border-radius:6px; font-size:.76rem; font-weight:600; display:inline-block; text-align:center; width:fit-content; }
     .status-badge.draft { background:#F3E5F5; color:#7B1FA2; }
     .status-badge.pending { background:#FFF8E1; color:#F57F17; }
     .status-badge.approved { background:#E8F5E9; color:#2E7D32; }
@@ -402,12 +413,12 @@ import { PurchaseOrderStatus, PurchaseOrderLineResponse } from '../../models/rec
     .actions-strip { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
     .lines-section { padding:var(--smp-space-5); margin-bottom:16px; }
     .lines-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap; }
-    .lines-header h4 { margin:0; font-size:.95rem; font-weight:800; }
+    .lines-header h4 { margin:0; font-size:.95rem; font-weight:700; }
     .lines-count { font-size:.8rem; color:var(--smp-muted); font-weight:600; margin-inline-start:8px; }
     .reception-summary-strip { display:grid; grid-template-columns:repeat(3,minmax(100px,1fr)) minmax(180px,1.5fr); gap:10px; margin-bottom:14px; }
     .rec-kpi { display:grid; gap:4px; padding:10px 12px; border:1px solid var(--smp-border); border-radius:8px; background:var(--smp-surface-soft); }
-    .rec-kpi span { font-size:.72rem; font-weight:800; text-transform:uppercase; color:var(--smp-muted); letter-spacing:.03em; }
-    .rec-kpi strong { font-size:1.05rem; font-weight:900; color:var(--smp-text); font-variant-numeric:tabular-nums; }
+    .rec-kpi span { font-size:.72rem; font-weight:600; text-transform:uppercase; color:var(--smp-muted); letter-spacing:.03em; }
+    .rec-kpi strong { font-size:1.05rem; font-weight:700; color:var(--smp-text); font-variant-numeric:tabular-nums; }
     .rec-kpi.success strong { color:var(--smp-success, #10b981); }
     .rec-kpi.warning strong { color:var(--smp-warning, #f59e0b); }
     .rec-kpi-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }

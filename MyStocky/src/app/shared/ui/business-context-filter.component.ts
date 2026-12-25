@@ -67,7 +67,7 @@ export interface BusinessContextOption {
       label {
         display: grid;
         gap: 7px;
-        font-weight: 850;
+        font-weight: 700;
       }
 
       label span {
@@ -82,7 +82,7 @@ export interface BusinessContextOption {
         color: var(--smp-text);
         border-radius: 15px;
         padding: 11px;
-        font-weight: 850;
+        font-weight: 700;
         outline: 0;
       }
 

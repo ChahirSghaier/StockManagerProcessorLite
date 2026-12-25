@@ -253,7 +253,7 @@ export type PaymentMode = 'ESPECES' | 'TICKET_RESTAURANT' | 'CARTE_BANCAIRE' | '
     .ps-panel.ps-failed{border-inline-start-color:var(--smp-danger)}
     .ps-head{display:grid;gap:5px;padding-bottom:4px}
     .ps-head strong{font-size:2.55rem;letter-spacing:-.08em;color:var(--smp-success)}
-    .ps-head small{color:var(--smp-muted);font-weight:850}
+    .ps-head small{color:var(--smp-muted);font-weight:700}
     .ps-balance-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
     .ps-balance-overview div{min-width:0;padding:10px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface-soft)}
     .ps-balance-overview dt{color:var(--smp-muted);font-size:.72rem;font-weight:800}
@@ -262,10 +262,10 @@ export type PaymentMode = 'ESPECES' | 'TICKET_RESTAURANT' | 'CARTE_BANCAIRE' | '
     .ps-modes button{border:1px solid var(--smp-border);border-radius:18px;background:var(--smp-surface-soft);color:var(--smp-text);padding:14px;display:grid;gap:5px;text-align:start;cursor:pointer}
     .ps-modes button.active{border-color:var(--smp-success);background:var(--smp-success-soft);box-shadow:0 10px 22px rgba(16,185,129,.14)}
     .ps-modes b{font-size:1.05rem;color:var(--smp-role-accent,var(--smp-primary))}
-    .ps-modes span{font-weight:850}
+    .ps-modes span{font-weight:700}
     .ps-flow{display:grid;gap:10px;padding:var(--smp-space-3);border:1px solid var(--smp-border);border-radius:18px;background:var(--smp-surface-soft)}
     .ps-ticket-denoms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-    .ps-ticket-denoms button{border:1px solid var(--smp-border);background:var(--smp-surface);color:var(--smp-text);border-radius:14px;padding:var(--smp-space-3) var(--smp-space-2);font-weight:950;cursor:pointer}
+    .ps-ticket-denoms button{border:1px solid var(--smp-border);background:var(--smp-surface);color:var(--smp-text);border-radius:14px;padding:var(--smp-space-3) var(--smp-space-2);font-weight:700;cursor:pointer}
     .ps-ticket-denoms button.active{border-color:var(--smp-warning);background:var(--smp-warning-soft);color:var(--smp-warning)}
     .ps-ticket-form{display:grid;grid-template-columns:150px 1fr;gap:9px}
     .ps-ticket-total{display:flex;justify-content:space-between;align-items:center;padding:var(--smp-space-3);border:1px solid var(--smp-border);border-radius:15px;background:var(--smp-surface)}
@@ -273,45 +273,45 @@ export type PaymentMode = 'ESPECES' | 'TICKET_RESTAURANT' | 'CARTE_BANCAIRE' | '
     .ps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .ps-grid div{padding:var(--smp-space-3);border-radius:16px;border:1px solid var(--smp-border);background:var(--smp-surface-soft);display:grid;gap:var(--smp-space-1)}
     .ps-grid div strong{transition:color .3s ease}
-    .ps-grid span{color:var(--smp-muted);font-weight:850;font-size:.8rem}
+    .ps-grid span{color:var(--smp-muted);font-weight:700;font-size:.8rem}
     .ps-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .ps-actions .smp-action-primary{font-size:var(--smp-text-md);box-shadow:0 16px 30px rgba(16,185,129,.24)}
     .ps-warning{display:flex;align-items:center;gap:var(--smp-space-2);font-size:var(--smp-text-sm);color:var(--smp-warning);background:var(--smp-warning-soft);border:1px solid color-mix(in srgb,var(--smp-warning) 20%,transparent);border-radius:12px;padding:9px 12px;margin-bottom:10px}
     .ps-warning-dot{width:6px;height:6px;border-radius:50%;background:var(--smp-warning);flex-shrink:0}
     .ps-ref{display:grid;gap:5px}
-    .ps-ref span{color:var(--smp-muted);font-weight:850;font-size:.8rem}
-    .ps-ref input{border:1px solid var(--smp-border);border-radius:12px;padding:10px 12px;background:var(--smp-surface);color:var(--smp-text);font-weight:850;font-size:.9rem;outline:0}
+    .ps-ref span{color:var(--smp-muted);font-weight:700;font-size:.8rem}
+    .ps-ref input{border:1px solid var(--smp-border);border-radius:12px;padding:10px 12px;background:var(--smp-surface);color:var(--smp-text);font-weight:700;font-size:.9rem;outline:0}
     .ps-ref input:focus{border-color:var(--smp-primary);box-shadow:0 0 0 3px var(--smp-primary-soft)}
     .ps-remise{display:grid;gap:10px;padding:var(--smp-space-3);border:1px solid var(--smp-border);border-radius:18px;background:var(--smp-surface-soft)}
     .ps-remise label{display:grid;gap:4px}
-    .ps-remise label span{color:var(--smp-muted);font-weight:850;font-size:.8rem}
+    .ps-remise label span{color:var(--smp-muted);font-weight:700;font-size:.8rem}
     .ps-remise-input{display:flex;gap:8px;align-items:center}
-    .ps-remise-input input{flex:1;border:1px solid var(--smp-border);border-radius:12px;padding:10px 12px;background:var(--smp-surface);color:var(--smp-text);font-weight:850;font-size:.9rem;outline:0}
+    .ps-remise-input input{flex:1;border:1px solid var(--smp-border);border-radius:12px;padding:10px 12px;background:var(--smp-surface);color:var(--smp-text);font-weight:700;font-size:.9rem;outline:0}
     .ps-remise-input input:focus{border-color:var(--smp-primary);box-shadow:0 0 0 3px var(--smp-primary-soft)}
-    .ps-remise-clear{width:32px;height:32px;border-radius:8px;border:1px solid var(--smp-danger);background:var(--smp-danger-soft);color:var(--smp-danger);font-weight:950;font-size:1.1rem;cursor:pointer;display:grid;place-items:center}
+    .ps-remise-clear{width:32px;height:32px;border-radius:8px;border:1px solid var(--smp-danger);background:var(--smp-danger-soft);color:var(--smp-danger);font-weight:700;font-size:1.1rem;cursor:pointer;display:grid;place-items:center}
     .ps-remise-clear:hover{background:var(--smp-danger);color:white}
     .ps-remise-total{display:flex;justify-content:space-between;align-items:center;padding:var(--smp-space-2) 0 0;border-top:1px dashed var(--smp-border)}
-    .ps-remise-total span{color:var(--smp-muted);font-weight:850;font-size:.8rem}
+    .ps-remise-total span{color:var(--smp-muted);font-weight:700;font-size:.8rem}
     .ps-remise-total strong{font-size:var(--smp-text-xl);color:var(--smp-success);letter-spacing:-.04em}
     .ps-flow label{display:grid;gap:4px}
-    .ps-flow label span{color:var(--smp-muted);font-weight:850;font-size:.8rem}
-    .ps-flow input{border:1px solid var(--smp-border);border-radius:12px;padding:10px 12px;background:var(--smp-surface-soft);color:var(--smp-text);font-weight:850;font-size:.9rem;outline:0}
+    .ps-flow label span{color:var(--smp-muted);font-weight:700;font-size:.8rem}
+    .ps-flow input{border:1px solid var(--smp-border);border-radius:12px;padding:10px 12px;background:var(--smp-surface-soft);color:var(--smp-text);font-weight:700;font-size:.9rem;outline:0}
     .ps-flow input:focus{border-color:var(--smp-primary);box-shadow:0 0 0 3px var(--smp-primary-soft)}
     button:disabled{opacity:.55;cursor:not-allowed}
     .ps-state{display:grid;gap:12px;text-align:center;padding:var(--smp-space-4) 0;justify-items:center}
-    .ps-state strong{font-size:var(--smp-text-lg);font-weight:950}
+    .ps-state strong{font-size:var(--smp-text-lg);font-weight:700}
     .ps-state span{color:var(--smp-muted);font-size:var(--smp-text-sm)}
-    .ps-state-amount{font-size:var(--smp-text-2xl)!important;color:var(--smp-success)!important;font-weight:950;letter-spacing:-.04em}
+    .ps-state-amount{font-size:var(--smp-text-2xl)!important;color:var(--smp-success)!important;font-weight:700;letter-spacing:-.04em}
     .ps-state-action{width:100%;justify-content:center}
-    .ps-receipt-status{font-size:var(--smp-text-sm);font-weight:850;padding:4px 12px;border-radius:8px;background:var(--smp-surface-soft);color:var(--smp-muted)}
+    .ps-receipt-status{font-size:var(--smp-text-sm);font-weight:700;padding:4px 12px;border-radius:8px;background:var(--smp-surface-soft);color:var(--smp-muted)}
     .ps-receipt-ok{color:var(--smp-success);background:var(--smp-success-soft)}
     .ps-receipt-ko{color:var(--smp-danger);background:var(--smp-danger-soft)}
     .ps-state-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;padding:var(--smp-space-3);border:1px solid var(--smp-border);border-radius:16px;background:var(--smp-surface-soft)}
-    .ps-state-grid span{color:var(--smp-muted);font-weight:850;font-size:.75rem;text-align:start}
+    .ps-state-grid span{color:var(--smp-muted);font-weight:700;font-size:.75rem;text-align:start}
     @media(max-width:480px){.ps-balance-overview{grid-template-columns:1fr}.ps-panel{padding:var(--smp-space-4)}}
     .ps-state-grid strong{font-size:var(--smp-text-base);text-align:end}
     .ps-spinner{width:32px;height:32px;border:3px solid var(--smp-border);border-top-color:var(--smp-primary);border-radius:50%;animation:psSpin .7s linear infinite}
-    .ps-checkmark{width:40px;height:40px;border-radius:50%;background:var(--smp-success);color:white;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:950}
+    .ps-checkmark{width:40px;height:40px;border-radius:50%;background:var(--smp-success);color:white;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:700}
     .ps-warn-icon{width:40px;height:40px;border-radius:50%;background:var(--smp-danger);color:white;display:flex;align-items:center;justify-content:center;font-size:1.2rem}
     @keyframes psSpin{to{transform:rotate(360deg)}}
     :host-context(html[dir="rtl"]) .ps-panel{direction:rtl}

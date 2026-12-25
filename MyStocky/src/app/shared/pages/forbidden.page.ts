@@ -35,7 +35,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     }
     .forbidden-icon {
       font-size: 2.5rem;
-      font-weight: 850;
+      font-weight: 700;
       letter-spacing: .08em;
       color: var(--smp-danger, #c0392b);
       margin-bottom: .75rem;

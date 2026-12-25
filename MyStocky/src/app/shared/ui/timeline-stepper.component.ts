@@ -80,7 +80,7 @@ export type TimelineAccent = 'primary' | 'warning' | 'success' | 'danger';
       background: var(--smp-surface);
       border: 2px solid var(--smp-border);
       font-size: 0.7rem;
-      font-weight: 950;
+      font-weight: 700;
       color: var(--smp-muted);
       flex-shrink: 0;
       transition: all 0.25s ease;

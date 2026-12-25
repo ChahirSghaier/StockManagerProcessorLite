@@ -41,6 +41,8 @@ interface KpiCard {
   hint: string;
   trend: string;
   tone: KpiTone;
+  link?: string;
+  queryParams?: Record<string, string>;
 }
 
 interface BusinessAction {
@@ -71,6 +73,12 @@ interface BusinessAction {
         [description]="(isAgent() ? 'dashboard.page.desc_agent' : 'dashboard.page.desc_admin') | translate"
         [subtitle]="'dashboard.page.subtitle' | translate"
       >
+        <span class="scope-chip" [class.personal]="isAgent()" *ngIf="dashboard()?.scope || isAgent()">
+          {{ (isAgent() ? 'welcome_bar.scope_personal' : 'welcome_bar.scope_global') | translate }}
+        </span>
+        <a class="smp-action-secondary" routerLink="/app/activity">{{ 'welcome_bar.sc_activity' | translate }}</a>
+        <a class="smp-action-secondary" routerLink="/app/reports">{{ (isAgent() ? 'welcome_bar.sc_my_reports' : 'welcome_bar.sc_reports') | translate }}</a>
+        <a class="smp-action-secondary" *ngIf="isAdmin()" routerLink="/app/audit">{{ 'welcome_bar.sc_audit' | translate }}</a>
         <button class="smp-action-secondary" type="button" (click)="load()">{{ 'dashboard.page.refresh' | translate }}</button>
         <a class="smp-action-secondary" *ngIf="isAdmin()" routerLink="/app/settings">{{ 'dashboard.page.config' | translate }}</a>
       </app-page-header>
@@ -84,8 +92,11 @@ interface BusinessAction {
         <button class="smp-action-secondary" type="button" (click)="load()">{{ 'dashboard.page.retry' | translate }}</button>
       </div>
 
-      <!-- Welcome card — shown after first setup, until dismissed -->
-      <app-dashboard-welcome />
+      <!-- Compact operational header bar -->
+      <app-dashboard-welcome
+        [periodLabel]="isAdmin() ? dashboardPeriodLabel() : ('dashboard.kpi.trend_day' | translate)"
+        [sessionActive]="isAgent() ? !!dailySession() : null"
+      />
 
       <!-- Accès directs aux opérations principales -->
       <app-business-context-filter
@@ -111,6 +122,8 @@ interface BusinessAction {
             <svg *ngSwitchCase="'PRD'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
             <svg *ngSwitchCase="'STK'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
             <svg *ngSwitchCase="'SAV'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <svg *ngSwitchCase="'QCK'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <svg *ngSwitchCase="'ACT'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             <svg *ngSwitchCase="'FAC'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           </b>
           <span>{{ action.label }}</span>
@@ -123,11 +136,12 @@ interface BusinessAction {
         [priorities]="priorities()"
       />
 
-      <!-- Level 3: KPIs (3 max) — only when has data -->
+      <!-- Level 3: Clickable KPIs with explicit period context -->
       <section class="kpi-grid" *ngIf="displaying() && hasData()" [@kpiCounter]>
         <app-kpi-card *ngFor="let card of kpis(); trackBy: trackByIndex"
           [label]="card.label" [value]="card.value" [hint]="card.hint"
-          [trend]="card.trend" [tone]="card.tone" />
+          [trend]="card.trend" [tone]="card.tone"
+          [link]="card.link" [queryParams]="card.queryParams" />
       </section>
 
       <ng-container *ngIf="displaying() && isAgent()">
@@ -207,10 +221,12 @@ interface BusinessAction {
     .biz-action.danger:hover{border-color:var(--smp-danger-soft);background:var(--smp-danger-soft)}
     .biz-action.primary:hover{border-color:var(--smp-primary-soft);background:var(--smp-primary-soft)}
     .biz-action.violet:hover{border-color:var(--smp-violet-soft);background:var(--smp-violet-soft)}
-    .kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px}
+    .scope-chip{display:inline-flex;align-items:center;padding:5px 10px;border-radius:6px;background:var(--smp-primary-soft);color:var(--smp-primary);font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+    .scope-chip.personal{background:var(--smp-violet-soft);color:var(--smp-violet)}
+    .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
     .partial-error-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid var(--smp-warning);border-radius:14px;background:var(--smp-warning-soft);color:var(--smp-warning);font-weight:700;font-size:.9rem;margin-bottom:16px}
     .partial-error-banner button{flex-shrink:0}
-    @media(max-width:768px){.kpi-grid{display:grid;grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
     @media(max-width:480px){.kpi-grid{grid-template-columns:1fr}}
     .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:1000;padding:16px}
     .modal-box{background:var(--smp-surface);border-radius:16px;padding:18px;max-width:420px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;display:grid;gap:var(--smp-space-3);box-shadow:var(--smp-shadow-lg)}
@@ -347,11 +363,12 @@ export class DashboardPage implements OnInit {
         { label: t.instant('dashboard.actions.sale'), icon: 'VEN', route: '/app/invoices/sale', tone: 'success' },
       ];
       if (this.dailySession()) {
-        actions.push({ label: t.instant('dashboard.actions.quick_sale'), icon: '⚡', route: '/app/invoices/quick-sale', tone: 'success' });
+        actions.push({ label: t.instant('dashboard.actions.quick_sale'), icon: 'QCK', route: '/app/invoices/quick-sale', tone: 'success' });
       }
       actions.push(
         { label: t.instant('dashboard.actions.return'), icon: 'RET', route: '/app/invoices/returns', tone: 'warning' },
         { label: t.instant('dashboard.actions.catalog'), icon: 'PRD', route: '/app/products', tone: 'primary' },
+        { label: t.instant('welcome_bar.sc_activity'), icon: 'ACT', route: '/app/activity', tone: 'violet' },
       );
       return actions;
     }
@@ -360,27 +377,95 @@ export class DashboardPage implements OnInit {
       { label: t.instant('dashboard.actions.return'), icon: 'RET', route: '/app/invoices/returns', tone: 'warning' },
       { label: t.instant('dashboard.actions.catalog'), icon: 'PRD', route: '/app/products', tone: 'primary' },
       { label: t.instant('dashboard.actions.stock'), icon: 'STK', route: '/app/stock/dashboard', tone: 'success' },
-      { label: t.instant('dashboard.actions.reports'), icon: 'FAC', route: '/app/reports', tone: 'violet' },
+      { label: t.instant('welcome_bar.sc_activity'), icon: 'ACT', route: '/app/activity', tone: 'violet' },
     ];
   });
 
   readonly kpis = computed<KpiCard[]>(() => {
     this.translationVersion();
     const stats = this.statistics();
+    const fin = this.dashboard()?.financial;
     const t = this.translate;
     if (this.isAgent()) {
       const daily = this.dailySession();
-      return [
-        { label: t.instant('dashboard.kpi.my_sales'), value: this.number(daily?.salesInvoiceCount), hint: daily ? t.instant('dashboard.kpi.my_sales_hint') : t.instant('dashboard.agent.session_not_open'), trend: daily?.status ?? t.instant('dashboard.agent.none'), tone: 'success' },
-        { label: t.instant('dashboard.kpi.my_collected'), value: this.money(daily?.totalRevenue), hint: daily ? t.instant('dashboard.kpi.my_collected_hint') : t.instant('dashboard.agent.no_session_desc'), trend: daily?.openedAt ? `${t.instant('dashboard.agent.from_session')} ${this.time(daily.openedAt)}` : t.instant('dashboard.kpi.trend_session'), tone: 'primary' },
-        { label: t.instant('dashboard.kpi.my_payments'), value: this.number(daily?.paymentCount), hint: t.instant('dashboard.kpi.my_payments_hint'), trend: daily ? t.instant('dashboard.kpi.trend_day') : t.instant('dashboard.kpi.trend_open'), tone: 'warning' },
+      const agentCards: KpiCard[] = [
+        {
+          label: t.instant('dashboard.kpi.my_sales'),
+          value: this.money(stats.monthlySalesRevenue ?? stats.monthlyRevenue),
+          hint: `${this.number(stats.salesInvoicesCount)} ${t.instant('dashboard.admin.sales_invoices_unit')} · ${t.instant('dashboard.filters.period_month')}`,
+          trend: t.instant('welcome_bar.scope_personal'),
+          tone: 'success',
+          link: '/app/invoices/history',
+          queryParams: { type: 'VENTE' },
+        },
+        {
+          label: t.instant('dashboard.kpi.my_collected'),
+          value: this.money(fin?.collectedAmount ?? daily?.totalRevenue),
+          hint: daily ? t.instant('dashboard.kpi.my_collected_hint') : t.instant('dashboard.agent.no_session_desc'),
+          trend: daily?.openedAt ? `${t.instant('dashboard.agent.from_session')} ${this.time(daily.openedAt)}` : t.instant('dashboard.kpi.trend_day'),
+          tone: 'primary',
+          link: '/app/invoices/history',
+          queryParams: { status: 'PAYEE' },
+        },
+        {
+          label: t.instant('dashboard.admin.remaining_label'),
+          value: this.money(fin?.remainingToCollect),
+          hint: `${this.number(stats.pendingInvoices)} ${t.instant('dashboard.admin.pending_invoices_unit')}`,
+          trend: t.instant('dashboard.kpi.trend_day'),
+          tone: (fin?.remainingToCollect ?? 0) > 0 ? 'warning' : 'success',
+          link: '/app/invoices/history',
+          queryParams: { status: 'EN_ATTENTE' },
+        },
+        {
+          label: t.instant('welcome_bar.sc_my_session'),
+          value: daily ? t.instant('welcome_bar.session_open') : t.instant('welcome_bar.session_closed'),
+          hint: daily ? `${this.number(daily.salesInvoiceCount)} ${t.instant('dashboard.admin.sales_invoices_unit')}` : t.instant('dashboard.agent.session_not_open'),
+          trend: daily ? 'LIVE' : t.instant('dashboard.kpi.trend_open'),
+          tone: daily ? 'success' : 'warning',
+          link: '/app/pos-management/daily-session',
+        },
       ];
+      return agentCards;
     }
-    return [
-      { label: t.instant('dashboard.kpi.daily_revenue'), value: this.money(stats.monthlySalesRevenue ?? stats.monthlyRevenue), hint: t.instant('dashboard.admin.kpi_hint', { pct: this.number(this.dashboard()?.metrics?.revenueChangePercent) }), trend: this.trendLabel(this.dashboard()?.metrics?.revenueChangePercent), tone: 'success' },
-      { label: t.instant('dashboard.kpi.daily_sales'), value: this.number(stats.salesInvoicesCount), hint: t.instant('dashboard.admin.kpi_hint', { pct: this.number(this.dashboard()?.metrics?.salesInvoicesChangePercent) }), trend: this.trendLabel(this.dashboard()?.metrics?.salesInvoicesChangePercent), tone: 'primary' },
-      { label: t.instant('dashboard.kpi.low_stock'), value: this.number(this.stockAlertItems().length), hint: t.instant('dashboard.admin.product_count', { count: stats.totalProducts ?? 0 }), trend: stats.totalProducts ? `${this.number(stats.totalProducts)} ${t.instant('dashboard.kpi.products').toLowerCase()}` : '—', tone: this.stockAlertItems().length > 0 ? 'danger' : 'success' },
+    const periodTag = this.dashboardPeriodLabel() || t.instant('dashboard.filters.period_month');
+    const adminCards: KpiCard[] = [
+      {
+        label: t.instant('dashboard.kpi.daily_revenue'),
+        value: this.money(stats.monthlySalesRevenue ?? stats.monthlyRevenue),
+        hint: `${this.number(stats.salesInvoicesCount)} ${t.instant('dashboard.admin.sales_invoices_unit')} · ${periodTag}`,
+        trend: this.trendLabel(this.dashboard()?.metrics?.revenueChangePercent),
+        tone: 'success',
+        link: '/app/invoices/history',
+        queryParams: { type: 'VENTE' },
+      },
+      {
+        label: t.instant('dashboard.admin.collected_label'),
+        value: this.money(fin?.collectedAmount),
+        hint: `${t.instant('dashboard.admin.payment_rate')}: ${this.percent(this.dashboard()?.kpiIndicatifs?.paymentRatePercent)}`,
+        trend: periodTag,
+        tone: 'primary',
+        link: '/app/invoices/history',
+        queryParams: { status: 'PAYEE' },
+      },
+      {
+        label: t.instant('dashboard.admin.remaining_label'),
+        value: this.money(fin?.remainingToCollect),
+        hint: `${this.number(stats.pendingInvoices)} ${t.instant('dashboard.admin.pending_invoices_unit')}`,
+        trend: periodTag,
+        tone: (fin?.remainingToCollect ?? 0) > 0 ? 'warning' : 'success',
+        link: '/app/invoices/history',
+        queryParams: { status: 'EN_ATTENTE' },
+      },
+      {
+        label: t.instant('dashboard.kpi.low_stock'),
+        value: this.number(this.stockAlertItems().length),
+        hint: t.instant('dashboard.admin.product_count', { count: stats.totalProducts ?? 0 }),
+        trend: stats.totalProducts ? `${this.number(stats.totalProducts)} ${t.instant('dashboard.kpi.products').toLowerCase()}` : '—',
+        tone: this.stockAlertItems().length > 0 ? 'danger' : 'success',
+        link: '/app/stock/dashboard',
+      },
     ];
+    return adminCards;
   });
 
   readonly priorities = computed<DashboardPriority[]>(() => {

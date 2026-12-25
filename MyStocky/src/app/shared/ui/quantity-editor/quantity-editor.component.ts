@@ -88,7 +88,7 @@ import { FormsModule } from '@angular/forms';
       min-width: 0;
       height: 44px;
       padding: 6px 8px;
-      font-weight: 950;
+      font-weight: 700;
       font-size: 0.95rem;
       border: 1px solid var(--smp-border);
       border-radius: 12px;

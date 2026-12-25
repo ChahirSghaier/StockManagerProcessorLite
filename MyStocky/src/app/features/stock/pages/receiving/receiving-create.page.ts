@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize, of } from 'rxjs';
 import { AuthSessionService } from '../../../../core/services/auth-session.service';
@@ -163,6 +163,11 @@ interface ReceivingLineDraft {
           [placeholder]="'stock.receiving.create.select_location' | translate"
           (selectedCodeChange)="onLocationSelected($event)">
         </app-location-field>
+        <div class="doc-ref-field">
+          <app-smp-field [label]="'workspaces.purchases.supplier_invoice_ref' | translate">
+            <input type="text" [ngModel]="supplierInvoiceRef()" (ngModelChange)="supplierInvoiceRef.set($event)" name="supplierInvoiceRef" placeholder="BL- / FA-..." />
+          </app-smp-field>
+        </div>
       </div>
       </section>
 
@@ -283,18 +288,20 @@ interface ReceivingLineDraft {
     .line-block { padding:4px 0; }
     .product-cell { display:flex; flex-direction:column; gap:4px; min-width:0; }
     .picked-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
-    .picked-sku { display:inline-flex; padding:1px 6px; border-radius:5px; border:1px solid var(--smp-border); background:var(--smp-surface-soft); color:var(--smp-muted); font-size:.7rem; font-weight:800; font-variant-numeric:tabular-nums; }
+    .picked-sku { display:inline-flex; padding:1px 6px; border-radius:5px; border:1px solid var(--smp-border); background:var(--smp-surface-soft); color:var(--smp-muted); font-size:.7rem; font-weight:600; font-variant-numeric:tabular-nums; }
     .unit-cell { display:grid; gap:3px; min-width:0; }
-    .factor-chip { justify-self:start; padding:1px 6px; border-radius:5px; background:var(--smp-primary-soft); color:var(--smp-primary); font-size:.72rem; font-weight:800; font-variant-numeric:tabular-nums; }
+    .factor-chip { justify-self:start; padding:1px 6px; border-radius:5px; background:var(--smp-primary-soft); color:var(--smp-primary); font-size:.72rem; font-weight:600; font-variant-numeric:tabular-nums; }
     .subtotal-head { text-align:end; }
     .line-subtotal-cell { display:grid; align-content:center; text-align:end; font-variant-numeric:tabular-nums; min-width:0; }
-    .line-subtotal-cell strong { font-size:.9rem; font-weight:850; color:var(--smp-text); white-space:nowrap; }
+    .line-subtotal-cell strong { font-size:.9rem; font-weight:700; color:var(--smp-text); white-space:nowrap; }
     .lines-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding-top:8px; border-top:1px solid var(--smp-border); }
     .order-total-strip { display:flex; align-items:center; gap:16px; padding:10px 14px; border-radius:10px; border:1px solid color-mix(in srgb, var(--smp-primary) 26%, var(--smp-border)); background:var(--smp-surface); }
-    .order-total-meta { font-size:.78rem; font-weight:750; color:var(--smp-muted); }
+    .order-total-meta { font-size:.78rem; font-weight:600; color:var(--smp-muted); }
     .order-total-value { display:flex; align-items:baseline; gap:8px; }
-    .order-total-value span { font-size:.78rem; font-weight:750; color:var(--smp-muted); text-transform:uppercase; }
-    .order-total-value strong { font-size:1.1rem; font-weight:900; color:var(--smp-primary); font-variant-numeric:tabular-nums; }
+    .order-total-value span { font-size:.78rem; font-weight:600; color:var(--smp-muted); text-transform:uppercase; }
+    .order-total-value strong { font-size:1.1rem; font-weight:700; color:var(--smp-primary); font-variant-numeric:tabular-nums; }
+    .doc-ref-field { grid-column:1/-1; }
+    .doc-ref-field input { width:100%; min-height:42px; padding:9px 12px; border:1px solid var(--smp-border-strong); border-radius:var(--smp-radius-sm); background:var(--smp-surface); color:var(--smp-text); font:inherit; box-sizing:border-box; }
     .picked-name { font-size:.76rem; color:var(--smp-muted); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .line-hint { display:block; font-size:.78rem; color:var(--smp-primary); font-weight:800; padding:4px 8px 2px; }
     .line-notice { display:block; padding:0 8px 6px; color:var(--smp-muted); font-size:.74rem; }
@@ -378,6 +385,7 @@ export class ReceivingCreatePage implements OnInit {
   protected readonly store = inject(ReceivingStore);
   readonly currencySvc = inject(CurrencyService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly translate = inject(TranslateService);
   readonly session = inject(AuthSessionService);
   private readonly productRepository = inject(ProductRepository);
@@ -385,6 +393,7 @@ export class ReceivingCreatePage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly selectedSupplierId = signal('');
+  readonly supplierInvoiceRef = signal('');
   readonly activeSuppliers = computed(() => this.store.suppliers().filter(supplier => supplier.active));
   readonly noActiveSuppliers = computed(() =>
     !this.store.supplierLoading()
@@ -442,6 +451,10 @@ export class ReceivingCreatePage implements OnInit {
   });
 
   ngOnInit(): void {
+    const prefillSupplier = this.route.snapshot.queryParamMap.get('supplierId');
+    if (prefillSupplier) {
+      this.selectedSupplierId.set(prefillSupplier);
+    }
     this.store.loadSuppliers();
   }
 
@@ -624,6 +637,7 @@ export class ReceivingCreatePage implements OnInit {
     this.store.createPurchaseOrder({
       supplierId: this.selectedSupplierId().trim(),
       locationCode: this.locationCode().trim(),
+      supplierInvoiceRef: this.supplierInvoiceRef().trim() || undefined,
       lines: this.lines().filter(l => !this.isBlankLine(l)).map(l => ({
         productId: l.productId.trim(),
         unit: toBackendUnit(l.unit),

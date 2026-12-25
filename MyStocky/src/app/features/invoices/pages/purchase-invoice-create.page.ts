@@ -40,6 +40,9 @@ import { MoneyDecimal } from '../../../core/utils/money-decimal';
       [eyebrow]="'invoices.purchase.eyebrow' | translate"
       [title]="'invoices.purchase.title' | translate"
       [description]="'invoices.purchase.desc' | translate">
+      <a class="smp-action-secondary" routerLink="/app/stock/receiving">
+        {{ 'commercial.nav.purchases' | translate }}
+      </a>
       <a class="smp-action-secondary" routerLink="/app/invoices">
         {{ 'common.back' | translate }}
       </a>
@@ -216,13 +219,13 @@ import { MoneyDecimal } from '../../../core/utils/money-decimal';
     .step-heading { display:flex; align-items:flex-start; gap:var(--smp-space-3); grid-column:1/-1; }
     .step-heading h2 { margin:0; font-size:1rem; }
     .step-heading p { margin:4px 0 0; color:var(--smp-muted); font-size:.86rem; line-height:1.45; }
-    .step-index { width:30px; height:30px; flex:0 0 30px; display:grid; place-items:center; border-radius:8px; background:var(--smp-primary-soft); color:var(--smp-primary); font-weight:900; }
+    .step-index { width:30px; height:30px; flex:0 0 30px; display:grid; place-items:center; border-radius:8px; background:var(--smp-primary-soft); color:var(--smp-primary); font-weight:700; }
     .wizard-progress { display:grid; gap:var(--smp-space-3); padding:var(--smp-space-4); border:1px solid var(--smp-border); border-radius:8px; background:var(--smp-surface); }
-    .wizard-progress > p { margin:0; color:var(--smp-muted); font-size:.82rem; font-weight:750; }
+    .wizard-progress > p { margin:0; color:var(--smp-muted); font-size:.82rem; font-weight:600; }
     .wizard-steps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--smp-space-2); list-style:none; margin:0; padding:0; }
     .wizard-steps li { display:flex; align-items:center; gap:8px; min-width:0; padding-top:8px; border-top:3px solid var(--smp-border); color:var(--smp-muted); font-size:.8rem; line-height:1.35; overflow-wrap:anywhere; }
     .wizard-steps li.active,.wizard-steps li.completed { border-color:var(--smp-primary); color:var(--smp-text); }
-    .wizard-marker { width:24px; height:24px; flex:0 0 24px; display:grid; place-items:center; border:1px solid currentColor; border-radius:50%; font-size:.72rem; font-weight:800; }
+    .wizard-marker { width:24px; height:24px; flex:0 0 24px; display:grid; place-items:center; border:1px solid currentColor; border-radius:50%; font-size:.72rem; font-weight:700; }
     .wizard-steps li.active .wizard-marker { background:var(--smp-primary); border-color:var(--smp-primary); color:#fff; }
     .wizard-meter { height:4px; overflow:hidden; border-radius:2px; background:var(--smp-surface-soft); }
     .wizard-meter span { display:block; height:100%; background:var(--smp-primary); transition:width .16s ease; }

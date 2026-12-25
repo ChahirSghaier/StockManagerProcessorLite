@@ -472,7 +472,7 @@ import { SmpCommandPaletteComponent } from '../../design-system';
       .ws-context-card[data-tone="slate"] b { color: #475569; }
       .ws-context-copy { min-width: 0; display: grid; gap: 1px; }
       .ws-context-label { color: var(--smp-muted); font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-      .ws-context-copy strong { color: var(--smp-text); font-size: .84rem; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ws-context-copy strong { color: var(--smp-text); font-size: .84rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
       .sidebar-footer { margin-top: auto; display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--smp-border-soft); }
       .role-card {
@@ -488,7 +488,7 @@ import { SmpCommandPaletteComponent } from '../../design-system';
       .collapsed .role-card { grid-template-columns: 1fr; justify-items: center; padding: 6px; }
       .role-icon { width: 26px; height: 26px; border-radius: 7px; object-fit: contain; }
       .role-copy { min-width: 0; display: grid; }
-      .role-copy strong { color: var(--smp-text); font-size: .78rem; font-weight: 750; line-height: 1.2; }
+      .role-copy strong { color: var(--smp-text); font-size: .78rem; font-weight: 700; line-height: 1.2; }
       .role-copy span { color: var(--smp-muted); font-size: .7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .logout {
         display: flex;
@@ -502,7 +502,7 @@ import { SmpCommandPaletteComponent } from '../../design-system';
         background: var(--smp-surface);
         color: var(--smp-text-secondary);
         font-size: .8rem;
-        font-weight: 650;
+        font-weight: 600;
         cursor: pointer;
         transition: all var(--smp-transition-fast);
       }
@@ -537,7 +537,7 @@ import { SmpCommandPaletteComponent } from '../../design-system';
       .page-heading {
         margin: 0;
         font-size: .98rem;
-        font-weight: 750;
+        font-weight: 700;
         line-height: 1.25;
         letter-spacing: -0.02em;
         color: var(--smp-text);
@@ -592,7 +592,7 @@ import { SmpCommandPaletteComponent } from '../../design-system';
         color: var(--smp-text);
         text-decoration: none;
         font-size: .78rem;
-        font-weight: 650;
+        font-weight: 600;
         white-space: nowrap;
         transition: all var(--smp-transition-fast);
       }
@@ -676,18 +676,20 @@ import { SmpCommandPaletteComponent } from '../../design-system';
         .content { padding: 12px 12px 24px; }
       }
 
-      html[dir="rtl"] .shell { grid-template-columns: minmax(0, 1fr) var(--smp-density-sidebar-width); }
-      html[dir="rtl"] .shell.collapsed { grid-template-columns: minmax(0, 1fr) var(--smp-density-sidebar-collapsed-width); }
-      html[dir="rtl"] .sidebar { border-inline-end: none; border-inline-start: 1px solid var(--smp-border); }
-      html[dir="rtl"] .nav a::before { inset-inline-start: auto; inset-inline-end: 0; }
-      html[dir="rtl"] .nav-copy { text-align: end; }
-      html[dir="rtl"] .ws-back-arrow svg,
-      html[dir="rtl"] .logout svg,
-      html[dir="rtl"] .collapse-btn svg { transform: scaleX(-1); }
+      /* In CSS Grid with dir="rtl", column 1 automatically renders on the right (sidebar) and column 2 on the left (main).
+         :host-context() is required under Angular's default emulated ViewEncapsulation so selectors match the document root. */
+      :host-context(html[dir="rtl"]) .shell { grid-template-columns: var(--smp-density-sidebar-width) minmax(0, 1fr); }
+      :host-context(html[dir="rtl"]) .shell.collapsed { grid-template-columns: var(--smp-density-sidebar-collapsed-width) minmax(0, 1fr); }
+      :host-context(html[dir="rtl"]) .sidebar { border-inline-end: none; border-inline-start: 1px solid var(--smp-border); }
+      :host-context(html[dir="rtl"]) .nav a::before { inset-inline-start: auto; inset-inline-end: 0; }
+      :host-context(html[dir="rtl"]) .nav-copy { text-align: end; }
+      :host-context(html[dir="rtl"]) .ws-back-arrow svg,
+      :host-context(html[dir="rtl"]) .logout svg,
+      :host-context(html[dir="rtl"]) .collapse-btn svg { transform: scaleX(-1); }
       @media (max-width: 860px) {
-        html[dir="rtl"] .shell, html[dir="rtl"] .shell.collapsed { grid-template-columns: 1fr; }
-        html[dir="rtl"] .sidebar { inset-inline-start: auto; inset-inline-end: 0; transform: translateX(105%); }
-        html[dir="rtl"] .shell.mobile-open .sidebar { transform: translateX(0); }
+        :host-context(html[dir="rtl"]) .shell, :host-context(html[dir="rtl"]) .shell.collapsed { grid-template-columns: 1fr; }
+        :host-context(html[dir="rtl"]) .sidebar { inset-inline-start: auto; inset-inline-end: 0; transform: translateX(105%); }
+        :host-context(html[dir="rtl"]) .shell.mobile-open .sidebar { transform: translateX(0); }
       }
     `,
   ],

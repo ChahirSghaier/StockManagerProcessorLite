@@ -31,39 +31,36 @@ let nextId = 0;
     </label>
   `,
   styles: [`
-    .smp-field { display:grid; gap:4px; color:var(--smp-text,#1E293B); font-weight:800; font-size:var(--smp-density-text-body, .9rem); }
+    .smp-field { display:grid; gap:5px; color:var(--smp-text,#0F172A); font-weight:600; font-size:var(--smp-text-sm, .78rem); }
     .field-label { display:flex; align-items:center; gap:4px; }
-    .required-badge { color:var(--smp-danger,#EF4444); font-size:.75rem; vertical-align:super; }
-    .locked-badge { color:var(--smp-warning,#F59E0B); display:inline-flex; align-items:center; }
+    .required-badge { color:var(--smp-danger,#DC2626); font-size:.75rem; vertical-align:super; }
+    .locked-badge { color:var(--smp-warning,#D97706); display:inline-flex; align-items:center; }
     :host ::ng-deep input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
     :host ::ng-deep select, :host ::ng-deep textarea {
-      box-sizing:border-box; min-height:var(--smp-density-control-height, 40px);
-      border:1px solid var(--smp-border,#E2E8F0); border-radius:10px; padding:8px 10px;
-      background:var(--smp-surface-soft,#F1F5F9); color:var(--smp-text,#1E293B);
-      font-weight:700; outline:0; font-size:var(--smp-density-text-body, .9rem); line-height:1.2;
-      transition:border-color .2s, box-shadow .2s;
+      box-sizing:border-box; min-height:var(--smp-density-control-height, 36px);
+      border:1px solid var(--smp-border,#E2E8F0); border-radius:var(--smp-radius-sm, 8px); padding:7px 10px;
+      background:var(--smp-bg-input, var(--smp-surface,#FFFFFF)); color:var(--smp-text,#0F172A);
+      font-weight:500; outline:0; font-size:var(--smp-density-text-body, .875rem); line-height:1.3;
+      transition:border-color var(--smp-transition-fast), box-shadow var(--smp-transition-fast), background var(--smp-transition-fast);
     }
     :host ::ng-deep input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
     :host ::ng-deep select:focus, :host ::ng-deep textarea:focus {
       border-color:var(--smp-primary,#1D4ED8); box-shadow:0 0 0 3px var(--smp-primary-soft,#EFF6FF);
     }
-    .has-error ::ng-deep input, .has-error ::ng-deep select {
-      border-color:var(--smp-danger,#EF4444); box-shadow:0 0 0 3px var(--smp-danger-soft,#FEE2E2);
+    .has-error ::ng-deep input, .has-error ::ng-deep select, .has-error ::ng-deep textarea {
+      border-color:var(--smp-danger,#DC2626); box-shadow:0 0 0 3px var(--smp-danger-soft,#FEF2F2);
     }
-    .is-locked ::ng-deep input, .is-locked ::ng-deep select {
-      background:var(--smp-surface-disabled,#F8FAFC); border-color:var(--smp-border,#E2E8F0);
-      cursor:not-allowed; opacity:.7;
-    }
+    .is-locked ::ng-deep input, .is-locked ::ng-deep select,
     .is-disabled ::ng-deep input, .is-disabled ::ng-deep select,
     .is-readonly ::ng-deep input, .is-readonly ::ng-deep select {
       background:var(--smp-surface-disabled,#F8FAFC); border-color:var(--smp-border,#E2E8F0);
-      cursor:not-allowed; opacity:.65;
+      cursor:not-allowed; opacity:.7;
     }
-    .field-hint { font-size:var(--smp-density-text-body, .9rem); line-height:1.35; font-weight:600; color:var(--smp-text-muted,#94A3B8); }
-    .field-error { font-size:var(--smp-density-text-body, .9rem); line-height:1.35; font-weight:700; color:var(--smp-danger,#EF4444); display:flex; align-items:center; gap:4px; }
+    .field-hint { font-size:var(--smp-text-xs, .7rem); line-height:1.35; font-weight:500; color:var(--smp-text-muted,#64748B); }
+    .field-error { font-size:var(--smp-text-xs, .7rem); line-height:1.35; font-weight:600; color:var(--smp-danger,#DC2626); display:flex; align-items:center; gap:4px; }
     @media (max-width:860px) {
       :host ::ng-deep input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-      :host ::ng-deep select, :host ::ng-deep textarea { min-height:var(--smp-density-touch-target, 44px); }
+      :host ::ng-deep select, :host ::ng-deep textarea { min-height:var(--smp-density-touch-target, 38px); }
     }
   `],
 })

@@ -44,7 +44,7 @@ import { SmpPaginationComponent } from '../ui/smp-pagination.component';
     .bst-root{display:grid;gap:8px;padding:10px 0}
     .bst-search-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
     .bst-search-wrap{position:relative;flex:1;min-width:200px;max-width:380px}
-    .bst-input{width:100%;border:1px solid var(--smp-border);background:var(--smp-surface-soft);color:var(--smp-text);border-radius:15px;padding:8px 32px 8px 12px;outline:0;font-weight:850;font-size:.85rem;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
+    .bst-input{width:100%;border:1px solid var(--smp-border);background:var(--smp-surface-soft);color:var(--smp-text);border-radius:15px;padding:8px 32px 8px 12px;outline:0;font-weight:700;font-size:.85rem;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
     .bst-input:focus{border-color:var(--smp-role-accent,var(--smp-primary));box-shadow:0 0 0 3px var(--smp-role-soft,var(--smp-primary-soft))}
     .bst-clear{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1.3rem;color:var(--smp-muted);padding:2px 8px;line-height:1;border-radius:8px}
     .bst-clear:hover{color:var(--smp-text);background:var(--smp-surface)}

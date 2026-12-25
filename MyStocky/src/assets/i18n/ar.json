@@ -185,7 +185,9 @@
     "saving": "جاري الحفظ...",
     "retry": "إعادة المحاولة",
     "refresh": "تحديث",
-    "all": "الكل"
+    "all": "الكل",
+    "actions": "الإجراءات",
+    "hide": "إخفاء"
   },
   "toast": {
     "dismiss": "إغلاق الإشعار",
@@ -343,7 +345,9 @@
       "no_activity": "لا يوجد نشاط",
       "no_activity_desc": "ستظهر إجراءاتك اليوم هنا.",
       "session_not_open": "جلسة العمل اليومية غير مفتوحة",
-      "from_session": "منذ"
+      "from_session": "منذ",
+      "session_cockpit": "جلستي",
+      "sold_today": "المبيعات (شامل الضريبة)"
     },
     "modal": {
       "close_title": "إغلاق مسجلة النقد اليوم؟",
@@ -576,7 +580,23 @@
         "toggle_error": "خطأ في تغيير الحالة.",
         "loading_title": "جارٍ تحميل الخدمات...",
         "loading_desc": "جلب تكوين الخدمة من الخادم."
-      }
+      },
+      "active_period": "الفترة النشطة",
+      "sessions_panel_title": "الجلسات والوكلاء",
+      "sessions_active_agents": "الوكلاء النشطون",
+      "sessions_closed_label": "الجلسات المغلقة",
+      "sessions_collected_label": "تحصيلات الجلسات",
+      "commercial_title": "النشاط التجاري",
+      "commercial_desc": "حجم المبيعات والمشتريات المفوترة (منفصل عن التحصيلات).",
+      "sales_invoices_unit": "فواتير بيع",
+      "purchase_invoices_unit": "فواتير شراء",
+      "drill_history": "عرض السجل",
+      "finance_situation_title": "الوضع المالي",
+      "collected_label": "المحصل",
+      "remaining_label": "المتبقي للدفع",
+      "pending_invoices_unit": "فواتير معلقة",
+      "returns_label": "المرتجعات / الإشعارات",
+      "returns_count_unit": "مرتجعات نشطة"
     },
     "explainer": {
       "pill": "توضيح",
@@ -1091,7 +1111,10 @@
       "status_awaiting": "في انتظار الدفع",
       "detail_invoice": "فاتورة بيع",
       "detail_draft": "إنشاء مسودة",
-      "unit_locked_hint": "الوحدة محددة وفق قواعد البيع المطبقة."
+      "unit_locked_hint": "الوحدة محددة وفق قواعد البيع المطبقة.",
+      "customer_no_results": "لم يتم العثور على عميل",
+      "customer_searching": "جارٍ البحث…",
+      "empty_line": "سطر بدون تسمية"
     },
     "receipt": {
       "print": "طباعة",
@@ -1633,7 +1656,9 @@
       "unknown_item": "صنف",
       "not_eligible": "الإيصال متاح للمبيعات المدفوعة بالكامل فقط.",
       "preview_error": "تعذر فتح هذه الفاتورة.",
-      "download_error": "تعذر تنزيل الإيصال."
+      "download_error": "تعذر تنزيل الإيصال.",
+      "agent": "الوكيل",
+      "linked_session": "الجلسة المرتبطة"
     },
     "print_page": {
       "eyebrow": "طباعة المبيعات",
@@ -1928,7 +1953,8 @@
       "confirm_dest": "الوجهة",
       "confirm_quantity": "الكمية",
       "confirm_btn": "تأكيد النقل",
-      "cancel_confirm_btn": "إلغاء"
+      "cancel_confirm_btn": "إلغاء",
+      "load_error": "تعذر تحميل التحويل."
     },
     "transfers": {
       "status_draft": "مسودة",
@@ -1967,7 +1993,9 @@
         "submit_error": "فشل إنشاء التحويل.",
         "confirm_title": "إنشاء التحويل",
         "confirm_msg": "إنشاء أمر التحويل هذا؟ سيتم نقل المخزون من المصدر إلى الوجهة.",
-        "remove_line": "إزالة البند"
+        "remove_line": "إزالة البند",
+        "dest_required": "موقع الوجهة مطلوب.",
+        "source_required": "الموقع المصدر مطلوب."
       },
       "detail": {
         "eyebrow": "المخزون",
@@ -1996,7 +2024,8 @@
         "confirm_cancel_msg": "إلغاء هذا التحويل؟ لا يمكن التراجع عن هذا الإجراء.",
         "execute_success": "تم تنفيذ التحويل بنجاح.",
         "cancel_success": "تم إلغاء التحويل."
-      }
+      },
+      "search_placeholder": "ابحث عن تحويل…"
     },
     "adjustment": "تعديل",
     "quantity": "الكمية",
@@ -2543,7 +2572,12 @@
       "view_all_audit": "عرض كامل السجل",
       "action_adjustment_label": "تعديل المخزون",
       "action_adjustment_desc": "تصحيح الفارق مع سبب وتبرير إلزاميين",
-      "action_audit_label": "التدقيق والحركات"
+      "action_audit_label": "التدقيق والحركات",
+      "scope_label": "التدفقات والجرد",
+      "scope_hint": "عرض مباشر لجميع مواقع المخزون",
+      "flow_movements": "الحركات",
+      "flow_adjustments": "التسويات",
+      "flow_receiving": "الاستلامات"
     },
     "location": {
       "kind": {
@@ -2554,7 +2588,8 @@
       "choose": "اختر موقعًا",
       "loading": "جارٍ التحميل...",
       "no_locations": "لا توجد مواقع متاحة",
-      "no_selectable_locations": "لا توجد منطقة تخزين قابلة للاختيار. أنشئ منطقة تخزين ضمن متجر."
+      "no_selectable_locations": "لا توجد منطقة تخزين قابلة للاختيار. أنشئ منطقة تخزين ضمن متجر.",
+      "select_location": "اختر موقعًا"
     },
     "organization": {
       "title": "تنظيم المخزون",
@@ -2588,13 +2623,44 @@
       "expand_node": "توسيع {{label}}",
       "collapse_node": "طي {{label}}",
       "depth_of": "المستوى {{level}}/3",
-      "depth_remaining": "يمكنك إنشاء ما يصل إلى <strong>{{count}} مستوى ( niveaux) إضافي</strong> تحت هذا الموقع.",
+      "depth_remaining": "يمكنك إنشاء ما يصل إلى <strong>{{count}} مستوى إضافي</strong> تحت هذا الموقع.",
       "direct_zones": "الأقسام المباشرة",
       "direct_locations": "المواقع المباشرة",
       "sub_locations": "المواقع الفرعية",
       "breadcrumb": "المسار",
       "archive_success": "تمت أرشفة الموقع بنجاح.",
-      "archive_error": "خطأ أثناء الأرشفة."
+      "archive_error": "خطأ أثناء الأرشفة.",
+      "action_add_child": "إضافة منطقة فرعية",
+      "action_archive": "أرشفة",
+      "active_children_label": "المواقع الفرعية النشطة",
+      "archive_blocked_children_desc": "لا يزال هذا الموقع يحتوي على {{count}} موقع فرعي نشط:",
+      "archive_blocked_desc": "يحتوي هذا الموقع حاليًا على مخزون نشط:",
+      "archive_children_hint": "يجب أرشفة أو نقل جميع المواقع الفرعية قبل أرشفة هذا الموقع الرئيسي.",
+      "archive_confirm_title": "أرشفة الموقع",
+      "archive_impossible_title": "يتعذر الأرشفة",
+      "archive_safe_desc": "لا يحتوي هذا الموقع على مخزون أو حركات مانعة. بعد الأرشفة:",
+      "archive_transfer_hint": "يجب أولاً نقل هذا المخزون أو إخراجه إلى موقع آخر.",
+      "archiving": "جارٍ الأرشفة...",
+      "children_locations": "{{count}} موقع",
+      "children_none": "لا توجد مواقع فرعية (المستوى الأخير)",
+      "children_section": "المحتوى الهرمي",
+      "children_zones": "{{count}} منطقة",
+      "close": "إغلاق",
+      "confirm_archive_btn": "تأكيد الأرشفة",
+      "consequence_hidden_from_selectors": "سيختفي من القوائم ومن الشجرة النشطة.",
+      "consequence_history_preserved": "يظل سجل الحركات والأرصدة السابقة محفوظًا بالكامل.",
+      "consequence_no_new_movements": "لن يُقترح بعد ذلك للحركات الجديدة للمخزون.",
+      "create_location_title": "إنشاء موقع",
+      "depth_leaf_notice": "وصل هذا الموقع إلى العمق الأقصى (3/3) ولا يمكنه احتواء مواقع فرعية.",
+      "distinct_products": "منتج مختلف",
+      "go_to_transfer": "نقل المخزون",
+      "parent_none": "بدون (موقع رئيسي)",
+      "parent_section": "الموقع الأصلي",
+      "search_ph": "ابحث عن موقع...",
+      "select_node_hint": "اختر موقعًا من الشجرة لعرض تفاصيله.",
+      "target_tier": "المستوى الهرمي المستهدف",
+      "units_in_stock": "وحدات في المخزون",
+      "select_location": "اختر موقعًا"
     },
     "location_detail": {
       "eyebrow": "تفاصيل الموقع",
@@ -2930,7 +2996,10 @@
       "home": "منزل",
       "warehouse": "صيانة",
       "vehicle": "عبور",
-      "custom": "مخصص"
+      "custom": "مخصص",
+      "domicile": "المنزل",
+      "magasin": "المتجر",
+      "rayon": "الرف"
     },
     "reservations": {
       "status_active": "نشط",
@@ -3070,7 +3139,8 @@
         "remove_line": "إزالة البند",
         "col_total": "المجموع الفرعي",
         "lines_count_label": "سطر",
-        "order_total": "الإجمالي التقديري"
+        "order_total": "الإجمالي التقديري",
+        "submit_error": "تعذر حفظ طلب الاستلام."
       },
       "detail": {
         "eyebrow": "المخزون",
@@ -3214,7 +3284,8 @@
         "confirm_complete_msg": "إكمال هذا الإرجاع؟ سيتم تعديل المخزون.",
         "confirm_cancel_title": "إلغاء الإرجاع",
         "confirm_cancel_msg": "إلغاء هذا الإرجاع؟ لا يمكن التراجع عن هذا الإجراء."
-      }
+      },
+      "search_placeholder": "ابحث عن مرتجع…"
     }
   },
   "stockInfo": {
@@ -3297,7 +3368,11 @@
     "price": "السعر",
     "salePrice": "سعر البيع",
     "purchasePrice": "سعر الشراء",
-    "category": "الصنف",
+    "category": {
+      "no_results": "لم يتم العثور على فئة",
+      "search": "ابحث عن فئة…",
+      "select": "اختر فئة"
+    },
     "description": "الوصف",
     "active": "نشط",
     "inactive": "غير نشط",
@@ -3781,7 +3856,9 @@
       "archive_error": "رفض الخادم أرشفة السلعة.",
       "not_specified": "غير محدد",
       "not_found_title": "المنتج غير موجود",
-      "not_found_desc": "معرّف المنتج مفقود أو غير صالح."
+      "not_found_desc": "معرّف المنتج مفقود أو غير صالح.",
+      "no_movements": "لا توجد حركات مسجلة",
+      "stock_label": "المخزون"
     },
     "edit": {
       "eyebrow": "تعديل المنتج",
@@ -4103,7 +4180,13 @@
       "factor_invalid": "أدخل عددا صحيحا موجبا.",
       "price_invalid": "أدخل مبلغا موجبا أو اترك الحقل فارغا.",
       "chain_cycle": "حلقة غير صالحة في سلسلة التحويل.",
-      "save_success": "تم حفظ تحويل الوحدات بنجاح."
+      "save_success": "تم حفظ تحويل الوحدات بنجاح.",
+      "errors": {
+        "base_unit_required": "الوحدة الأساسية مطلوبة",
+        "carton_cannot_be_base": "لا يمكن أن يكون الكرتون هو الوحدة الأساسية",
+        "palette_cannot_be_base": "لا يمكن أن تكون المنصة (البالت) هي الوحدة الأساسية",
+        "quantity_positive": "يجب أن تكون الكمية أكبر من 0"
+      }
     },
     "stock_tracker": {
       "status_label": "حالة المخزون",
@@ -4288,6 +4371,10 @@
       "col_stock": "المخزون المكافئ",
       "base_tag": "أساس",
       "rule_note": "معاملات التحويل تكون دائماً أعداداً صحيحة موجبة نسبة إلى وحدة الأساس."
+    },
+    "unit_section": {
+      "base_only": "الوحدة الأساسية فقط",
+      "no_packaging": "لم يتم إعداد أي تعبئة لهذا المنتج."
     }
   },
   "settings": {
@@ -4629,7 +4716,19 @@
       "presence_disabled": "معطل",
       "presence_unknown": "-",
       "status_open": "مفتوحة",
-      "status_closed": "مغلقة"
+      "status_closed": "مغلقة",
+      "legacy_title": "بيانات تاريخية جزئية (أرشيفية)",
+      "legacy_desc": "لا تحتوي هذه الجلسة على تفاصيل الفواتير أو المدفوعات. تُعرض المبالغ غير المتوفرة كـ «N/D» دون أي تقدير مصطنع.",
+      "docs_pill": "مستندات الإغلاق",
+      "docs_title": "تقرير الجلسة",
+      "docs_desc": "مرتبط حصريًا بالجلسة {{id}}.",
+      "export_pdf": "تصدير PDF",
+      "export_csv": "تصدير CSV (UTF-8)",
+      "print_btn": "طباعة",
+      "export_error": "تعذر إنشاء تقرير الجلسة.",
+      "open_receipt": "عرض الإيصال",
+      "docs_history_pill": "التتبع",
+      "docs_history_title": "سجل المستندات المُنشأة"
     },
     "session_audit": {
       "eyebrow": "تدقيق العمال",
@@ -5330,7 +5429,26 @@
       "yes": "نعم",
       "no": "لا",
       "error_preview": "تعذّر تحميل المعاينة",
-      "error_download": "فشل تحميل PDF"
+      "error_download": "فشل تحميل PDF",
+      "live_scope_note": "بيانات محسوبة مباشرة على الفترة الحالية.",
+      "live_scope_short": "النطاق العام الحالي",
+      "download_csv": "تصدير CSV (UTF-8)",
+      "print_btn": "طباعة",
+      "xlsx_unavailable": "تصدير XLSX الثنائي غير متوفر في خادم المعاينة Node.js. يرجى استخدام PDF أو CSV (UTF-8).",
+      "currency_note": "المبالغ بالدينار التونسي (3 أرقام عشرية)",
+      "no_rows": "لا توجد أسطر مطابقة للمرشحات المحددة.",
+      "rows_count": "أسطر في المعاينة",
+      "history_title": "سجل التقارير المُنشأة",
+      "history_desc": "التقارير المُصدّرة من هذه المساحة (محفوظة محليًا في المتصفح).",
+      "history_clear": "مسح السجل",
+      "history_empty": "لم يتم إنشاء أي تقرير بعد.",
+      "history_col_date": "التاريخ",
+      "history_col_report": "التقرير",
+      "history_col_period": "الفترة",
+      "history_col_format": "الصيغة",
+      "history_col_summary": "الملخص",
+      "history_col_actions": "إجراءات",
+      "history_reload": "إعادة تحميل"
     },
     "sales": {
       "title": "تقرير المبيعات",
@@ -5339,7 +5457,8 @@
       "total_revenue": "الإيرادات (صافي)",
       "gross_profit": "الربح الإجمالي (صافي)",
       "pending_invoices": "معلقة",
-      "average_ticket": "متوسط التذكرة"
+      "average_ticket": "متوسط التذكرة",
+      "gross_profit_unavailable": "هامش الربح الإجمالي غير متاح"
     },
     "products": {
       "title": "تقرير السلع",
@@ -5350,7 +5469,9 @@
       "coverage_days": "التغطية",
       "active_only": "النشطة فقط",
       "min_stock": "الحد الأدنى",
-      "all_products": "كل المنتجات"
+      "all_products": "كل المنتجات",
+      "low_stock": "مخزون منخفض",
+      "out_of_stock": "نفاد المخزون"
     },
     "audit": {
       "title": "تقرير المراجعة",
@@ -5358,6 +5479,40 @@
       "total_events": "الأحداث",
       "period": "الفترة",
       "action": "الإجراء"
+    },
+    "error_download": "تعذر تنزيل التقرير.",
+    "error_preview": "تعذر إنشاء معاينة التقرير.",
+    "finance": {
+      "title": "المالية",
+      "desc": "التحصيلات والمدفوعات والمتبقي للدفع",
+      "invoiced": "المفوتر شامل الضريبة",
+      "collected": "المحصل",
+      "remaining": "المتبقي للدفع",
+      "returns": "المرتجعات / الإشعارات",
+      "payment_count": "المدفوعات",
+      "payment_rate": "نسبة التحصيل"
+    },
+    "purchases": {
+      "title": "المشتريات",
+      "desc": "طلبات الموردين والاستلامات",
+      "orders": "الطلبات",
+      "total": "إجمالي المشتريات",
+      "suppliers": "الموردون"
+    },
+    "inventory": {
+      "title": "الجرد",
+      "desc": "العد والفروقات والتسويات",
+      "sessions": "الجلسات",
+      "in_progress": "قيد التنفيذ",
+      "variances": "الفروقات المكتشفة"
+    },
+    "sessions": {
+      "title": "الجلسات",
+      "desc": "نشاط الوكلاء والإغلاقات",
+      "total": "إجمالي الجلسات",
+      "open": "المفتوحة",
+      "closed": "المغلقة",
+      "collected": "المحصل (دون الأرشيف)"
     }
   },
   "system": {
@@ -5824,7 +5979,21 @@
       "segment_DORMANT": "خامل",
       "segment_LOST": "مفقود",
       "segment_UNKNOWN": "غير معروف",
-      "analytics_btn": "تحليلات CRM"
+      "analytics_btn": "تحليلات CRM",
+      "discard_desc": "ستفقد التغييرات غير المحفوظة.",
+      "discard_no": "مواصلة التعديل",
+      "discard_title": "تجاهل التغييرات؟",
+      "discard_yes": "تجاهل",
+      "saved_with_tax_id": "تم حفظ العميل — المعرّف الجبائي: {{ taxId }}",
+      "section_commercial": "المعلومات التجارية",
+      "section_contact": "بيانات الاتصال",
+      "section_required": "المعلومات الإلزامية",
+      "tax_id": "المعرّف الجبائي",
+      "tax_id_changed": "تم تعديل المعرّف الجبائي — سيُعتمد في الفواتير القادمة.",
+      "tax_id_format": "3–32 حرفًا · A-Z · 0-9 · . / -",
+      "tax_id_hint": "إلزامي لإصدار فاتورة لهذا العميل.",
+      "tax_id_valid": "صيغة صالحة",
+      "tax_id_will_normalize": "سيتم الحفظ بالأحرف الكبيرة"
     },
     "crm_dashboard": {
       "eyebrow": "CRM",
@@ -5897,7 +6066,9 @@
       "detail_headers": "الرؤوس",
       "detail_payload": "محتوى الطلب",
       "detail_error": "آخر خطأ",
-      "detail_idempotency": "مفتاح التكرار"
+      "detail_idempotency": "مفتاح التكرار",
+      "archived": "مؤرشفة",
+      "poisoned": "فاشلة"
     },
     "health": {
       "eyebrow": "المراقبة",
@@ -5936,7 +6107,8 @@
       "recent_decisions": "آخر التقييمات",
       "entity": "الكيان",
       "rules": "القواعد",
-      "no_decision_metrics": "لا توجد تقييمات قرار حتى الآن."
+      "no_decision_metrics": "لا توجد تقييمات قرار حتى الآن.",
+      "queue_poisoned": "فاشلة نهائيًا"
     },
     "decisions": {
       "eyebrow": "القرارات",
@@ -6133,7 +6305,8 @@
     "backend_failed": "تعذر بدء التشغيل",
     "backend_retrying": "جاري إعادة تشغيل التطبيق...",
     "show_details": "عرض التفاصيل",
-    "quit": "خروج"
+    "quit": "خروج",
+    "backend_unreachable": "تعذر الوصول إلى الخادم"
   },
   "invoices.save_draft.require_customer": "??? ?????? ???? CRM ??? ??? ???????",
   "invoices.sale_page.err_customer_selection": "العميل المحدد غير صالح. اختر عميلاً من قائمة العملاء.",
@@ -6308,7 +6481,9 @@
     "diff": {
       "eyebrow": "الفرق السببي",
       "title": "فرق اللقطة",
-      "desc": "مقارنة حالة المخزون بين نقطتين زمنيتين وشرح الفروقات"
+      "desc": "مقارنة حالة المخزون بين نقطتين زمنيتين وشرح الفروقات",
+      "empty_desc": "اختر لحظتين زمنيتين ثم شغّل المقارنة لعرض الفروقات والتفسير.",
+      "empty_title": "لا توجد مقارنة بعد"
     }
   },
   "financial_breakdown": {
@@ -7017,5 +7192,167 @@
     "type_transfer": "تحويل",
     "type_transfert": "تحويل",
     "type_initialization": "تهيئة"
+  },
+  "commercial": {
+    "nav": {
+      "aria": "التنقل التجاري",
+      "sale": "بيع",
+      "drafts": "مسودات",
+      "history": "الفواتير",
+      "receipts": "الإيصالات",
+      "returns": "المرتجعات",
+      "print": "الطباعة",
+      "purchases": "المشتريات والاستلام",
+      "customers": "العملاء",
+      "suppliers": "الموردون"
+    },
+    "invoices": {
+      "kpi_collected": "المقبوض",
+      "remaining_short": "المتبقي",
+      "returns_short": "المرتجعات"
+    },
+    "purchases": {
+      "new_invoice_btn": "فاتورة شراء جديدة",
+      "stock_audit_btn": "حركات المخزون"
+    },
+    "suppliers": {
+      "search_placeholder": "ابحث بالاسم أو الرمز أو المعرّف الجبائي أو البريد…",
+      "open_panel": "البطاقة",
+      "panel_eyebrow": "بطاقة المورد",
+      "identity_title": "الهوية ومعلومات الاتصال",
+      "kpi_orders": "الطلبات",
+      "kpi_open_orders": "قيد المعالجة",
+      "kpi_orders_total": "إجمالي الطلبات شامل الضريبة",
+      "linked_orders_title": "طلبات الشراء والاستلامات المرتبطة",
+      "view_all_orders": "عرض الكل",
+      "no_orders": "لا توجد طلبات شراء مسجلة لهذا المورد حالياً.",
+      "linked_invoices_title": "فواتير الشراء المرتبطة",
+      "no_invoices": "لا توجد فواتير شراء مرتبطة بهذا المورد.",
+      "new_order_btn": "طلب شراء جديد"
+    },
+    "customers": {
+      "open_panel": "البطاقة",
+      "panel_eyebrow": "بطاقة العميل",
+      "identity_title": "الهوية ومعلومات الاتصال",
+      "total_due": "المتبقي للدفع",
+      "linked_invoices_title": "سجل الفواتير والمدفوعات",
+      "view_receipts": "الإيصالات",
+      "no_invoices": "لا توجد فواتير بيع مرتبطة بهذا العميل حالياً.",
+      "new_sale_btn": "بيع جديد"
+    }
+  },
+  "welcome_bar": {
+    "aria_label": "الشريط التشغيلي",
+    "shortcuts_aria": "اختصارات سريعة",
+    "greeting": "مرحباً، {{name}}",
+    "period": "الفترة",
+    "vat": "الضريبة",
+    "session_open": "جلسة مفتوحة",
+    "session_closed": "جلسة مغلقة",
+    "scope_global": "نطاق شامل",
+    "scope_personal": "نطاق شخصي",
+    "collapse": "طي",
+    "expand": "عرض الاختصارات",
+    "sc_my_session": "جلستي",
+    "sc_quick_sale": "بيع سريع",
+    "sc_sale": "بيع",
+    "sc_catalog": "الكتالوج",
+    "sc_my_sales": "مبيعاتي",
+    "sc_activity": "نشاط اليوم",
+    "sc_my_reports": "تقاريري",
+    "sc_dashboard": "لوحة القيادة",
+    "sc_stock": "المخزون",
+    "sc_purchases": "المشتريات",
+    "sc_sessions": "الجلسات",
+    "sc_reports": "التقارير",
+    "sc_audit": "التدقيق",
+    "see_all_activity": "عرض كل النشاط",
+    "open_audit": "فتح سجل التدقيق"
+  },
+  "activity_page": {
+    "eyebrow": "العمليات",
+    "title": "نشاط اليوم",
+    "desc_admin": "سجل زمني موحد للمبيعات والمدفوعات والمرتجعات وحركات المخزون والاستلام والجلسات.",
+    "desc_agent": "متابعة زمنية لعملياتك الخاصة فقط (المبيعات والمدفوعات والمرتجعات وحركات المخزون والجلسات).",
+    "sum_total": "الإجمالي",
+    "sum_sales": "المبيعات",
+    "sum_payments": "المدفوعات",
+    "sum_returns": "المرتجعات",
+    "sum_stock": "المخزون",
+    "sum_purchases": "الاستلام",
+    "sum_sessions": "الجلسات",
+    "filter_date": "التاريخ",
+    "filter_time_from": "من (الوقت)",
+    "filter_time_to": "إلى (الوقت)",
+    "filter_type": "النوع",
+    "filter_status": "الحالة",
+    "filter_actor": "المستخدم",
+    "opt_all": "الكل",
+    "opt_all_actors": "جميع المستخدمين",
+    "type_sale": "فواتير البيع",
+    "type_payment": "المدفوعات",
+    "type_return": "المرتجعات",
+    "type_stock": "حركات المخزون",
+    "type_receiving": "استلام المشتريات",
+    "type_session": "الجلسات",
+    "status_completed": "مكتمل",
+    "status_open": "مفتوحة",
+    "status_closed": "مغلقة",
+    "status_cancelled": "ملغاة",
+    "btn_today": "اليوم",
+    "btn_all_dates": "كل التواريخ",
+    "btn_reset": "إعادة ضبط",
+    "feed_title": "السجل الزمني",
+    "events_unit": "حدث",
+    "all_dates_label": "السجل الكامل",
+    "link_stock_movements": "حركات المخزون",
+    "open_item": "فتح",
+    "empty_title": "لا توجد عمليات في هذه الفترة",
+    "empty_desc": "قم بتعديل التاريخ أو الفلاتر لعرض أحداث أخرى.",
+    "error_title": "تعذر تحميل النشاط",
+    "error_load": "حدث خطأ أثناء تحميل سجل النشاط."
+  },
+  "audit_page": {
+    "eyebrow": "الرقابة والتتبع",
+    "title": "سجل التدقيق",
+    "desc": "تتبع إجراءات الأمان والأعمال والمخزون والنظام. منفصل عن النشاط اليومي وحركات المخزون.",
+    "sum_total": "الأحداث",
+    "sum_security": "الأمان",
+    "sum_business": "الأعمال",
+    "sum_stock": "المخزون",
+    "sum_denied": "مرفوضة",
+    "sum_partial": "جزئية / قديمة",
+    "filter_category": "الفئة",
+    "filter_entity": "الكيان",
+    "filter_result": "النتيجة",
+    "filter_user": "المستخدم",
+    "filter_search": "بحث",
+    "search_ph": "الإجراء، المرجع، المستخدم...",
+    "integrity_note": "لا توجد سجلات مختلقة: يتم تمييز السجلات التاريخية غير المكتملة بوضوح.",
+    "btn_apply": "تطبيق",
+    "table_title": "سجل التتبع",
+    "events_unit": "إدخال",
+    "col_id": "المعرف",
+    "col_date": "التاريخ والوقت",
+    "col_user": "المستخدم",
+    "col_action": "الإجراء",
+    "col_category": "الفئة",
+    "col_entity": "الكيان والمرجع",
+    "col_result": "النتيجة",
+    "col_details": "التفاصيل",
+    "partial_badge": "جزئي / قديم",
+    "partial_explain": "هذا السجل ناتج عن ترحيل سابق وقد تكون بعض تفاصيل التغيير قبل/بعد غير متوفرة.",
+    "detail_eyebrow": "تفاصيل حدث التدقيق",
+    "detail_ref": "المرجع",
+    "detail_source": "المصدر",
+    "detail_changes": "التغييرات المسجلة",
+    "chg_field": "الحقل",
+    "chg_before": "قبل",
+    "chg_after": "بعد",
+    "no_changes": "لا توجد تفاصيل تغيير قبل/بعد مسجلة لهذا الحدث.",
+    "empty_title": "لم يتم العثور على أحداث",
+    "empty_desc": "حاول توسيع نطاق التاريخ أو إعادة ضبط الفلاتر.",
+    "error_title": "تعذر تحميل سجل التدقيق",
+    "error_load": "حدث خطأ أثناء قراءة سجل التدقيق."
   }
 }

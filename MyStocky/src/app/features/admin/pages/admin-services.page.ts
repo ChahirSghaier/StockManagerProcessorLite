@@ -132,15 +132,15 @@ import { ServiceConfig } from '../../invoices/models/service-config.model';
     .toggle-row:hover:not(.disabled) { background: var(--smp-surface-soft, #F1F5F9); }
     .toggle-row.disabled { opacity: 0.35; pointer-events: none; }
     .toggle-label { font-size: 0.7rem; color: var(--smp-text-secondary, #94A3B8); text-transform: uppercase; letter-spacing: 0.4px; text-align: center; word-break: break-word; max-width: 88px; }
-    html[dir="rtl"] .toggle-row { min-width: 100px; }
-    html[dir="rtl"] .toggle-label { max-width: 100px; }
+    :host-context(html[dir="rtl"]) .toggle-row { min-width: 100px; }
+    :host-context(html[dir="rtl"]) .toggle-label { max-width: 100px; }
     .smp-toggle { position: relative; display: inline-block; width: 38px; height: 20px; background: var(--smp-border, #334155); border-radius: 10px; transition: background 0.2s; cursor: pointer; flex-shrink: 0; }
     .smp-toggle.on { background: var(--smp-primary, #3B82F6); }
-    .smp-toggle-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: white; border-radius: 50%; transition: transform 0.2s; }
+    .smp-toggle-knob { position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; background: white; border-radius: 50%; transition: transform 0.2s; }
     .smp-toggle.on .smp-toggle-knob { transform: translateX(18px); }
-    html[dir="rtl"] .smp-toggle.on .smp-toggle-knob { transform: translateX(-18px); }
+    :host-context(html[dir="rtl"]) .smp-toggle.on .smp-toggle-knob { transform: translateX(-18px); }
     .save-footer { display: flex; gap: 1rem; justify-content: flex-end; padding: 1rem 0; margin-top: 1rem; border-top: 1px solid var(--smp-border, #334155); }
-    :host-context(html.rtl) .service-info { flex-direction: row-reverse; }
+    :host-context(html[dir="rtl"]) .service-info { flex-direction: row-reverse; }
 
     @media(max-width:860px){ .service-row { flex-direction: column; } .service-toggles { justify-content: center; } .services-kpi-row { flex-wrap: wrap; } .services-kpi-row app-kpi-card { min-width: 200px; } }
   `],

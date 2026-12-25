@@ -383,9 +383,7 @@ interface SetupDraft {
       .waiting { color:var(--smp-primary); background:var(--smp-primary-soft); border-radius:10px; padding:10px 12px; font-weight:850; text-align:center; }
       .spinner { animation:spin .6s linear infinite; display:inline-block; vertical-align:middle; margin-inline-end:6px; }
       @keyframes spin { to { transform:rotate(360deg); } }
-      :host-context(html.rtl) .setup-page { grid-template-columns:1.18fr .82fr; background:radial-gradient(circle at top left, rgba(29,78,216,.16), transparent 36%), var(--smp-bg); }
-      :host-context(html.rtl) .hero { order:2; }
-      :host-context(html.rtl) .wizard { order:1; }
+      :host-context(html[dir="rtl"]) .setup-page { background:radial-gradient(circle at top left, rgba(29,78,216,.16), transparent 36%), var(--smp-bg); }
       @media (max-width: 980px) { .setup-page { grid-template-columns:1fr; padding:22px; } .hero { position:static; } .two { grid-template-columns:1fr; } }
     `,
   ],

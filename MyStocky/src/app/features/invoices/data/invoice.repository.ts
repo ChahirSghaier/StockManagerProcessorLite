@@ -42,6 +42,8 @@ export interface InvoiceListFilter {
   dateFrom?: string;
   dateTo?: string;
   search?: string;
+  customerId?: number | string;
+  supplierId?: string;
 }
 
 @Injectable({ providedIn: 'root' })

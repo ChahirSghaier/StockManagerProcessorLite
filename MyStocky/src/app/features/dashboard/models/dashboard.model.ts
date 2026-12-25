@@ -28,6 +28,7 @@ export interface DashboardActivity {
   timestamp?: string;
   user?: string;
   status?: string;
+  route?: string;
 }
 
 export interface DashboardIndicativeKpi {
@@ -76,8 +77,30 @@ export interface ConstraintDiagnostic {
   details?: Record<string, unknown>;
 }
 
+export interface DashboardFinancialSummary {
+  collectedAmount?: number;
+  remainingToCollect?: number;
+  returnsCount?: number;
+  returnsAmount?: number;
+}
+
+export interface DashboardSessionsSummary {
+  total: number;
+  open: number;
+  closed: number;
+  scheduled?: number;
+  present?: number;
+  totalRevenue?: number;
+}
+
 export interface DashboardResponse {
+  scope?: 'GLOBAL' | 'PERSONAL';
+  period?: string;
+  periodFrom?: string;
+  periodTo?: string;
   statistics?: DashboardStatistics;
+  financial?: DashboardFinancialSummary;
+  sessionsSummary?: DashboardSessionsSummary;
   recentActivities?: DashboardActivity[];
   metrics?: DashboardMetrics;
   kpiIndicatifs?: DashboardIndicativeKpi;
@@ -235,12 +258,14 @@ export interface DailyRevenuePoint {
 }
 
 export interface DashboardAggregateResponse {
+  scope?: 'GLOBAL' | 'PERSONAL';
+  period?: string;
   dashboard: DashboardResponse | null;
   topSellingProducts: TopSellingProduct[];
   stockAlerts: StockAlertItem[];
   revenueChart: DailyRevenuePoint[];
   totalProducts: number;
-  totalStockValue: number;
+  totalStockValue?: number;
 }
 
 export interface DashboardEstimativePlanResponse {

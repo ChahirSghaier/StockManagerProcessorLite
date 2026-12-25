@@ -57,7 +57,7 @@ import { getCurrency } from '../../../../core/config/geo-currency.registry';
     .price-cell { min-width: 0; }
     .price-label {
       display: block;
-      font-weight: 950;
+      font-weight: 700;
       font-size: 0.95rem;
       color: var(--smp-text);
       padding: 6px 4px;
@@ -81,7 +81,7 @@ import { getCurrency } from '../../../../core/config/geo-currency.registry';
       border: none;
       outline: none;
       padding: 8px 10px;
-      font-weight: 950;
+      font-weight: 700;
       font-size: 0.95rem;
       background: transparent;
       color: var(--smp-text);
@@ -93,7 +93,7 @@ import { getCurrency } from '../../../../core/config/geo-currency.registry';
     .price-input[type=number] { -moz-appearance: textfield; }
     .currency-suffix {
       padding: 0 10px;
-      font-weight: 850;
+      font-weight: 700;
       color: var(--smp-muted);
       font-size: 0.85rem;
       white-space: nowrap;

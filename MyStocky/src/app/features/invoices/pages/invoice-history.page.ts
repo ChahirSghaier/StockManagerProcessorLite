@@ -80,20 +80,20 @@ import { SessionContextBannerComponent } from '../components/session-context-ban
         <strong>{{ money(summary().totalTtc) }}</strong>
         <small>{{ summary().totalCount }} {{ 'invoices.history_page.dc_volume_suffix' | translate }}</small>
       </article>
+      <article class="decision-card success">
+        <span>{{ 'commercial.invoices.kpi_collected' | translate }}</span>
+        <strong>{{ money(summary().totalPaid) }}</strong>
+        <small>{{ summary().stockInvoices }} {{ 'invoices.history_page.dc_stock_suffix' | translate }}</small>
+      </article>
       <article class="decision-card warning">
         <span>{{ 'invoices.history_page.dc_pending' | translate }}</span>
-        <strong>{{ summary().pendingPayments }}</strong>
-        <small>{{ money(summary().remainingAmount) }} {{ 'invoices.history_page.dc_pending_suffix' | translate }}</small>
-      </article>
-      <article class="decision-card success">
-        <span>{{ 'invoices.history_page.dc_stock' | translate }}</span>
-        <strong>{{ summary().stockInvoices }}</strong>
-        <small>{{ 'invoices.history_page.dc_stock_suffix' | translate }}</small>
+        <strong>{{ money(summary().remainingAmount) }}</strong>
+        <small>{{ summary().pendingPayments }} {{ 'invoices.history_page.dc_pending_suffix' | translate }}</small>
       </article>
       <article class="decision-card violet">
         <span>{{ 'invoices.history_page.dc_returns' | translate }}</span>
-        <strong>{{ summary().activeReturns }}</strong>
-        <small>{{ money(summary().returnedAmount) }} {{ 'invoices.history_page.dc_returns_suffix' | translate }}</small>
+        <strong>{{ money(summary().returnedAmount) }}</strong>
+        <small>{{ summary().activeReturns }} {{ 'invoices.history_page.dc_returns_suffix' | translate }}</small>
       </article>
     </section>
 
@@ -140,7 +140,8 @@ import { SessionContextBannerComponent } from '../components/session-context-ban
               {{ invoice.dateFacture | date: 'shortDate' }}
               <span aria-hidden="true"> · </span>
               {{ originLabel(invoice) }}
-              <ng-container *ngIf="invoice.sessionId"> ({{ invoice.sessionId }})</ng-container>
+              <a *ngIf="invoice.sessionId" class="inline-session-link" [routerLink]="['/app/sessions', invoice.sessionId]">{{ invoice.sessionId }}</a>
+              <ng-container *ngIf="invoice.agentName"> · {{ invoice.agentName }}</ng-container>
             </small>
           </div>
           <span class="partner hide-md">{{ invoice.clientOrSupplier || ('invoices.history_page.counter' | translate) }}</span>
@@ -148,13 +149,14 @@ import { SessionContextBannerComponent } from '../components/session-context-ban
             <span class="badge" *ngIf="invoice.rawStatus" [ngClass]="getInvoiceStatusTone(invoice.rawStatus)">
               {{ invoice.rawStatus | smpEnum:'invoice_status' }}
             </span>
-            <small>{{ money(invoice.resteAPayer) }}</small>
+            <small class="num" [class.due]="(invoice.resteAPayer ?? 0) > 0">{{ 'commercial.invoices.remaining_short' | translate }}: {{ money(invoice.resteAPayer) }}</small>
           </div>
-          <div class="amounts">
+          <div class="amounts num">
             <strong>{{ money(invoice.totalTtc) }}</strong>
             <small *ngIf="(invoice.remiseGlobale ?? 0) > 0">{{ 'invoices.detail_page.global_discount' | translate }}: -{{ money(invoice.remiseGlobale) }}</small>
             <small *ngIf="(invoice.remiseGlobale ?? 0) > 0">{{ 'invoices.detail_page.net_to_collect' | translate }}: {{ money(invoice.netAEncaisser) }}</small>
-            <small>{{ money(invoice.montantPaye) }} {{ 'invoices.history_page.paid' | translate }}</small>
+            <small class="paid-line">{{ money(invoice.montantPaye) }} {{ 'invoices.history_page.paid' | translate }}</small>
+            <small class="return-line" *ngIf="(invoice.retoursTotalTtc ?? 0) > 0">{{ 'commercial.invoices.returns_short' | translate }}: -{{ money(invoice.retoursTotalTtc) }}</small>
           </div>
           <div class="impacts hide-md hide-sm">
             <b *ngIf="invoice.stockImpacting" class="stock-badge">{{ 'invoices.history_page.stock_badge' | translate }}</b>
@@ -195,7 +197,7 @@ import { SessionContextBannerComponent } from '../components/session-context-ban
   `,
   styles: [
     `
-      .history-classifier{display:flex;gap:var(--smp-space-2);flex-wrap:wrap;margin:0 0 12px}.history-classifier button{display:flex;align-items:center;gap:var(--smp-space-2);border:1px solid var(--smp-border);background:var(--smp-surface);color:var(--smp-text);border-radius:999px;padding:8px 11px;font-weight:900;cursor:pointer;box-shadow:var(--smp-shadow-soft)}.history-classifier button.active,.history-classifier button:hover{border-color:var(--smp-primary);background:var(--smp-primary-soft);color:var(--smp-primary)}.history-classifier b{font-size:var(--smp-text-xs);letter-spacing:.04em}.history-classifier span{font-size:.84rem}.decision-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}.decision-card{border:1px solid var(--smp-border);border-radius:20px;background:var(--smp-surface);box-shadow:var(--smp-shadow-soft);padding:var(--smp-space-4);display:grid;gap:7px}.decision-card span{color:var(--smp-muted);font-weight:900;font-size:var(--smp-text-sm);text-transform:uppercase;letter-spacing:.04em}.decision-card strong{font-size:var(--smp-text-xl);letter-spacing:-.05em}.decision-card small{color:var(--smp-muted);font-weight:750}.decision-card.warning{border-color:color-mix(in srgb,var(--smp-warning) 28%,var(--smp-border))}.decision-card.success{border-color:color-mix(in srgb,var(--smp-success) 28%,var(--smp-border))}.decision-card.violet{border-color:color-mix(in srgb,#8b5cf6 28%,var(--smp-border))}.history-card{padding:18px;display:grid;gap:14px}.section-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}h3{margin:8px 0 0;letter-spacing:-.04em}.section-head small{color:var(--smp-muted);font-weight:850}.invoice-table{display:grid;gap:8px}.row{display:grid;grid-template-columns:72px minmax(160px,1fr) minmax(140px,.7fr) minmax(160px,.85fr) minmax(140px,.7fr) minmax(110px,.55fr) auto;gap:14px;align-items:center;padding:13px;border:1px solid var(--smp-border);border-radius:17px;background:var(--smp-surface-soft);transition:transform .16s ease,box-shadow .16s ease}.row:not(.head):hover{transform:translateY(-1px);box-shadow:var(--smp-shadow-soft)}.row.head{background:transparent;color:var(--smp-muted);font-weight:900;text-transform:uppercase;font-size:.74rem;letter-spacing:.04em}:host-context(html[dir="rtl"]) .invoice-table{direction:rtl}:host-context(html[dir="rtl"]) .row{direction:rtl}.flow-badge,.row i{justify-self:start;border-radius:999px;padding:7px 10px;font-style:normal;font-size:.74rem;font-weight:950}.flow-badge{background:var(--smp-primary-soft);color:var(--smp-primary)}.flow-badge.sale{background:var(--smp-success-soft);color:var(--smp-success)}.ref-stack,.amount-stack,.stock-stack{display:grid;gap:5px;min-width:0}.ref-stack small,.amount-stack small,.stock-stack small{color:var(--smp-muted);font-size:var(--smp-text-sm);font-weight:750}.partner{min-width:0;overflow:hidden;text-overflow:ellipsis}.payment-status{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.payment-status .badge{display:inline-flex;align-items:center;gap:5px;padding:5px 14px;border-radius:999px;font-weight:800;font-size:.82rem;letter-spacing:.02em;cursor:default;transition:background .25s ease,transform .18s ease,box-shadow .25s ease}.payment-status .badge:hover{transform:scale(1.04)}.payment-status .badge.neutral{background:var(--smp-surface-soft);color:var(--smp-muted);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-muted) 18%,transparent)}.payment-status .badge.primary{background:var(--smp-primary-soft);color:var(--smp-primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-primary) 18%,transparent)}.payment-status .badge.success{background:var(--smp-success-soft);color:var(--smp-success);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-success) 18%,transparent)}.payment-status .badge.warning{background:var(--smp-warning-soft);color:var(--smp-warning);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-warning) 18%,transparent);animation:warningPulse 2.4s ease-in-out infinite}.payment-status .badge.danger{background:var(--smp-danger-soft);color:var(--smp-danger);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-danger) 18%,transparent)}.row i.success,.row i.warning,.row i.danger{display:inline-flex;align-items:center;gap:5px;padding:5px 14px;font-weight:800;font-size:.82rem;letter-spacing:.02em;transition:background .25s ease,transform .18s ease,box-shadow .25s ease;cursor:default}.row i.success:hover,.row i.warning:hover,.row i.danger:hover{transform:scale(1.04)}.row i.success{background:var(--smp-success-soft);color:var(--smp-success);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-success) 18%,transparent)}.row i.success:hover{box-shadow:0 2px 12px color-mix(in srgb,var(--smp-success) 18%,transparent)}.row i.warning{background:var(--smp-warning-soft);color:var(--smp-warning);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-warning) 18%,transparent);animation:warningPulse 2.4s ease-in-out infinite}.row i.warning:hover{box-shadow:0 2px 12px color-mix(in srgb,var(--smp-warning) 22%,transparent)}.row i.danger{background:var(--smp-danger-soft);color:var(--smp-danger);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-danger) 18%,transparent)}.row i.danger:hover{box-shadow:0 2px 12px color-mix(in srgb,var(--smp-danger) 18%,transparent)}@keyframes warningPulse{0%,100%{box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-warning) 18%,transparent)}50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--smp-warning) 28%,transparent)}}.row-actions{display:flex;gap:var(--smp-space-2);justify-content:flex-end;flex-wrap:wrap}.row-actions a,.row-actions button{padding:8px 10px;border-radius:12px;font-size:.8rem;text-align:center;border:none;cursor:pointer;background:var(--smp-surface);color:var(--smp-text)}.row-actions button.danger{background:var(--smp-danger-soft);color:var(--smp-danger)}.pager{display:flex;justify-content:flex-end;align-items:center;gap:10px;color:var(--smp-muted);font-weight:850}button:disabled{opacity:.55;cursor:not-allowed}@media(max-width:1180px){.decision-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:72px minmax(180px,1fr) minmax(150px,.7fr) auto}.row .hide-md{display:none}.row-actions{justify-content:flex-start}}@media(max-width:720px){.decision-grid{grid-template-columns:1fr}.row{grid-template-columns:1fr;gap:8px}.row .hide-sm{display:none}.section-head{display:grid}.pager{justify-content:flex-start;flex-wrap:wrap}}
+      .history-classifier{display:flex;gap:var(--smp-space-2);flex-wrap:wrap;margin:0 0 12px}.history-classifier button{display:flex;align-items:center;gap:var(--smp-space-2);border:1px solid var(--smp-border);background:var(--smp-surface);color:var(--smp-text);border-radius:999px;padding:8px 11px;font-weight:600;cursor:pointer;box-shadow:var(--smp-shadow-soft)}.history-classifier button.active,.history-classifier button:hover{border-color:var(--smp-primary);background:var(--smp-primary-soft);color:var(--smp-primary)}.history-classifier b{font-size:var(--smp-text-xs);letter-spacing:.04em;font-weight:700}.history-classifier span{font-size:.84rem}.decision-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}.decision-card{border:1px solid var(--smp-border);border-radius:16px;background:var(--smp-surface);box-shadow:var(--smp-shadow-soft);padding:var(--smp-space-4);display:grid;gap:6px}.decision-card span{color:var(--smp-muted);font-weight:600;font-size:.76rem;text-transform:uppercase;letter-spacing:.04em}.decision-card strong{font-size:var(--smp-text-xl);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.decision-card small{color:var(--smp-muted);font-weight:500;font-variant-numeric:tabular-nums}.decision-card.warning{border-color:color-mix(in srgb,var(--smp-warning) 28%,var(--smp-border))}.decision-card.success{border-color:color-mix(in srgb,var(--smp-success) 28%,var(--smp-border))}.decision-card.violet{border-color:color-mix(in srgb,#8b5cf6 28%,var(--smp-border))}.history-card{padding:18px;display:grid;gap:14px}.section-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}h3{margin:8px 0 0;letter-spacing:-.03em}.section-head small{color:var(--smp-muted);font-weight:600}.invoice-table{display:grid;gap:8px}.row{display:grid;grid-template-columns:72px minmax(170px,1.1fr) minmax(130px,.7fr) minmax(160px,.85fr) minmax(150px,.75fr) minmax(105px,.55fr) auto;gap:14px;align-items:center;padding:13px;border:1px solid var(--smp-border);border-radius:14px;background:var(--smp-surface-soft);transition:transform .16s ease,box-shadow .16s ease}.row:not(.head):hover{transform:translateY(-1px);box-shadow:var(--smp-shadow-soft)}.row.head{background:transparent;color:var(--smp-muted);font-weight:600;text-transform:uppercase;font-size:.72rem;letter-spacing:.04em}:host-context(html[dir="rtl"]) .invoice-table{direction:rtl}:host-context(html[dir="rtl"]) .row{direction:rtl}.flow-badge,.row i{justify-self:start;border-radius:999px;padding:6px 10px;font-style:normal;font-size:.74rem;font-weight:600}.flow-badge{background:var(--smp-primary-soft);color:var(--smp-primary)}.flow-badge.sale{background:var(--smp-success-soft);color:var(--smp-success)}.ref-stack,.amounts,.stock-stack{display:grid;gap:4px;min-width:0}.ref-stack small,.amounts small,.stock-stack small{color:var(--smp-muted);font-size:.78rem;font-weight:500}.inline-session-link{color:var(--smp-primary);font-weight:600;text-decoration:none;font-variant-numeric:tabular-nums}.inline-session-link:hover{text-decoration:underline}.num{font-variant-numeric:tabular-nums}.paid-line{color:var(--smp-success)!important}.return-line{color:var(--smp-warning-deep,var(--smp-warning))!important}.payment-status small.due{color:var(--smp-danger);font-weight:600}.partner{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500}.payment-status{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.payment-status .badge{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:999px;font-weight:600;font-size:.78rem;letter-spacing:.01em}.payment-status .badge.neutral{background:var(--smp-surface-soft);color:var(--smp-muted);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-muted) 18%,transparent)}.payment-status .badge.primary{background:var(--smp-primary-soft);color:var(--smp-primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-primary) 18%,transparent)}.payment-status .badge.success{background:var(--smp-success-soft);color:var(--smp-success);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-success) 18%,transparent)}.payment-status .badge.warning{background:var(--smp-warning-soft);color:var(--smp-warning);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-warning) 18%,transparent)}.payment-status .badge.danger{background:var(--smp-danger-soft);color:var(--smp-danger);box-shadow:0 0 0 1px color-mix(in srgb,var(--smp-danger) 18%,transparent)}.impacts{display:flex;flex-wrap:wrap;gap:5px}.stock-badge,.returns-badge{padding:3px 8px;border-radius:6px;font-size:.72rem;font-weight:600}.stock-badge{background:var(--smp-primary-soft);color:var(--smp-primary)}.returns-badge{background:var(--smp-warning-soft);color:var(--smp-warning-deep,var(--smp-warning))}.row-actions{display:flex;gap:var(--smp-space-2);justify-content:flex-end;flex-wrap:wrap}.pager{display:flex;justify-content:flex-end;align-items:center;gap:10px;color:var(--smp-muted);font-weight:600}button:disabled{opacity:.55;cursor:not-allowed}@media(max-width:1180px){.decision-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:72px minmax(180px,1fr) minmax(150px,.7fr) auto}.row .hide-md{display:none}.row-actions{justify-content:flex-start}}@media(max-width:720px){.decision-grid{grid-template-columns:1fr}.row{grid-template-columns:1fr;gap:8px}.row .hide-sm{display:none}.section-head{display:grid}.pager{justify-content:flex-start;flex-wrap:wrap}}
     `,
   ],
 })
@@ -249,6 +251,7 @@ export class InvoiceHistoryPage implements OnInit {
       return {
         totalCount: server.totalCount,
         totalTtc: server.totalTtc,
+        totalPaid: server.totalPaid,
         remainingAmount: server.remainingAmount,
         returnedAmount: server.returnedAmount,
         pendingPayments: server.pendingPayments,
@@ -260,6 +263,7 @@ export class InvoiceHistoryPage implements OnInit {
     return {
       totalCount: invoices.length,
       totalTtc: invoices.reduce((sum, invoice) => sum + Number(invoice.totalTtc ?? 0), 0),
+      totalPaid: invoices.reduce((sum, invoice) => sum + Number(invoice.montantPaye ?? 0), 0),
       remainingAmount: invoices.reduce((sum, invoice) => sum + Number(invoice.resteAPayer ?? 0), 0),
       returnedAmount: invoices.reduce((sum, invoice) => sum + Number(invoice.retoursTotalTtc ?? 0), 0),
       pendingPayments: invoices.filter((invoice) => invoice.paymentStatus !== 'PAYE').length,
@@ -295,9 +299,14 @@ export class InvoiceHistoryPage implements OnInit {
 
   private syncQueryAndLoad(page: number): void {
     const range = dateRangeFromPeriod(this.period());
+    const f = this.focus();
+    const status = f === 'draft' ? 'EN_ATTENTE' : f === 'cancelled' ? 'ANNULEE' : f === 'pending' ? 'PARTIELLEMENT_PAYEE' : undefined;
+    const type = f === 'sale' ? 'VENTE' : undefined;
     this.facade.loadByQuery({
       page,
       pageSize: 10,
+      type,
+      status,
       search: this.search() || undefined,
       source: this.source() !== 'all' ? this.source() : undefined,
       origin: this.origin() !== 'ALL' ? this.origin() : undefined,

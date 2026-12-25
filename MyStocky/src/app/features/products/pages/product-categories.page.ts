@@ -425,7 +425,7 @@ import { CATEGORY_ICON_CATALOG } from '../presentation/category-icon-catalog';
       .drawer-backdrop { position:absolute; inset:0; background:rgba(0,0,0,.15); opacity:0; transition:opacity .25s; }
       .category-drawer.open .drawer-backdrop { opacity:1; }
       .drawer-content { position:absolute; top:0; bottom:0; width:520px; max-width:100%; background:var(--smp-surface); padding:var(--smp-space-5); overflow-y:auto; display:grid; gap:var(--smp-space-4); align-content:start; transition:transform .3s ease; inset-inline-end:0; box-shadow:-4px 0 24px rgba(0,0,0,.08); transform:translateX(100%); }
-      html[dir="rtl"] .drawer-content { inset-inline-end:auto; inset-inline-start:0; box-shadow:4px 0 24px rgba(0,0,0,.08); transform:translateX(-100%); }
+      :host-context(html[dir="rtl"]) .drawer-content { inset-inline-end:0; inset-inline-start:auto; box-shadow:4px 0 24px rgba(0,0,0,.08); transform:translateX(-100%); }
       .category-drawer.open .drawer-content { transform:translateX(0); }
       .drawer-header { display:flex; gap:var(--smp-space-3); align-items:flex-start; }
       .drawer-header h3 { margin:8px 0 4px; font-size:1.15rem; letter-spacing:-.04em; }

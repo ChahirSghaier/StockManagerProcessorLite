@@ -185,7 +185,7 @@ interface FlatNodeEntry {
     .ls-tier-icon{font-size:1rem;line-height:1;flex-shrink:0;display:inline-flex;align-items:center}
     .ls-label-wrap{flex:1;overflow:hidden}
     .ls-label{font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .ls-tier-badge{font-size:.62rem;font-weight:750;padding:2px 6px;border-radius:6px;text-transform:uppercase;letter-spacing:.3px;flex-shrink:0}
+    .ls-tier-badge{font-size:.62rem;font-weight:700;padding:2px 6px;border-radius:6px;text-transform:uppercase;letter-spacing:.3px;flex-shrink:0}
     .ls-tier-badge[data-depth="0"]{background:#e0f2fe;color:#0369a1}
     .ls-tier-badge[data-depth="1"]{background:#dcfce7;color:#15803d}
     .ls-tier-badge[data-depth="2"]{background:#f3e8ff;color:#7e22ce}

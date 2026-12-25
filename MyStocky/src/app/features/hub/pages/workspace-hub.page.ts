@@ -250,7 +250,7 @@ interface HubMetric {
     .workspace-card h2 {
       margin: 2px 0 0;
       font-size: 1.2rem;
-      font-weight: 850;
+      font-weight: 700;
       letter-spacing: -0.02em;
       color: var(--smp-text);
     }
@@ -274,7 +274,7 @@ interface HubMetric {
     .metric-item { display: grid; gap: 2px; min-width: 0; }
     .metric-val {
       font-size: 0.96rem;
-      font-weight: 850;
+      font-weight: 700;
       color: var(--smp-text);
       white-space: nowrap;
       overflow: hidden;

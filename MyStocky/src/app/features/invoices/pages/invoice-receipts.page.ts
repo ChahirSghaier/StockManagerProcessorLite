@@ -184,6 +184,14 @@ import { isFinalPaidSale } from '../utils/receipt-eligibility.util';
                 <dt>{{ 'invoices.receipts_page.customer' | translate }}</dt>
                 <dd>{{ invoice.acheteur?.nom || ('invoices.receipts_page.walk_in' | translate) }}</dd>
               </div>
+              <div *ngIf="invoice.agentName">
+                <dt>{{ 'invoices.receipts_page.agent' | translate }}</dt>
+                <dd>{{ invoice.agentName }}</dd>
+              </div>
+              <div *ngIf="invoice.sessionId">
+                <dt>{{ 'invoices.receipts_page.linked_session' | translate }}</dt>
+                <dd><a class="receipt-session-link" [routerLink]="['/app/sessions', invoice.sessionId]">{{ invoice.sessionId }}</a></dd>
+              </div>
             </dl>
 
             <div class="receipt-lines">
@@ -292,6 +300,8 @@ import { isFinalPaidSale } from '../utils/receipt-eligibility.util';
     .receipt-totals>div{display:flex;justify-content:space-between;gap:14px}
     .receipt-total{padding-top:9px;border-top:1px solid #17212b;font-size:1.05rem}
     .receipt-footer{margin-top:25px;padding-top:14px;border-top:1px dashed #9aa5b1;text-align:center;font-weight:700}
+    .receipt-session-link{color:var(--smp-primary);text-decoration:none}
+    .receipt-session-link:hover{text-decoration:underline}
     .receipt-screen-copy-hidden{display:none}
     .receipt-error{margin-top:12px}
     @media(max-width:1050px){.receipts-workspace{grid-template-columns:1fr}.receipt-sheet{max-width:none}}
@@ -488,7 +498,20 @@ export class InvoiceReceiptsPage {
       finalize(() => this.downloading.set(false)),
     ).subscribe({
       next: (blob) => this.documents.download(blob, `recu-${this.fileReference(invoice)}-${this.paperWidthMm()}mm.escpos`),
-      error: () => this.error.set(this.translate.instant('invoices.print_page.err_escpos_generation')),
+      error: (err) => {
+        if (err?.error instanceof Blob) {
+          void err.error.text().then((txt: string) => {
+            try {
+              const parsed = JSON.parse(txt);
+              this.error.set(parsed?.message || this.translate.instant('invoices.print_page.err_escpos_generation'));
+            } catch {
+              this.error.set(this.translate.instant('invoices.print_page.err_escpos_generation'));
+            }
+          });
+        } else {
+          this.error.set(err?.error?.message || this.translate.instant('invoices.print_page.err_escpos_generation'));
+        }
+      },
     });
   }
 

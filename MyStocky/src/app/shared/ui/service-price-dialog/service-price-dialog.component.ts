@@ -99,7 +99,7 @@ let dialogId = 0;
     }
     .modal-content p { margin: 0 0 10px 0; color: var(--smp-muted); line-height: 1.45; font-size: var(--smp-density-text-body); }
     .price-field { display: grid; gap: 4px; }
-    .price-field label { font-size: var(--smp-density-text-body); font-weight: 850; color: var(--smp-text); }
+    .price-field label { font-size: var(--smp-density-text-body); font-weight: 700; color: var(--smp-text); }
     .price-input-wrapper {
       display: flex; align-items: center;
       border: 1px solid var(--smp-border);
@@ -125,7 +125,7 @@ let dialogId = 0;
     .price-input[type=number] { -moz-appearance: textfield; }
     .currency-symbol {
       padding: 0 10px;
-      font-weight: 850;
+      font-weight: 700;
       color: var(--smp-muted);
       font-size: var(--smp-density-text-body);
     }

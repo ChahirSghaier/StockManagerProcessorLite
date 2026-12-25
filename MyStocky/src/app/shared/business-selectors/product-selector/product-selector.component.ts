@@ -107,7 +107,7 @@ import { SmpPaginationComponent } from '../../ui/smp-pagination.component';
     small{color:var(--smp-muted);font-weight:800}
     small.found{color:var(--smp-success)}small.missing{color:var(--smp-warning)}
     .ps-input-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--smp-space-2);align-items:center}
-    input{min-width:0;border:1px solid var(--smp-border);background:var(--smp-surface-soft);color:var(--smp-text);border-radius:15px;padding:var(--smp-space-3);outline:0;font-weight:850}
+    input{min-width:0;border:1px solid var(--smp-border);background:var(--smp-surface-soft);color:var(--smp-text);border-radius:15px;padding:var(--smp-space-3);outline:0;font-weight:700}
     input:focus{border-color:var(--smp-role-accent,var(--smp-primary));box-shadow:0 0 0 3px var(--smp-role-soft,var(--smp-primary-soft))}
     .ps-suggestions{display:grid;gap:8px;position:absolute;top:100%;left:0;right:0;z-index:200;background:var(--smp-surface);border:1px solid var(--smp-border);border-radius:12px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);margin-top:2px}
     .ps-suggestions.visible{display:grid}

@@ -27,23 +27,33 @@ interface FinancialSummaryMetric {
   template: `
     <div class="dashboard-sections">
 
-      <!-- Role Card -->
-      <div class="dashboard-row-split" [@dashboardSection]>
-        <article class="smp-card role-card">
-          <div class="card-head">
-            <span class="smp-pill">{{ roleTitle }}</span>
-            <h3>{{ roleHeadline }}</h3>
-            <p>{{ roleDescription }}</p>
+      <!-- Sessions & Priorities (role card removed to avoid duplicating the operational welcome header) -->
+      <div class="dashboard-row-split" *ngIf="priorities.length || dashboard?.sessionsSummary" [@dashboardSection]>
+        <article class="smp-card sessions-card" *ngIf="dashboard?.sessionsSummary as ss" [class.full-span]="!priorities.length">
+          <div class="card-head inline">
+            <div>
+              <span class="smp-pill violet">{{ 'dashboard.admin.presence_pill' | translate }}</span>
+              <h3>{{ 'dashboard.admin.sessions_panel_title' | translate }}</h3>
+            </div>
+            <a class="smp-action-secondary smp-action-sm" routerLink="/app/agent-sessions">{{ 'dashboard.admin.see_all' | translate }}</a>
           </div>
-          <div class="role-strip">
-            <div>
-              <span class="role-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
-              <div><span>{{ 'dashboard.admin.op_date' | translate }}</span><strong>{{ todayLabel }}</strong></div>
-            </div>
-            <div>
-              <span class="role-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-              <div><span>{{ 'dashboard.admin.mode' | translate }}</span><strong>{{ role | smpEnum:'role' }}</strong></div>
-            </div>
+          <div class="sessions-kpi-grid" [class.four-col]="!priorities.length">
+            <a class="mini-kpi" routerLink="/app/agent-sessions">
+              <span>{{ 'dashboard.admin.sessions_active_agents' | translate }}</span>
+              <strong class="tone-success">{{ number(ss.present ?? ss.open) }}</strong>
+            </a>
+            <a class="mini-kpi" routerLink="/app/agent-sessions">
+              <span>{{ 'dashboard.admin.sessions_open' | translate }}</span>
+              <strong class="tone-primary">{{ number(ss.open) }}</strong>
+            </a>
+            <a class="mini-kpi" routerLink="/app/agent-sessions">
+              <span>{{ 'dashboard.admin.sessions_closed_label' | translate }}</span>
+              <strong>{{ number(ss.closed) }}</strong>
+            </a>
+            <a class="mini-kpi" routerLink="/app/sessions">
+              <span>{{ 'dashboard.admin.sessions_collected_label' | translate }}</span>
+              <strong>{{ money(ss.totalRevenue) }}</strong>
+            </a>
           </div>
         </article>
 
@@ -65,25 +75,81 @@ interface FinancialSummaryMetric {
         </article>
       </div>
 
-      <section class="smp-card finance-card" *ngIf="financialMetrics().length">
-        <div class="card-head finance-head">
-          <div>
-            <span class="smp-pill success">{{ 'dashboard.admin.finance_pill' | translate }}</span>
-            <h3>{{ 'dashboard.admin.finance_title' | translate }}</h3>
-            <p>{{ 'dashboard.admin.finance_desc' | translate }}</p>
+      <!-- Commercial Activity & Separated Financial Situation -->
+      <div class="dashboard-row-split" [@dashboardSection]>
+        <section class="smp-card domain-card">
+          <div class="card-head finance-head">
+            <div>
+              <span class="smp-pill primary">{{ 'dashboard.admin.ops_pill' | translate }}</span>
+              <h3>{{ 'dashboard.admin.commercial_title' | translate }}</h3>
+              <p>{{ 'dashboard.admin.commercial_desc' | translate }}</p>
+            </div>
+            <span class="finance-period">{{ revenuePeriodLabel || ('dashboard.admin.finance_current_month' | translate) }}</span>
           </div>
-          <span class="finance-period">{{ 'dashboard.admin.finance_current_month' | translate }}</span>
-        </div>
-        <p class="finance-period-note">{{ 'dashboard.admin.finance_period_note' | translate }}</p>
-        <div class="finance-grid">
-          <article class="finance-metric" *ngFor="let metric of financialMetrics(); trackBy: trackByIndex">
-            <span class="finance-metric-label">{{ metric.labelKey | translate }}</span>
-            <strong>{{ metric.value }}</strong>
-            <small *ngIf="metric.hint">{{ metric.hint }}</small>
-            <span class="finance-badge" *ngIf="metric.partial">{{ 'dashboard.admin.margin_partial' | translate }}</span>
-          </article>
-        </div>
-      </section>
+          <div class="finance-grid">
+            <a class="finance-metric drilldown" routerLink="/app/invoices/history" [queryParams]="{ type: 'VENTE' }">
+              <span class="finance-metric-label">{{ 'dashboard.admin.total_revenue' | translate }}</span>
+              <strong>{{ money(stats.monthlySalesRevenue ?? stats.monthlyRevenue) }}</strong>
+              <small>{{ number(stats.salesInvoicesCount) }} {{ 'dashboard.admin.sales_invoices_unit' | translate }}</small>
+            </a>
+            <a class="finance-metric drilldown" routerLink="/app/invoices/history" [queryParams]="{ type: 'ACHAT' }">
+              <span class="finance-metric-label">{{ 'dashboard.admin.total_purchases' | translate }}</span>
+              <strong>{{ money(stats.monthlyPurchases) }}</strong>
+              <small>{{ number(stats.purchaseInvoicesCount) }} {{ 'dashboard.admin.purchase_invoices_unit' | translate }}</small>
+            </a>
+            <a class="finance-metric drilldown" routerLink="/app/invoices/history" *ngIf="dashboard?.kpiIndicatifs?.averageTicketTtc != null">
+              <span class="finance-metric-label">{{ 'dashboard.admin.average_ticket' | translate }}</span>
+              <strong>{{ money(dashboard?.kpiIndicatifs?.averageTicketTtc) }}</strong>
+              <small>{{ 'dashboard.admin.drill_history' | translate }}</small>
+            </a>
+            <a class="finance-metric drilldown" routerLink="/app/reports">
+              <span class="finance-metric-label">{{ 'dashboard.admin.gross_profit_label' | translate }}</span>
+              <strong>{{ money(stats.monthlyGrossProfit) }}</strong>
+              <small *ngIf="dashboard?.kpiIndicatifs?.grossMarginRatePercent != null">
+                {{ 'dashboard.admin.avg_margin' | translate }}: {{ percent(dashboard?.kpiIndicatifs?.grossMarginRatePercent) }}
+              </small>
+              <span class="finance-badge" *ngIf="dashboard?.kpiIndicatifs?.marginDataPartial">{{ 'dashboard.admin.margin_partial' | translate }}</span>
+            </a>
+          </div>
+        </section>
+
+        <section class="smp-card domain-card">
+          <div class="card-head finance-head">
+            <div>
+              <span class="smp-pill success">{{ 'dashboard.admin.finance_pill' | translate }}</span>
+              <h3>{{ 'dashboard.admin.finance_situation_title' | translate }}</h3>
+              <p>{{ 'dashboard.admin.finance_period_note' | translate }}</p>
+            </div>
+            <a class="smp-action-secondary smp-action-sm" routerLink="/app/reports">{{ 'dashboard.actions.reports' | translate }}</a>
+          </div>
+          <div class="finance-grid">
+            <a class="finance-metric drilldown tone-border-success" routerLink="/app/invoices/history" [queryParams]="{ status: 'PAYEE' }">
+              <span class="finance-metric-label">{{ 'dashboard.admin.collected_label' | translate }}</span>
+              <strong class="tone-success">{{ money(collectedAmount()) }}</strong>
+              <small *ngIf="dashboard?.kpiIndicatifs?.paymentRatePercent != null">
+                {{ 'dashboard.admin.payment_rate' | translate }}: {{ percent(dashboard?.kpiIndicatifs?.paymentRatePercent) }}
+              </small>
+            </a>
+            <a class="finance-metric drilldown tone-border-warning" routerLink="/app/invoices/history" [queryParams]="{ status: 'EN_ATTENTE' }">
+              <span class="finance-metric-label">{{ 'dashboard.admin.remaining_label' | translate }}</span>
+              <strong class="tone-warning">{{ money(remainingAmount()) }}</strong>
+              <small>{{ number(stats.pendingInvoices) }} {{ 'dashboard.admin.pending_invoices_unit' | translate }}</small>
+            </a>
+            <a class="finance-metric drilldown tone-border-danger" routerLink="/app/invoices/returns">
+              <span class="finance-metric-label">{{ 'dashboard.admin.returns_label' | translate }}</span>
+              <strong class="tone-danger">{{ money(returnsAmount()) }}</strong>
+              <small>{{ number(returnsCount()) }} {{ 'dashboard.admin.returns_count_unit' | translate }}</small>
+            </a>
+            <a class="finance-metric drilldown" routerLink="/app/stock/dashboard" *ngIf="dashboard?.kpiIndicatifs?.stockCoverageDays != null">
+              <span class="finance-metric-label">{{ 'dashboard.admin.stock_coverage_days' | translate }}</span>
+              <strong>{{ number(dashboard?.kpiIndicatifs?.stockCoverageDays) }} {{ 'dashboard.admin.days' | translate }}</strong>
+              <small>{{ 'dashboard.admin.view_stock' | translate }}</small>
+            </a>
+          </div>
+        </section>
+      </div>
+
+
 
       <!-- Revenue Line Chart + Top 5 Products -->
       <div class="dashboard-row-split" [@dashboardSection]>
@@ -108,14 +174,14 @@ interface FinancialSummaryMetric {
               <span class="smp-pill success">{{ 'dashboard.admin.top5_pill' | translate }}</span>
               <h3>{{ 'dashboard.admin.top5_title' | translate }}</h3>
             </div>
-            <a class="smp-action-secondary" routerLink="/app/products">{{ 'dashboard.admin.view_all' | translate }}</a>
+            <a class="smp-action-secondary smp-action-sm" routerLink="/app/products">{{ 'dashboard.admin.view_all' | translate }}</a>
           </div>
           <div class="top5-bar-list" *ngIf="topProducts.length; else emptyTop5">
             <div *ngFor="let product of topProducts; let i = index; trackBy: trackByIndex" class="top5-bar-item">
               <div class="top5-rank">#{{ i + 1 }}</div>
               <div class="top5-info">
                 <strong>{{ product.label }}</strong>
-                <span>{{ product.salesCount }} {{ 'dashboard.admin.sales_count' | translate }}</span>
+                <span>{{ product.salesCount }} {{ 'dashboard.admin.sales_count' | translate }}<ng-container *ngIf="product.totalRevenue != null"> · {{ money(product.totalRevenue) }}</ng-container></span>
               </div>
               <div class="top5-bar-track">
                 <div class="top5-bar-fill" [style.width.%]="topProductPercent(product)"></div>
@@ -134,7 +200,7 @@ interface FinancialSummaryMetric {
               <span class="smp-pill success">{{ 'dashboard.admin.stock_chart_pill' | translate }}</span>
               <h3>{{ 'dashboard.admin.stock_chart_title' | translate }}</h3>
             </div>
-            <a class="smp-action-secondary" routerLink="/app/stock/dashboard">{{ 'dashboard.admin.view_stock' | translate }}</a>
+            <a class="smp-action-secondary smp-action-sm" routerLink="/app/stock/dashboard">{{ 'dashboard.admin.view_stock' | translate }}</a>
           </div>
           <div class="premium-bar-list" *ngIf="stockBars.length; else emptyStockChart">
             <a *ngFor="let item of stockBars; trackBy: trackByIndex" [routerLink]="item.route" [queryParams]="item.queryParams" class="premium-bar-item">
@@ -161,7 +227,7 @@ interface FinancialSummaryMetric {
               <h3>{{ 'dashboard.admin.alerts_title' | translate }}</h3>
               <p>{{ 'dashboard.admin.alerts_desc' | translate }}</p>
             </div>
-            <a class="smp-action-secondary" routerLink="/app/stock/dashboard">{{ 'dashboard.admin.view_stock' | translate }}</a>
+            <a class="smp-action-secondary smp-action-sm" routerLink="/app/stock/dashboard">{{ 'dashboard.admin.view_stock' | translate }}</a>
           </div>
           <div class="alerts-table-wrapper">
             <table class="alerts-table">
@@ -176,8 +242,8 @@ interface FinancialSummaryMetric {
               <tbody>
                 <tr *ngFor="let alert of stockAlerts; trackBy: trackByIndex" [class]="'alert-row ' + alert.status">
                   <td class="product-cell">{{ alert.productName }}</td>
-                  <td><strong>{{ alert.currentStock }}</strong></td>
-                  <td>{{ alert.alertThreshold }}</td>
+                  <td class="num-cell"><strong>{{ alert.currentStock }}</strong></td>
+                  <td class="num-cell">{{ alert.alertThreshold }}</td>
                   <td><span [class]="'alert-badge ' + alert.status">{{ alert.status | smpEnum:'stock_status' }}</span></td>
                 </tr>
               </tbody>
@@ -194,16 +260,31 @@ interface FinancialSummaryMetric {
             <span class="smp-pill primary">{{ 'dashboard.admin.activity_pill' | translate }}</span>
             <h3>{{ 'dashboard.admin.activity_title' | translate }}</h3>
           </div>
-          <small>{{ activities.length }} {{ 'dashboard.admin.activity_events' | translate }}</small>
+          <div class="head-links">
+            <small>{{ activities.length }} {{ 'dashboard.admin.activity_events' | translate }}</small>
+            <a class="smp-action-secondary smp-action-sm" routerLink="/app/activity">{{ 'welcome_bar.see_all_activity' | translate }}</a>
+            <a class="smp-action-secondary smp-action-sm" routerLink="/app/audit">{{ 'welcome_bar.open_audit' | translate }}</a>
+          </div>
         </div>
         <div class="smp-activity-list" *ngIf="activities.length; else emptyActivity">
-          <div *ngFor="let a of activities; trackBy: trackByIndex">
-            <b [class]="activityTone(a.type)">{{ a.type | smpEnum:'activity_type' }}</b>
-            <div>
-              <strong>{{ a.description || ('dashboard.admin.smp_activity' | translate) }}</strong>
-              <span>{{ a.user || ('dashboard.admin.system' | translate) }} - {{ a.timestamp | date:'short' }} - {{ (a.status | smpEnum:'status') || 'OK' }}</span>
-            </div>
-          </div>
+          <ng-container *ngFor="let a of activities; trackBy: trackByIndex">
+            <a *ngIf="a.route; else plainAct" [routerLink]="a.route" class="activity-row-link">
+              <b [class]="activityTone(a.type)">{{ a.type | smpEnum:'activity_type' }}</b>
+              <div>
+                <strong>{{ a.description || ('dashboard.admin.smp_activity' | translate) }}</strong>
+                <span>{{ a.user || ('dashboard.admin.system' | translate) }} - {{ a.timestamp | date:'short' }} - {{ (a.status | smpEnum:'status') || 'OK' }}</span>
+              </div>
+            </a>
+            <ng-template #plainAct>
+              <div>
+                <b [class]="activityTone(a.type)">{{ a.type | smpEnum:'activity_type' }}</b>
+                <div>
+                  <strong>{{ a.description || ('dashboard.admin.smp_activity' | translate) }}</strong>
+                  <span>{{ a.user || ('dashboard.admin.system' | translate) }} - {{ a.timestamp | date:'short' }} - {{ (a.status | smpEnum:'status') || 'OK' }}</span>
+                </div>
+              </div>
+            </ng-template>
+          </ng-container>
         </div>
         <ng-template #emptyActivity><app-empty-state icon="AUD" [title]="'dashboard.admin.activity_empty' | translate" [description]="'dashboard.admin.activity_empty_desc' | translate" /></ng-template>
       </article>
@@ -216,77 +297,94 @@ interface FinancialSummaryMetric {
   styles: [`
     .dashboard-sections{display:grid;gap:20px}
     .dashboard-row-split{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-    .role-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px;padding:14px;border-radius:14px;background:var(--smp-surface-soft)}
+    .role-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px;padding:14px;border-radius:12px;background:var(--smp-surface-soft)}
     .role-strip>div{display:flex;gap:var(--smp-space-2);align-items:center}
-    .role-icon-box{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:var(--smp-surface-raised)}
-    .role-strip strong{font-size:.95rem}
+    .role-strip span{display:block;font-size:var(--smp-text-xs);color:var(--smp-muted)}
+    .role-icon-box{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:var(--smp-surface-raised);flex-shrink:0}
+    .role-strip strong{font-size:.9rem;font-weight:600}
     .priority-list{display:grid;gap:8px}
-    .priority-list a{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:12px;text-decoration:none;color:inherit;transition:background .2s}
+    .priority-list a{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:10px;text-decoration:none;color:inherit;transition:background .2s}
     .priority-list a.success{background:var(--smp-success-soft)}
     .priority-list a.warning{background:var(--smp-warning-soft)}
     .priority-list a.danger{background:var(--smp-danger-soft)}
     .priority-list a.primary{background:var(--smp-primary-soft)}
     .priority-list a>div{display:grid;gap:2px}
-    .priority-list a b{font-size:var(--smp-text-base)}
+    .priority-list a b{font-size:var(--smp-text-base);font-weight:600}
     .priority-list a span{font-size:var(--smp-text-sm);color:var(--smp-muted)}
-    .priority-list a strong{font-size:1.1rem}
+    .priority-list a strong{font-size:1.1rem;font-variant-numeric:tabular-nums}
+    .sessions-kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+    .sessions-kpi-grid.four-col{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .mini-kpi{display:grid;gap:4px;padding:12px;border-radius:10px;border:1px solid var(--smp-border);background:var(--smp-surface-soft);text-decoration:none;color:inherit;transition:border-color .15s,background .15s}
+    .mini-kpi:hover{border-color:var(--smp-primary);background:var(--smp-surface)}
+    .mini-kpi span{font-size:var(--smp-text-xs);font-weight:600;color:var(--smp-muted)}
+    .mini-kpi strong{font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums}
+    .tone-success{color:var(--smp-success)}
+    .tone-primary{color:var(--smp-primary)}
+    .tone-warning{color:var(--smp-warning)}
+    .tone-danger{color:var(--smp-danger)}
+    .tone-border-success{border-inline-start:3px solid var(--smp-success)}
+    .tone-border-warning{border-inline-start:3px solid var(--smp-warning)}
+    .tone-border-danger{border-inline-start:3px solid var(--smp-danger)}
     .premium-bar-list{display:grid;gap:8px}
-    .premium-bar-item{display:grid;gap:var(--smp-space-2);padding:14px;border:1px solid var(--smp-border);border-radius:16px;background:var(--smp-surface-soft);text-decoration:none;color:inherit}
+    .premium-bar-item{display:grid;gap:var(--smp-space-2);padding:14px;border:1px solid var(--smp-border);border-radius:12px;background:var(--smp-surface-soft);text-decoration:none;color:inherit}
+    .premium-bar-item:hover{border-color:var(--smp-primary)}
     .bar-header{display:flex;gap:10px;align-items:center}
-    .bar-icon-badge{min-width:44px;min-height:44px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--smp-surface-raised)}
-    .bar-title{flex:1;font-size:.9rem}
-    .bar-value{font-weight:900}
+    .bar-icon-badge{min-width:36px;min-height:36px;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--smp-surface-raised)}
+    .bar-title{flex:1;font-size:.9rem;font-weight:600}
+    .bar-value{font-weight:700;font-variant-numeric:tabular-nums}
     .bar-track{height:7px;border-radius:999px;background:var(--smp-border);overflow:hidden}
     .bar-progress{height:100%;border-radius:999px;background:var(--smp-primary);transition:width .8s cubic-bezier(.22,1,.36,1)}
     .bar-progress.stock{background:linear-gradient(90deg,var(--smp-success),var(--smp-primary))}
     :host-context(html.rtl) .bar-progress.stock{background:linear-gradient(-90deg,var(--smp-success),var(--smp-primary))}
     .bar-hint{font-size:var(--smp-text-xs);color:var(--smp-muted)}
-    .info-btn{background:var(--smp-surface-soft);border:1px solid var(--smp-border);border-radius:10px;padding:6px;cursor:pointer;color:var(--smp-muted);transition:all .15s;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+    .info-btn{background:var(--smp-surface-soft);border:1px solid var(--smp-border);border-radius:10px;padding:6px;cursor:pointer;color:var(--smp-muted);transition:all .15s;min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
     .info-btn:hover{background:var(--smp-primary-soft);color:var(--smp-primary)}
     .top5-bar-list{display:grid;gap:10px}
-    .top5-bar-item{display:grid;grid-template-columns:auto 1fr;gap:var(--smp-space-3);align-items:center;padding:var(--smp-space-3);border-radius:14px;background:var(--smp-surface-soft);border:1px solid var(--smp-border)}
-    .top5-rank{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:var(--smp-primary-soft);color:var(--smp-primary);font-weight:900;font-size:.85rem}
+    .top5-bar-item{display:grid;grid-template-columns:auto 1fr;gap:var(--smp-space-3);align-items:center;padding:var(--smp-space-3);border-radius:10px;background:var(--smp-surface-soft);border:1px solid var(--smp-border)}
+    .top5-rank{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;background:var(--smp-primary-soft);color:var(--smp-primary);font-weight:700;font-size:.85rem}
     .top5-info{display:grid;gap:2px}
-    .top5-info strong{font-size:var(--smp-text-base)}
-    .top5-info span{font-size:var(--smp-text-xs);color:var(--smp-muted);font-weight:700}
+    .top5-info strong{font-size:var(--smp-text-base);font-weight:600}
+    .top5-info span{font-size:var(--smp-text-xs);color:var(--smp-muted);font-weight:600;font-variant-numeric:tabular-nums}
     .top5-bar-track{grid-column:1/-1;height:6px;border-radius:999px;background:var(--smp-border);overflow:hidden}
     .top5-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--smp-success),var(--smp-primary));transition:width .8s cubic-bezier(.22,1,.36,1)}
     :host-context(html.rtl) .top5-bar-fill {background:linear-gradient(-90deg,var(--smp-success),var(--smp-primary))}
     .alerts-card{overflow:hidden}
     .alerts-table-wrapper{overflow-x:auto}
     .alerts-table{width:100%;border-collapse:collapse;font-size:.85rem}
-    .alerts-table th{text-align:start;padding:10px 14px;font-size:.75rem;font-weight:900;color:var(--smp-muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:2px solid var(--smp-border)}
+    .alerts-table th{text-align:start;padding:10px 14px;font-size:.75rem;font-weight:700;color:var(--smp-muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:2px solid var(--smp-border)}
     .alerts-table td{padding:10px 14px;border-bottom:1px solid var(--smp-border)}
     .alerts-table tr:last-child td{border-bottom:none}
+    .num-cell{font-variant-numeric:tabular-nums}
     .alert-row.critical{background:var(--smp-danger-soft)}
     .alert-row.warning{background:var(--smp-warning-soft)}
-    .product-cell{font-weight:800}
-    .alert-badge{padding:3px 10px;border-radius:999px;font-size:var(--smp-text-xs);font-weight:900;text-transform:uppercase}
+    .product-cell{font-weight:600}
+    .alert-badge{padding:3px 10px;border-radius:999px;font-size:var(--smp-text-xs);font-weight:700;text-transform:uppercase}
     .alert-badge.critical{background:var(--smp-danger);color:white}
     .alert-badge.warning{background:var(--smp-warning);color:white}
     .alert-badge.ok{background:var(--smp-success-soft);color:var(--smp-success)}
-    .smp-activity-list{display:grid;gap:10px}
-    .smp-activity-list>div{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:10px 12px;border-radius:12px;background:var(--smp-surface-soft)}
-    .smp-activity-list b{font-size:.68rem;font-weight:900;padding:3px 8px;border-radius:999px;text-transform:uppercase}
+    .full-span{grid-column:1/-1}
+    .head-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .smp-activity-list a.activity-row-link,.smp-activity-list>div{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:10px 12px;border-radius:10px;background:var(--smp-surface-soft);text-decoration:none;color:inherit;border:1px solid transparent;transition:border-color .15s,background .15s}
+    .smp-activity-list a.activity-row-link:hover{border-color:var(--smp-primary);background:var(--smp-surface)}
+    .smp-activity-list b{font-size:.68rem;font-weight:700;padding:3px 8px;border-radius:999px;text-transform:uppercase}
     .smp-activity-list b.success{background:var(--smp-success-soft);color:var(--smp-success)}
     .smp-activity-list b.danger{background:var(--smp-danger-soft);color:var(--smp-danger)}
     .smp-activity-list b.warning{background:var(--smp-warning-soft);color:var(--smp-warning)}
     .smp-activity-list b.primary{background:var(--smp-primary-soft);color:var(--smp-primary)}
-    .smp-activity-list strong{font-size:.85rem;display:block}
+    .smp-activity-list strong{font-size:.85rem;display:block;font-weight:600}
     .smp-activity-list span{font-size:var(--smp-text-xs);color:var(--smp-muted)}
-    .finance-card{margin-bottom:var(--smp-space-5)}
+    .domain-card{display:grid;gap:14px;align-content:start}
     .finance-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
-    .finance-period{flex:none;padding:6px 11px;border-radius:999px;background:var(--smp-primary-soft);color:var(--smp-primary);font-size:var(--smp-text-xs);font-weight:800}
-    .finance-period-note{margin:-8px 0 16px;color:var(--smp-muted);font-size:var(--smp-text-sm)}
-    .finance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-    .finance-metric{display:grid;align-content:start;gap:7px;min-width:0;padding:14px;border:1px solid var(--smp-border);border-radius:14px;background:var(--smp-surface-soft)}
-    .finance-metric-label{color:var(--smp-muted);font-size:var(--smp-text-xs);font-weight:800}
-    .finance-metric strong{font-size:clamp(1rem,2vw,1.35rem);overflow-wrap:anywhere}
+    .finance-period{flex:none;padding:5px 10px;border-radius:999px;background:var(--smp-primary-soft);color:var(--smp-primary);font-size:var(--smp-text-xs);font-weight:700}
+    .finance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .finance-metric{display:grid;align-content:start;gap:6px;min-width:0;padding:13px;border:1px solid var(--smp-border);border-radius:10px;background:var(--smp-surface-soft);text-decoration:none;color:inherit;transition:border-color .15s,background .15s}
+    .finance-metric.drilldown:hover{border-color:var(--smp-primary);background:var(--smp-surface)}
+    .finance-metric-label{color:var(--smp-muted);font-size:var(--smp-text-xs);font-weight:600}
+    .finance-metric strong{font-size:clamp(1rem,1.8vw,1.25rem);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
     .finance-metric small{color:var(--smp-muted);font-size:var(--smp-text-xs)}
-    .finance-badge{width:max-content;padding:3px 8px;border-radius:999px;background:var(--smp-warning-soft);color:var(--smp-warning);font-size:var(--smp-text-xs);font-weight:800}
-    @media(max-width:900px){.dashboard-row-split{grid-template-columns:1fr}}
-    @media(max-width:520px){.finance-head{flex-direction:column}.finance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-metric{padding:11px}}
-    @media(max-width:360px){.finance-grid{grid-template-columns:1fr}}
+    .finance-badge{width:max-content;padding:3px 8px;border-radius:999px;background:var(--smp-warning-soft);color:var(--smp-warning);font-size:var(--smp-text-xs);font-weight:700}
+    @media(max-width:960px){.dashboard-row-split{grid-template-columns:1fr}.sessions-kpi-grid.four-col{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:560px){.finance-head{flex-direction:column}.finance-grid{grid-template-columns:1fr}}
   `],
 })
 export class DashboardAdminViewComponent {
@@ -317,55 +415,27 @@ export class DashboardAdminViewComponent {
   number(v?: number): string { return Number(v ?? 0).toLocaleString(this.currencySvc.locale(), { maximumFractionDigits: 0 }); }
   percent(v?: number): string { return v != null ? `${v}%` : '—'; }
 
-  financialMetrics(): FinancialSummaryMetric[] {
-    const metrics: FinancialSummaryMetric[] = [];
-    const addMoneyMetric = (key: string, value: number | undefined): void => {
-      if (typeof value === 'number' && Number.isFinite(value)) {
-        metrics.push({ labelKey: `dashboard.admin.${key}`, value: this.money(value) });
-      }
-    };
+  collectedAmount(): number | undefined {
+    return this.dashboard?.financial?.collectedAmount;
+  }
 
-    addMoneyMetric('total_revenue', this.stats.monthlySalesRevenue ?? this.stats.monthlyRevenue);
-    addMoneyMetric('total_purchases', this.stats.monthlyPurchases);
-    addMoneyMetric('gross_profit_label', this.stats.monthlyGrossProfit);
-    addMoneyMetric('net_cash_flow', this.stats.monthlyNetCashFlow);
+  remainingAmount(): number | undefined {
+    return this.dashboard?.financial?.remainingToCollect;
+  }
 
-    const indicative = this.dashboard?.kpiIndicatifs;
-    if (typeof indicative?.grossMarginRatePercent === 'number') {
-      const hasCoverage = typeof indicative.marginValuatedCount === 'number'
-        && typeof indicative.marginTotalCount === 'number';
-      metrics.push({
-        labelKey: 'dashboard.admin.avg_margin',
-        value: this.percent(indicative.grossMarginRatePercent),
-        hint: hasCoverage
-          ? this.translate.instant('dashboard.admin.margin_coverage', {
-            count: indicative.marginValuatedCount,
-            total: indicative.marginTotalCount,
-          })
-          : undefined,
-        partial: indicative.marginDataPartial === true,
-      });
-    }
-    if (typeof indicative?.averageTicketTtc === 'number' && Number.isFinite(indicative.averageTicketTtc)) {
-      metrics.push({ labelKey: 'dashboard.admin.average_ticket', value: this.money(indicative.averageTicketTtc) });
-    }
-    if (typeof indicative?.paymentRatePercent === 'number' && Number.isFinite(indicative.paymentRatePercent)) {
-      metrics.push({ labelKey: 'dashboard.admin.payment_rate', value: this.percent(indicative.paymentRatePercent) });
-    }
-    if (typeof indicative?.stockCoverageDays === 'number' && Number.isFinite(indicative.stockCoverageDays)) {
-      metrics.push({
-        labelKey: 'dashboard.admin.stock_coverage_days',
-        value: `${this.number(indicative.stockCoverageDays)} ${this.translate.instant('dashboard.admin.days')}`,
-      });
-    }
-    return metrics;
+  returnsAmount(): number {
+    return this.dashboard?.financial?.returnsAmount ?? 0;
+  }
+
+  returnsCount(): number {
+    return this.dashboard?.financial?.returnsCount ?? 0;
   }
 
   activityTone(type?: string): string {
     const u = (type ?? '').toLowerCase();
-    if (u.includes('vente') || u.includes('paiement') || u.includes('success')) return 'success';
-    if (u.includes('retour') || u.includes('warning')) return 'warning';
-    if (u.includes('erreur') || u.includes('echec') || u.includes('danger')) return 'danger';
+    if (u.includes('vente') || u.includes('paiement') || u.includes('success') || u.includes('entree')) return 'success';
+    if (u.includes('retour') || u.includes('warning') || u.includes('adjust')) return 'warning';
+    if (u.includes('erreur') || u.includes('echec') || u.includes('danger') || u.includes('sortie')) return 'danger';
     return 'primary';
   }
 

@@ -74,7 +74,12 @@ import { ToastService } from '../../../core/services/toast.service';
             <img src="assets/smp_lite_icons/icon_facture.ico" class="hero-icon" alt="" />
             <div>
               <span class="smp-pill">{{ 'invoices.detail_page.hero_pill' | translate }}</span>
-              <p>{{ current.acheteur?.nom || ('invoices.detail_page.counter' | translate) }}</p>
+              <p>
+                <a *ngIf="isAdmin() && current.acheteur?.customerId; else plainBuyer" class="customer-link" routerLink="/app/admin/customers" [queryParams]="{ customerId: current.acheteur?.customerId }">
+                  {{ current.acheteur?.nom || ('invoices.detail_page.counter' | translate) }} ↗
+                </a>
+                <ng-template #plainBuyer>{{ current.acheteur?.nom || ('invoices.detail_page.counter' | translate) }}</ng-template>
+              </p>
             </div>
           </div>
           <div class="status-stack">
@@ -358,7 +363,7 @@ import { ToastService } from '../../../core/services/toast.service';
             <div class="audit-grid">
               <span><b>{{ 'invoices.detail_page.audit_created' | translate }}</b>{{ current.dateCreation | date: 'short' }}</span>
               <span><b>{{ 'invoices.detail_page.audit_modified' | translate }}</b>{{ current.dateModification | date: 'short' }}</span>
-              <span><b>{{ 'invoices.detail_page.audit_agent' | translate }}</b>{{ current.agentId || ('invoices.detail_page.audit_unknown' | translate) }}</span>
+              <span><b>{{ 'invoices.detail_page.audit_agent' | translate }}</b>{{ current.agentName || current.agentId || ('invoices.detail_page.audit_unknown' | translate) }}</span>
               <span><b>{{ 'invoices.detail_page.audit_nature' | translate }}</b>{{ current.nature || ('invoices.detail_page.audit_default_nature' | translate) }}</span>
             </div>
           </article>
@@ -425,11 +430,13 @@ import { ToastService } from '../../../core/services/toast.service';
       .status-stack{display:grid;gap:6px;justify-items:end}
       .status-stack app-status-badge{justify-self:end}
       :host-context(html[dir="rtl"]) .status-stack{justify-items:start}
-      small,.section-head small{color:var(--smp-muted);font-weight:800}
+      small,.section-head small{color:var(--smp-muted);font-weight:600}
+      .customer-link{color:var(--smp-primary);font-weight:600;text-decoration:none}
+      .customer-link:hover{text-decoration:underline}
       .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
       .kpi{padding:11px 13px;display:grid;gap:5px;align-content:start}
-      .kpi span,.audit-grid b{color:var(--smp-muted);font-weight:850;font-size:.8rem}
-      .kpi strong{font-size:var(--smp-text-xl);letter-spacing:-.05em;color:var(--smp-success)}
+      .kpi span,.audit-grid b{color:var(--smp-muted);font-weight:600;font-size:.78rem}
+      .kpi strong{font-size:var(--smp-text-xl);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--smp-success)}
       .detail-stack{display:grid;gap:10px}
       .lines-panel,.payment-panel,.returns-panel,.audit-panel{padding:12px;display:grid;gap:10px}
       .section-head{display:flex;justify-content:space-between;gap:var(--smp-space-3);align-items:center}

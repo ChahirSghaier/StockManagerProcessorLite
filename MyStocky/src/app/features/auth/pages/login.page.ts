@@ -72,10 +72,8 @@ import { SmpButtonComponent } from '../../../shared/ui/smp-button.component';
 
     .error-msg { color: var(--smp-danger); background: var(--smp-danger-soft); padding: 12px 14px; border-radius: 12px; font-weight: 700; font-size: .9rem; border: 1px solid var(--smp-danger-border); margin: 0; }
 
-    :host-context(html.rtl) .login-screen { direction: rtl; }
-    :host-context(html.rtl) .login-page { grid-template-columns: 440px 1fr; background: radial-gradient(circle at top right, color-mix(in srgb, var(--smp-primary) 8%, transparent), transparent 40%), var(--smp-bg); }
-    :host-context(html.rtl) .copy { order: 2; }
-    :host-context(html.rtl) .login-card { order: 1; }
+    :host-context(html[dir="rtl"]) .login-screen { direction: rtl; }
+    :host-context(html[dir="rtl"]) .login-page { background: radial-gradient(circle at top right, color-mix(in srgb, var(--smp-primary) 8%, transparent), transparent 40%), var(--smp-bg); }
 
     @media (max-width: 960px) { .login-page { grid-template-columns: 1fr; padding: var(--smp-space-7); gap: var(--smp-space-7); } .copy h1 { font-size: 2.8rem; } }
     @media (max-width: 480px) { .login-page { padding: var(--smp-space-5); } .login-card { padding: var(--smp-space-6); } }

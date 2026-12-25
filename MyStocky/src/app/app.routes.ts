@@ -133,8 +133,18 @@ export const routes: Routes = [
         loadComponent: () => import('./shared/pages/forbidden.page').then((m) => m.ForbiddenPage),
       },
       {
-        path: 'reports',
+        path: 'activity',
+        canActivate: [roleGuard(['ADMIN', 'AGENT'])],
+        loadComponent: () => import('./features/activity/pages/activity-today.page').then((m) => m.ActivityTodayPage),
+      },
+      {
+        path: 'audit',
         canActivate: [roleGuard(['ADMIN'])],
+        loadComponent: () => import('./features/audit/pages/audit-log.page').then((m) => m.AuditLogPage),
+      },
+      {
+        path: 'reports',
+        canActivate: [roleGuard(['ADMIN', 'AGENT'])],
         loadComponent: () => import('./features/reports/pages/reports.page').then((m) => m.ReportsPage),
       },
       {

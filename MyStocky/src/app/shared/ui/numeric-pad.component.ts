@@ -60,7 +60,7 @@ export type NumericPadMode = 'MONEY' | 'QUANTITY';
       .numeric-pad { display:grid; gap:var(--smp-space-3); min-width:0; }
       .pad-header { display:grid; gap:var(--smp-space-2); min-width:0; }
       .pad-context { display:grid; gap:4px; min-width:0; }
-      .pad-context strong { color:var(--smp-text); font-size:var(--smp-text-sm); font-weight:850; }
+      .pad-context strong { color:var(--smp-text); font-size:var(--smp-text-sm); font-weight:700; }
       .pad-context span { color:var(--smp-muted); font-size:var(--smp-text-sm); line-height:1.45; unicode-bidi:plaintext; }
       .pad-reading { display:flex; align-items:baseline; justify-content:flex-end; gap:var(--smp-space-2); min-width:0; border:1px solid var(--smp-border); border-radius:var(--smp-radius-sm); background:var(--smp-surface); padding:var(--smp-space-3) var(--smp-space-4); direction:ltr; }
       .pad-reading strong { min-width:0; overflow-wrap:anywhere; color:var(--smp-text); font-size:var(--smp-text-2xl); font-variant-numeric:tabular-nums; font-weight:900; }
@@ -71,7 +71,7 @@ export type NumericPadMode = 'MONEY' | 'QUANTITY';
       .pad-limit { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; margin:0; color:var(--smp-muted); font-size:var(--smp-text-sm); }
       .pad-limit bdi { color:var(--smp-text); font-weight:800; }
       .pad-keys { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--smp-space-2); direction:ltr; }
-      .pad-key { min-width:0; min-height:48px; border:1px solid var(--smp-border); border-radius:var(--smp-radius-sm); background:var(--smp-surface); color:var(--smp-text); padding:var(--smp-space-2); font:inherit; font-size:1.1rem; font-variant-numeric:tabular-nums; font-weight:850; cursor:pointer; transition:border-color 140ms ease,box-shadow 140ms ease,background 140ms ease; }
+      .pad-key { min-width:0; min-height:48px; border:1px solid var(--smp-border); border-radius:var(--smp-radius-sm); background:var(--smp-surface); color:var(--smp-text); padding:var(--smp-space-2); font:inherit; font-size:1.1rem; font-variant-numeric:tabular-nums; font-weight:700; cursor:pointer; transition:border-color 140ms ease,box-shadow 140ms ease,background 140ms ease; }
       .pad-key:hover:not(:disabled) { border-color:var(--smp-primary); background:var(--smp-surface-soft); box-shadow:var(--smp-shadow-soft); }
       .pad-key:focus-visible { outline:3px solid var(--smp-primary-soft); outline-offset:2px; }
       .pad-key:disabled { cursor:not-allowed; opacity:.55; }

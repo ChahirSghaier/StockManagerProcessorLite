@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthSessionService } from '../../../../core/services/auth-session.service';
 import { SmpDetailPanelComponent, SmpFilterBarComponent, SmpFilterOption } from '../../../../design-system';
@@ -37,8 +37,11 @@ import { ReceivingStore } from '../../stores/receiving.store';
       <a class="smp-action-secondary" routerLink="/app/admin/suppliers">
         {{ 'workspaces.entreprise.nav.suppliers' | translate }}
       </a>
-      <a class="smp-action-secondary" routerLink="/app/products/composition">
-        {{ 'workspaces.stock.nav.composition' | translate }}
+      <a class="smp-action-secondary" routerLink="/app/invoices/purchase/create">
+        {{ 'commercial.purchases.new_invoice_btn' | translate }}
+      </a>
+      <a class="smp-action-secondary" routerLink="/app/stock/audit">
+        {{ 'commercial.purchases.stock_audit_btn' | translate }}
       </a>
       <a class="smp-action-primary po-create-cta" routerLink="/app/stock/receiving/new">
         <svg class="action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -209,7 +212,12 @@ import { ReceivingStore } from '../../stores/receiving.store';
           <dl class="panel-meta">
             <div>
               <dt>{{ 'stock.receiving.list.col_supplier' | translate }}</dt>
-              <dd>{{ selectedSupplier()?.name || po.supplierName || po.supplierId }} <small *ngIf="selectedSupplier()?.code || po.supplierCode">({{ selectedSupplier()?.code || po.supplierCode }})</small></dd>
+              <dd>
+                <a class="panel-supplier-link" routerLink="/app/admin/suppliers" [queryParams]="{ supplierId: po.supplierId }">
+                  {{ selectedSupplier()?.name || po.supplierName || po.supplierId }} ↗
+                </a>
+                <small *ngIf="selectedSupplier()?.code || po.supplierCode"> ({{ selectedSupplier()?.code || po.supplierCode }})</small>
+              </dd>
             </div>
             <div>
               <dt>{{ 'stock.receiving.list.col_warehouse' | translate }}</dt>
@@ -366,8 +374,8 @@ import { ReceivingStore } from '../../stores/receiving.store';
       padding: 10px 14px; border-radius: var(--smp-radius-md);
       background: var(--smp-surface); border: 1px solid var(--smp-border);
     }
-    .pipe-step { display: inline-flex; align-items: center; gap: 7px; font-size: .78rem; font-weight: 650; color: var(--smp-text-secondary); }
-    .pipe-step b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: var(--smp-primary-soft); color: var(--smp-primary); font-size: .7rem; font-weight: 800; }
+    .pipe-step { display: inline-flex; align-items: center; gap: 7px; font-size: .78rem; font-weight: 600; color: var(--smp-text-secondary); }
+    .pipe-step b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: var(--smp-primary-soft); color: var(--smp-primary); font-size: .7rem; font-weight: 700; }
     .pipe-sep { color: var(--smp-muted); }
 
     .decision-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -376,11 +384,13 @@ import { ReceivingStore } from '../../stores/receiving.store';
       border: 1px solid var(--smp-border); border-radius: var(--smp-radius-md);
       background: var(--smp-surface); box-shadow: var(--smp-shadow-sm);
     }
-    .decision-card span { font-size: .68rem; font-weight: 750; text-transform: uppercase; letter-spacing: .05em; color: var(--smp-muted); }
-    .decision-card strong { font-size: 1.45rem; font-weight: 800; color: var(--smp-text); font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .decision-card span { font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--smp-muted); }
+    .decision-card strong { font-size: 1.45rem; font-weight: 700; color: var(--smp-text); font-variant-numeric: tabular-nums; line-height: 1.15; }
     .decision-card.warning strong { color: var(--smp-warning); }
     .decision-card.primary strong { color: var(--smp-primary); }
     .decision-card.success strong { color: var(--smp-success); }
+    .panel-supplier-link { color: var(--smp-primary); font-weight: 600; text-decoration: none; }
+    .panel-supplier-link:hover { text-decoration: underline; }
 
     .action-icon { width: 15px; height: 15px; flex: 0 0 15px; }
     .po-create-cta { display: inline-flex; align-items: center; gap: 7px; }
@@ -563,6 +573,7 @@ import { ReceivingStore } from '../../stores/receiving.store';
 })
 export class ReceivingListPage implements OnInit {
   private readonly translate = inject(TranslateService);
+  private readonly route = inject(ActivatedRoute);
   readonly session = inject(AuthSessionService);
   readonly store = inject(ReceivingStore);
 
@@ -607,6 +618,10 @@ export class ReceivingListPage implements OnInit {
   ]);
 
   ngOnInit(): void {
+    const supplierId = this.route.snapshot.queryParamMap.get('supplierId') || undefined;
+    if (supplierId) {
+      this.store.updateQuery({ page: 0, supplierId });
+    }
     this.load();
   }
 

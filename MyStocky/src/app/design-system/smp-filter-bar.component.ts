@@ -79,7 +79,7 @@ export interface SmpFilterOption {
       border-radius: var(--smp-radius-xs);
       background: var(--smp-surface);
       color: var(--smp-text-secondary);
-      font: inherit; font-size: .76rem; font-weight: 650;
+      font: inherit; font-size: .76rem; font-weight: 600;
       cursor: pointer; white-space: nowrap;
       transition: all var(--smp-transition-fast);
     }

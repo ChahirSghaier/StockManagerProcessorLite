@@ -105,6 +105,15 @@ export class AgentDailySessionRepository {
     return this.http.get<AgentPresenceSummary>(this.api.url('/admin/daily-sessions/presence-summary'), { params });
   }
 
+  /** Export PDF ou CSV du rapport de cloture d'une session */
+  downloadSessionReport(sessionId: string, format: 'PDF' | 'CSV' = 'PDF'): Observable<Blob> {
+    return this.http.post(
+      this.api.url(`/export/sessions/${encodeURIComponent(sessionId)}/report?format=${format}`),
+      {},
+      { responseType: 'blob' },
+    );
+  }
+
   private toParams(filter: AgentDailySessionFilter): HttpParams {
     return Object.entries(filter).reduce((params, [key, value]) => {
       if (value === undefined || value === null || value === '') {

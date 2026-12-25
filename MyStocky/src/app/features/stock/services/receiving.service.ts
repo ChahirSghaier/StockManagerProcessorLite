@@ -31,6 +31,7 @@ export class ReceivingService {
   listPurchaseOrders(query?: ReceivingListQuery): Observable<PagedResponse<PurchaseOrderResponse>> {
     const params = QueryParamsBuilder.from(query ?? { page: 0, pageSize: 20 }, {
       status: query?.status,
+      supplierId: query?.supplierId,
     });
     return this.http.get<PagedResponse<PurchaseOrderResponse>>(this.api.url(this.poBase()), { params });
   }
